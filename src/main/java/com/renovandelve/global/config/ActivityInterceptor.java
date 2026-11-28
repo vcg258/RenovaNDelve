@@ -23,7 +23,11 @@ public class ActivityInterceptor implements HandlerInterceptor {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken) && authentication.getName() != null) {
-            activityService.touch(authentication.getName());
+            try {
+                activityService.touch(authentication.getName());
+            } catch (RuntimeException ignored) {
+                // 통계 기록이 실패해도 요청은 그대로 처리한다
+            }
         }
         return true;
     }

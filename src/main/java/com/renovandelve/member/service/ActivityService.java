@@ -41,9 +41,11 @@ public class ActivityService {
     /**
      * 로그인한 회원의 요청 하나를 이 시간대 활동으로 센다. 실패해도 요청 처리에는 영향을 주지 않는다.
      *
+     * 트랜잭션을 걸지 않는다. 동시에 같은 시간대를 남기다 유니크 제약에 걸리면, 걸어 둔 트랜잭션이 롤백 전용이 되어
+     * 예외를 잡아도 커밋 때 다시 터지기 때문이다. 저장소 호출마다 각자의 짧은 트랜잭션으로 끝낸다.
+     *
      * @param loginId 인증된 회원의 로그인 아이디
      */
-    @Transactional
     public void touch(String loginId) {
         LocalDateTime hour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS);
         try {
