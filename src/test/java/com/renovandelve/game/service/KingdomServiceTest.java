@@ -48,6 +48,10 @@ class KingdomServiceTest {
         assertThat(result.heaven()).isEqualTo(67);
         assertThat(result.abyss()).isEqualTo(33);
         assertThat(result.players()).isEqualTo(3);
+        // 화면 도움말이 쓰는 규칙 값도 함께 내려간다
+        assertThat(result.windowDays()).isEqualTo(7);
+        assertThat(result.dominantShare()).isEqualTo(40);
+        assertThat(result.leadMargin()).isEqualTo(10);
     }
 
     @Test

@@ -17,6 +17,7 @@ public record MemberProfileDTO(
         LocalDateTime lastLoginAt,
         LocalDateTime createdAt,
         int collectionCount,
-        int bestScore
+        int bestScore,
+        boolean tutorialSeen // 기본 안내를 이미 봤는지 (안 봤으면 첫 원정에서 띄운다)
 ) {
 }

@@ -158,6 +158,17 @@ public class MemberServiceImpl implements MemberService {
     }
 
     /**
+     * 기본 안내를 봤다고 기록한다. 여러 번 불러도 처음 본 시각만 남는다.
+     *
+     * @param member 회원
+     */
+    @Override
+    @Transactional
+    public void markTutorialSeen(MemberEntity member) {
+        managed(member).markTutorialSeen();
+    }
+
+    /**
      * 닉네임을 바꾼다.
      *
      * @param member  회원

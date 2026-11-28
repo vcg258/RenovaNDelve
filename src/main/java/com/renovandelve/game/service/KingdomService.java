@@ -98,7 +98,9 @@ public class KingdomService {
 
     private static KingdomDTO of(KingdomState state, double heaven, double abyss, double human, int players) {
         return new KingdomDTO(state.name(), state.title(), state.description(), state.effects(),
-                (int) Math.round(heaven * 100), (int) Math.round(abyss * 100), (int) Math.round(human * 100), players);
+                (int) Math.round(heaven * 100), (int) Math.round(abyss * 100), (int) Math.round(human * 100), players,
+                (int) WINDOW.toDays(), (int) Math.round(KingdomState.DOMINANT_SHARE * 100),
+                (int) Math.round(KingdomState.LEAD_MARGIN * 100));
     }
 
     private static double number(Object value) {
