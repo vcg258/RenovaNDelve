@@ -45,6 +45,7 @@ class BotRunner {
     private final MemberEntity member;
     private final BotPolicy policy;
     private final String difficulty;
+    private final BotBuild build;
 
     private final RunResult result = new RunResult();
     private List<BattleMonsterDTO> monsters = List.of();
@@ -53,6 +54,12 @@ class BotRunner {
 
     BotRunner(GameEngineService engine, GameStateService gameStateService, MemberEntity member,
               BotPolicy policy, String difficulty, int runIndex) {
+        this(engine, gameStateService, member, policy, difficulty, runIndex, BotBuild.NONE);
+    }
+
+    BotRunner(GameEngineService engine, GameStateService gameStateService, MemberEntity member,
+              BotPolicy policy, String difficulty, int runIndex, BotBuild build) {
+        this.build = build;
         this.result.runIndex = runIndex;
         this.engine = engine;
         this.gameStateService = gameStateService;
@@ -112,6 +119,7 @@ class BotRunner {
 
     /** 예산 안에서 무기 → 갑옷 → 투구 → 스킬 순으로 가장 비싼 것을 산다 (비싼 것이 좋다고 본다) */
     private NewGameRequest setup(SetupOptionsDTO options) {
+        if (build != BotBuild.NONE) return buildSetup(options);
         int budget = options.budget();
         var locked = options.locked();
         WeaponDTO weapon = best(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(),
@@ -137,6 +145,41 @@ class BotRunner {
             skills.add(pick.skillId());
             budget -= pick.cost();
         }
+        return new NewGameRequest(difficulty, weapon == null ? null : weapon.weaponId(),
+                armor == null ? null : armor.armorId(), helmet == null ? null : helmet.helmetId(),
+                skills, List.of(), List.of());
+    }
+
+    /**
+     * 갈래 봇의 원정 준비: 갈래 스킬을 먼저(예산의 60%까지) 고르고, 남은 예산으로 무기 → 갑옷 → 투구.
+     * "헬파이어 + 강한 무기"처럼 한 갈래에 몰아 준비하는 사람을 흉내 낸다.
+     */
+    private NewGameRequest buildSetup(SetupOptionsDTO options) {
+        var locked = options.locked();
+        int budget = options.budget();
+        int skillBudget = (int) (budget * 0.6);
+        List<SkillInfoDTO> chosen = new ArrayList<>();
+        List<Long> skills = new ArrayList<>();
+        while (chosen.size() < options.maxSkillPicks()) {
+            int left = skillBudget;
+            SkillInfoDTO pick = options.skills().stream()
+                    .filter(sk -> !locked.skills().contains(sk.skillId()) && sk.cost() > 0 && sk.cost() <= left && !chosen.contains(sk))
+                    .max(Comparator.comparingDouble(sk -> skillScore(sk, chosen))).orElse(null);
+            if (pick == null || (build.bonus(pick) == 0 && !chosen.isEmpty())) break; // 갈래 밖 스킬로 채우지 않는다
+            chosen.add(pick);
+            skills.add(pick.skillId());
+            skillBudget -= pick.cost();
+            budget -= pick.cost();
+            if (build.weaponFirst) break;
+        }
+        WeaponDTO weapon = best(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(),
+                WeaponDTO::scoreCost, build.weaponFirst ? budget : (int) (budget * 0.55));
+        budget -= weapon == null ? 0 : weapon.scoreCost();
+        ArmorDTO armor = best(options.armors().stream().filter(a -> !locked.armors().contains(a.armorId())).toList(),
+                ArmorDTO::scoreCost, (int) (budget * 0.6));
+        budget -= armor == null ? 0 : armor.scoreCost();
+        HelmetDTO helmet = best(options.helmets().stream().filter(h -> !locked.helmets().contains(h.helmetId())).toList(),
+                HelmetDTO::scoreCost, budget);
         return new NewGameRequest(difficulty, weapon == null ? null : weapon.weaponId(),
                 armor == null ? null : armor.armorId(), helmet == null ? null : helmet.helmetId(),
                 skills, List.of(), List.of());
@@ -249,7 +292,7 @@ class BotRunner {
 
     /** 스킬 점수: 위력 + (조합을 보는 봇이면) 이 스킬로 새로 켜지는 시너지 */
     private double skillScore(SkillInfoDTO skill, List<SkillInfoDTO> owned) {
-        double power = skillPower(skill);
+        double power = skillPower(skill) + build.bonus(skill);
         if (!policy.seekSynergy) return power;
         List<SkillInfoDTO> after = new ArrayList<>(owned);
         after.add(skill);
@@ -363,8 +406,8 @@ class BotRunner {
             replace = bestSlot.getSlotId();
         } else if (slots.size() >= max) {
             GameSkillSlotDTO weakest = slots.stream().filter(s -> s.getSkill() != null && s.getSkill().cost() > 0)
-                    .min(Comparator.comparingDouble(s -> slotPower(s, 1))).orElse(null);
-            if (weakest == null || slotPower(weakest, 1) >= skillPower(skill)) return false;
+                    .min(Comparator.comparingDouble(s -> slotPower(s, 1) + build.bonus(toInfo(s.getSkill())))).orElse(null);
+            if (weakest == null || slotPower(weakest, 1) + build.bonus(toInfo(weakest.getSkill())) >= skillPower(skill) + build.bonus(skill)) return false;
             replace = weakest.getSlotId();
         }
         if (shop) {
