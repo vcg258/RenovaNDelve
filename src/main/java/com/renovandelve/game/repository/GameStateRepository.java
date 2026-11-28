@@ -37,4 +37,24 @@ public interface GameStateRepository extends JpaRepository<GameStateEntity, Long
     // 원정 준비의 목표: 이 회원이 클리어한 적 있는 난이도
     @Query("SELECT DISTINCT g.difficulty FROM GameStateEntity g WHERE g.member.memberId = :memberId AND g.result = 'CLEAR'")
     Set<Difficulty> findClearedDifficulties(@Param("memberId") Long memberId);
+
+    /** 운영 통계: 기간 안에 시작했거나 끝난(마지막으로 저장된) 원정의 집계용 열 */
+    @Query("SELECT g.gameStateId AS gameStateId, g.member.memberId AS memberId, g.difficulty AS difficulty, "
+            + "g.result AS result, g.isActive AS isActive, g.createdAt AS createdAt, g.updatedAt AS updatedAt, "
+            + "g.score AS score, g.gold AS gold "
+            + "FROM GameStateEntity g WHERE g.createdAt >= :since OR g.updatedAt >= :since")
+    List<GameStatRow> findStatRowsSince(@Param("since") java.time.LocalDateTime since);
+
+    /** 결과별 원정 수 (CLEAR / DEFEAT / ABANDON) */
+    long countByResult(String result);
+
+    /** 진행 중인 원정 수 */
+    long countByIsActiveTrue();
+
+    /** 난이도별 원정 수 (시작한 모든 원정) */
+    long countByDifficulty(Difficulty difficulty);
+
+    /** 지금 진행 중인 원정 수를 난이도별로 [난이도, 수] */
+    @Query("SELECT g.difficulty, COUNT(g) FROM GameStateEntity g WHERE g.isActive = true GROUP BY g.difficulty")
+    List<Object[]> countActiveByDifficulty();
 }
