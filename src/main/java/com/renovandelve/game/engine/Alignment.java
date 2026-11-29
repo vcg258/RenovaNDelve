@@ -27,10 +27,10 @@ public record Alignment(int heaven, int abyss, int human) {
     // 인덱스 = 단계 (0은 가호 없음)
     private static final double[] HEAVEN_VICTORY_HEAL_RATIO = {0.0, 0.06, 0.09, 0.12};
     // v0.9.0: 마계 쪽 선택이 시뮬레이션에서 크게 불리해(클리어율 2%) 대가를 줄이고 공격력을 올렸다
-    private static final double[] ABYSS_ATTACK_MULTIPLIER = {1.0, 1.12, 1.18, 1.25};
-    private static final double[] ABYSS_DAMAGE_TAKEN_MULTIPLIER = {1.0, 1.05, 1.07, 1.09};
+    private static final double[] ABYSS_ATTACK_MULTIPLIER = {1.0, 1.10, 1.15, 1.20};
+    private static final double[] ABYSS_DAMAGE_TAKEN_MULTIPLIER = {1.0, 1.08, 1.12, 1.15};
     /** 마계의 흡혈: 준 피해 중 HP로 되돌리는 비율 (v0.9.0: 마계에는 버틸 수단이 없었다) */
-    private static final double[] ABYSS_LIFESTEAL = {0.0, 0.02, 0.04, 0.05};
+    private static final double[] ABYSS_LIFESTEAL = {0.0, 0.02, 0.03, 0.04};
     private static final double[] HUMAN_GOLD_MULTIPLIER = {1.0, 1.20, 1.30, 1.40};
 
     /** 헌신 보상: 3단계를 넘긴 뒤 같은 세력을 한 번 더 고를 때마다 */

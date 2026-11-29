@@ -36,6 +36,10 @@ public class BattleServiceImpl implements BattleService {
     public static final String INTENT_GUARD = MonsterIntent.GUARD;
 
     private static final double GUARD_DAMAGE_TAKEN = 0.5;
+    /** 출혈 한 스택의 피격당 피해 = 적 최대 HP의 이 비율 (최소 1). 고정 피해였을 때는 HP가 큰 후반 적에게 힘을 잃었다 */
+    static final double BLEED_HP_RATIO = 0.001;
+    /** 독 한 스택의 턴당 피해 = 적 최대 HP의 이 비율 (최소 1) */
+    static final double POISON_HP_RATIO = 0.002;
     private static final double ENRAGE_ATK_MULTIPLIER = 1.3;
     // 방어력이 공격력을 넘어서면 모든 피해가 1이 되어 후반 전투가 무의미해진다.
     // 공격력의 일정 비율은 방어력과 무관하게 항상 들어오도록 하한을 둔다.
@@ -115,7 +119,7 @@ public class BattleServiceImpl implements BattleService {
                 // 출혈 스택이 있으면 피격마다 추가 피해
                 Integer bleed = target.getBuffs().get(BUFF_BLEED);
                 if (target.isAlive() && bleed != null && bleed > 0) {
-                    int bleedDamage = Math.max(1, (int) (bleed * bleedMultiplier));
+                    int bleedDamage = Math.max(1, (int) (bleed * bleedMultiplier * perStack(target.getMaxHp(), BLEED_HP_RATIO)));
                     target.damage(bleedDamage);
                     log.add("%s 출혈 피해 %d".formatted(target.getName(), bleedDamage));
                 }
@@ -185,8 +189,9 @@ public class BattleServiceImpl implements BattleService {
             // 독: 스택만큼 피해 (영구 지속, 방어 무시)
             Integer poison = buffs.get(BUFF_POISON);
             if (monster.isAlive() && poison != null && poison > 0) {
-                monster.damage(poison);
-                log.add("%s 중독 피해 %d".formatted(monster.getName(), poison));
+                int poisonDamage = (int) Math.round(poison * perStack(monster.getMaxHp(), POISON_HP_RATIO));
+                monster.damage(poisonDamage);
+                log.add("%s 중독 피해 %d".formatted(monster.getName(), poisonDamage));
             }
 
             if (!monster.isAlive()) {
@@ -337,12 +342,14 @@ public class BattleServiceImpl implements BattleService {
     public List<BattleKeywordDTO> keywords() {
         return List.of(
                 new BattleKeywordDTO(BUFF_BLEED, StatusEffect.BLEED.label(),
-                        "공격을 받을 때마다 스택만큼 추가 피해를 입는다."),
+                        "공격을 받을 때마다 스택 × 최대 HP의 %s%%만큼 추가 피해(스택당 최소 1)."
+                                .formatted(percent(BLEED_HP_RATIO))),
                 new BattleKeywordDTO(BUFF_BURN, StatusEffect.BURN.label(),
                         "턴이 끝날 때 최대 HP의 1%% × 스택만큼 피해(방어 무시). %d%% 확률로 1스택씩 꺼진다."
                                 .formatted(Math.round(BURN_AUTO_CLEAR_CHANCE * 100))),
                 new BattleKeywordDTO(BUFF_POISON, StatusEffect.POISON.label(),
-                        "턴이 끝날 때 스택만큼 피해(방어 무시). 사라지지 않는다."),
+                        "턴이 끝날 때 스택 × 최대 HP의 %s%%만큼 피해(방어 무시, 스택당 최소 1). 사라지지 않는다."
+                                .formatted(percent(POISON_HP_RATIO))),
                 new BattleKeywordDTO(BUFF_STUN, StatusEffect.STUN.label(),
                         "이번 턴 행동하지 못한다. 한 턴 쉴 때마다 1스택씩 줄어든다."),
                 new BattleKeywordDTO(KEYWORD_ENRAGED, "격노",
@@ -383,5 +390,15 @@ public class BattleServiceImpl implements BattleService {
      */
     private String koreanBuffName(String buff) {
         return StatusEffect.labelOf(buff);
+    }
+
+    /** 상태이상 한 스택의 피해: 최대 HP x 비율, 최소 1 */
+    static double perStack(int maxHp, double ratio) {
+        return Math.max(1.0, maxHp * ratio);
+    }
+
+    /** 0.004 -> "0.4" */
+    private static String percent(double ratio) {
+        return java.math.BigDecimal.valueOf(ratio * 100).stripTrailingZeros().toPlainString();
     }
 }

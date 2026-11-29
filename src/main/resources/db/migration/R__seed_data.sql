@@ -335,3 +335,6 @@ SET base_hp = s.base_hp, base_atk = s.base_atk, base_def = s.base_def
 FROM seed_monster_base_status s
 WHERE m.stage = s.stage AND m.difficulty = s.difficulty
   AND (m.base_hp, m.base_atk, m.base_def) IS DISTINCT FROM (s.base_hp, s.base_atk, s.base_def);
+
+-- 2026-11-29 조합 밸런스: 상태이상 없는 광역 빌드가 보통 24%로 처져 회전 베기 쿨타임 3 -> 2
+UPDATE skill SET cooldown = 2 WHERE name = '회전 베기' AND cooldown <> 2;
