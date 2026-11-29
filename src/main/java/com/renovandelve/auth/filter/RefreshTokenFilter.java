@@ -125,13 +125,13 @@ public class RefreshTokenFilter extends OncePerRequestFilter {
         String role = member.getRole().name();
 
         String accessTokenValue = jwtUtil.generateToken(
-                TokenClaims.access(loginId, role), LoginSuccessHandler.ACCESS_TOKEN_MINUTES);
+                TokenClaims.access(member.getMemberId(), loginId, role), LoginSuccessHandler.ACCESS_TOKEN_MINUTES);
 
         // 리프레시 12시간도 안남았으면 재발급 (슬라이딩 만료)
         long reissuancePeriod = 1000L * 60 * 60 * 12;
         if (gapTime < reissuancePeriod) {
             String newRefresh = jwtUtil.generateToken(
-                    TokenClaims.refresh(loginId, role), LoginSuccessHandler.REFRESH_TOKEN_MINUTES);
+                    TokenClaims.refresh(member.getMemberId(), loginId, role), LoginSuccessHandler.REFRESH_TOKEN_MINUTES);
 
             // 재발급 리프레시 새로운 값으로 다시 추가 (이전 값은 이 시점에 무효가 된다)
             securityTokenService.saveRefreshToken(loginId, newRefresh, LoginSuccessHandler.REFRESH_TOKEN_MINUTES);

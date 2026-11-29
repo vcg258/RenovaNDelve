@@ -1,10 +1,10 @@
 package com.renovandelve.global.config;
 
+import com.renovandelve.auth.util.LoginMember;
 import com.renovandelve.member.service.ActivityService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -21,10 +21,9 @@ public class ActivityInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null && authentication.isAuthenticated()
-                && !(authentication instanceof AnonymousAuthenticationToken) && authentication.getName() != null) {
+        if (authentication != null && authentication.getPrincipal() instanceof LoginMember loginMember) {
             try {
-                activityService.touch(authentication.getName());
+                activityService.touch(loginMember.memberId());
             } catch (RuntimeException ignored) {
                 // 통계 기록이 실패해도 요청은 그대로 처리한다
             }

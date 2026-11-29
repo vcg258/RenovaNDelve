@@ -100,7 +100,7 @@ class GameStateServiceImplTest {
         when(relicRepository.findAll()).thenReturn(List.of(core));
         when(weaponRepository.findById(2L)).thenReturn(Optional.of(rareSword));
         when(weaponRepository.findById(3L)).thenReturn(Optional.of(epicMace));
-        when(skillRepository.findByName("기본 공격")).thenReturn(Optional.of(basic));
+        when(skillRepository.findFirstByBasicTrueOrderBySkillIdAsc()).thenReturn(Optional.of(basic));
         when(skillRepository.findById(2L)).thenReturn(Optional.of(execute));
         when(relicRepository.findById(1L)).thenReturn(Optional.of(core));
         when(kingdomService.currentState()).thenReturn(KingdomState.BALANCE);

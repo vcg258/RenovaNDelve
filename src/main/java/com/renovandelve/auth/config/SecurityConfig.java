@@ -203,7 +203,7 @@ public class SecurityConfig {
      */
     @Bean
     public OAuth2SuccessHandler oAuth2SuccessHandler() {
-        return new OAuth2SuccessHandler(jwtUtil, securityTokenService, refreshCookieFactory);
+        return new OAuth2SuccessHandler(jwtUtil, securityTokenService, refreshCookieFactory, memberRepository);
     }
 
     /**

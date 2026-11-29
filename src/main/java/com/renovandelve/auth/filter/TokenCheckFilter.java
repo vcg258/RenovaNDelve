@@ -4,6 +4,7 @@ import com.renovandelve.auth.exception.AccessTokenException;
 import com.renovandelve.auth.exception.enums.TokenError;
 import com.renovandelve.auth.service.redis.TokenRevocationService;
 import com.renovandelve.auth.util.JwtUtil;
+import com.renovandelve.auth.util.LoginMember;
 import com.renovandelve.auth.util.TokenClaims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
@@ -53,20 +54,22 @@ public class TokenCheckFilter extends OncePerRequestFilter {
                 throw new AccessTokenException(TokenError.BADTYPE);
             }
 
-            String loginId = (String) claims.get("loginId");
+            String loginId = (String) claims.get(TokenClaims.LOGIN_ID);
+            Long memberId = TokenClaims.memberId(claims);
             String role = (String) claims.getOrDefault("role", "USER");
 
             // 정지·권한 변경·탈퇴·로그아웃 이전에 발급된 토큰은 만료 전이라도 받지 않는다.
             // (만료로 응답하면 프론트가 재발급을 시도하고, 그 시점에 DB의 계정 상태·권한이 다시 확인된다)
             long issuedAt = claims.get("iat") instanceof Number number ? number.longValue() : 0L;
-            if (tokenRevocationService.isRevoked(loginId, issuedAt)) {
+            // memberId 클레임이 없는 이전 토큰도 만료로 응답해 재발급을 거치게 한다 (새 토큰에는 들어 있다)
+            if (memberId == null || tokenRevocationService.isRevoked(loginId, issuedAt)) {
                 throw new AccessTokenException(TokenError.EXPIRED);
             }
 
             // 토큰의 role 클레임을 그대로 authority로 사용 -> 요청마다 DB 조회 없이 인가 판정
             // (권한이 바뀌면 위 폐기 검사에 걸려 재발급을 거치므로 낡은 role이 남지 않는다)
             UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
-                    loginId, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+                    new LoginMember(memberId, loginId), null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
 
             SecurityContextHolder.getContext().setAuthentication(authenticationToken);
             filterChain.doFilter(request, response);

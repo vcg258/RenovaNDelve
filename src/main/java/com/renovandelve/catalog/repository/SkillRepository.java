@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface SkillRepository extends JpaRepository<SkillEntity, Long> {
-    Optional<SkillEntity> findByName(String name);
+    Optional<SkillEntity> findFirstByBasicTrueOrderBySkillIdAsc();
 
     // 보유하지 않는 스킬 조회
     @Query("""
