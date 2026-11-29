@@ -419,11 +419,22 @@ class BotRunner {
 
     /** 상점의 스킬 진열품을 카탈로그 스킬로 (능력 비교용) */
     private SkillInfoDTO skillOf(ShopItemDTO item) {
-        if (skillCatalog == null) skillCatalog = gameStateService.getSetupOptions(member).skills();
+        if (skillCatalog == null) skillCatalog = gameStateService.getSetupOptions(member).skills(); // 잠긴 스킬은 가려져 있다
         return skillCatalog.stream().filter(sk -> sk.skillId().equals(item.itemId())).findFirst().orElse(null);
     }
 
     private List<SkillInfoDTO> skillCatalog;
+
+    /**
+     * 상점 스킬 비교에 쓸 전체 스킬 목록. 원정 준비 응답은 잠긴 스킬을 가리므로 시뮬레이션이 카탈로그를 따로 넘긴다.
+     *
+     * @param catalog 전체 스킬
+     * @return 이 봇
+     */
+    BotRunner withSkillCatalog(List<SkillInfoDTO> catalog) {
+        this.skillCatalog = catalog;
+        return this;
+    }
 
     private static int nullToZero(Integer value) {
         return value == null ? 0 : value;

@@ -142,6 +142,18 @@ public class MemberController {
     }
 
     /**
+     * 기본 안내(전투·자원)를 봤다고 기록한다. 이후로는 자동으로 뜨지 않고, 원정 메뉴에서 다시 볼 수 있다.
+     *
+     * @return 204
+     */
+    @Operation(summary = "기본 안내 확인 기록", description = "계정마다 한 번만 자동으로 띄우기 위해 처음 본 시각을 남깁니다.")
+    @PostMapping("/member/tutorial")
+    public ResponseEntity<Void> markTutorialSeen() {
+        memberService.markTutorialSeen(currentMemberService.getCurrentMember());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
      * 닉네임을 바꾼다.
      *
      * @param request 새 닉네임

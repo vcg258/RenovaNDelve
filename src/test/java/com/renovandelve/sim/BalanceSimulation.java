@@ -9,6 +9,7 @@ import com.renovandelve.game.engine.KingdomState;
 import com.renovandelve.game.service.GameEngineService;
 import com.renovandelve.game.service.GameStateService;
 import com.renovandelve.game.service.KingdomService;
+import com.renovandelve.game.dto.SkillInfoDTO;
 import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.member.repository.MemberRepository;
 import org.junit.jupiter.api.Test;
@@ -72,6 +73,8 @@ class BalanceSimulation {
     @Autowired private GameEngineService engine;
     @Autowired private GameStateService gameStateService;
     @Autowired private MemberRepository memberRepository;
+    @Autowired private com.renovandelve.catalog.repository.SkillRepository catalogSkillRepository;
+    @Autowired private com.renovandelve.catalog.mapper.CatalogMapper catalogMapper;
 
     @Test
     void simulate() throws Exception {
@@ -89,6 +92,8 @@ class BalanceSimulation {
         String tag = String.valueOf(System.currentTimeMillis() % 100000);
 
         ExecutorService pool = Executors.newFixedThreadPool(threads);
+        // 원정 준비 응답은 잠긴 스킬을 가리므로, 상점 스킬 비교용 전체 목록은 카탈로그에서 바로 만든다
+        List<SkillInfoDTO> skillCatalog = catalogMapper.toSkillInfoDTOs(catalogSkillRepository.findAll());
         Map<String, List<Future<List<RunResult>>>> futures = new TreeMap<>();
         for (String difficulty : difficulties) {
             for (BotPolicy policy : policies) {
@@ -103,7 +108,8 @@ class BalanceSimulation {
                     list.add(pool.submit(() -> {
                         List<RunResult> results = new ArrayList<>();
                         for (int i = 0; i < count; i++) {
-                            results.add(new BotRunner(engine, gameStateService, member, policy, difficulty, i + 1).play());
+                            results.add(new BotRunner(engine, gameStateService, member, policy, difficulty, i + 1)
+                                    .withSkillCatalog(skillCatalog).play());
                         }
                         return results;
                     }));
