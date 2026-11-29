@@ -5,6 +5,8 @@ import com.renovandelve.auth.service.redis.SecurityTokenService;
 import com.renovandelve.auth.util.JwtUtil;
 import com.renovandelve.auth.util.RefreshCookieFactory;
 import com.renovandelve.auth.util.TokenClaims;
+import com.renovandelve.member.domain.MemberEntity;
+import com.renovandelve.member.repository.MemberRepository;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,9 +25,11 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
     private final JwtUtil jwtUtil;
     private final SecurityTokenService securityTokenService;
     private final RefreshCookieFactory refreshCookieFactory;
+    private final MemberRepository memberRepository;
 
     public OAuth2SuccessHandler(JwtUtil jwtUtil, SecurityTokenService securityTokenService,
-                                RefreshCookieFactory refreshCookieFactory) {
+                                RefreshCookieFactory refreshCookieFactory, MemberRepository memberRepository) {
+        this.memberRepository = memberRepository;
         this.jwtUtil = jwtUtil;
         this.securityTokenService = securityTokenService;
         this.refreshCookieFactory = refreshCookieFactory;
@@ -38,14 +42,17 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException, ServletException {
         OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
         String socialId = (String) oAuth2User.getAttribute("sub");
+        // 경계: 소셜 ID로 회원을 한 번 찾아 PK를 토큰에 싣는다 (Oauth2UserService가 먼저 가입시킨다)
+        MemberEntity member = memberRepository.findBySocialId(socialId)
+                .orElseThrow(() -> new IllegalStateException("소셜 로그인은 통과했는데 회원이 없다."));
 
         // AccessToken 발급
         String accessToken = jwtUtil.generateToken(
-                TokenClaims.access(socialId, "USER"), LoginSuccessHandler.ACCESS_TOKEN_MINUTES);
+                TokenClaims.access(member.getMemberId(), socialId, "USER"), LoginSuccessHandler.ACCESS_TOKEN_MINUTES);
 
         // RefreshToken 발급
         String refreshToken = jwtUtil.generateToken(
-                TokenClaims.refresh(socialId, "USER"), LoginSuccessHandler.REFRESH_TOKEN_MINUTES);
+                TokenClaims.refresh(member.getMemberId(), socialId, "USER"), LoginSuccessHandler.REFRESH_TOKEN_MINUTES);
 
         // Redis 저장
         securityTokenService.saveRefreshToken(socialId, refreshToken, LoginSuccessHandler.REFRESH_TOKEN_MINUTES);

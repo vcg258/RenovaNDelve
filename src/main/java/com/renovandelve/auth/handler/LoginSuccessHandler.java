@@ -53,17 +53,17 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
 
         loginAttemptService.loginSucceeded((String) request.getAttribute(LoginAttemptService.ATTEMPT_KEY_ATTRIBUTE));
 
-        MemberEntity member = memberRepository.findByLoginId(loginId).orElse(null);
-        String role = member != null ? member.getRole().name() : "USER";
-        if (member != null) {
-            member.recordLogin();
-            memberRepository.save(member);
-        }
+        // 경계: 로그인 아이디로 회원을 한 번 찾아 PK를 토큰에 싣는다. 이후 요청은 PK로 찾는다
+        MemberEntity member = memberRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new IllegalStateException("인증은 통과했는데 회원이 없다. loginId=" + loginId));
+        String role = member.getRole().name();
+        member.recordLogin();
+        memberRepository.save(member);
 
         // JWT 클레임에 권한을 포함 -> 인가 판정을 DB 조회 없이 토큰만으로 수행
         // typ 클레임으로 용도를 구분해 RefreshToken이 AccessToken으로 쓰이는 것을 막는다
-        String accessToken = jwtUtil.generateToken(TokenClaims.access(loginId, role), ACCESS_TOKEN_MINUTES);
-        String refreshToken = jwtUtil.generateToken(TokenClaims.refresh(loginId, role), REFRESH_TOKEN_MINUTES);
+        String accessToken = jwtUtil.generateToken(TokenClaims.access(member.getMemberId(), loginId, role), ACCESS_TOKEN_MINUTES);
+        String refreshToken = jwtUtil.generateToken(TokenClaims.refresh(member.getMemberId(), loginId, role), REFRESH_TOKEN_MINUTES);
         securityTokenService.saveRefreshToken(loginId, refreshToken, REFRESH_TOKEN_MINUTES);
 
         // 경로 "/"로 발급되던 이전 쿠키를 지우고 새 쿠키(/api/auth 한정)를 내려준다

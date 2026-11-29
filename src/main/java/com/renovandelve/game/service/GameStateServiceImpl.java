@@ -64,7 +64,6 @@ public class GameStateServiceImpl implements GameStateService {
     public static final int BUDGET_PER_COLLECTION = 10;
     public static final int MAX_BONUS_BUDGET = 500;
     private static final int MAX_START_SKILLS = 4;
-    private static final String DEFAULT_SKILL_NAME = "기본 공격";
 
     /**
      * 원정 준비 화면의 선택지와 예산. 예산은 기본 예산에 도감 수집 보너스를 더한다.
@@ -331,8 +330,8 @@ public class GameStateServiceImpl implements GameStateService {
     private List<SkillEntity> resolveSkills(List<Long> skillIds) {
         LinkedHashMap<Long, SkillEntity> selected = new LinkedHashMap<>();
 
-        // 기본 공격은 항상 0번 슬롯 (이름이 없으면 최저 비용 스킬로 폴백)
-        skillRepository.findByName(DEFAULT_SKILL_NAME)
+        // 기본 공격(is_basic)은 항상 0번 슬롯 (없으면 최저 비용 스킬로 폴백)
+        skillRepository.findFirstByBasicTrueOrderBySkillIdAsc()
                 .or(() -> skillRepository.findAll().stream()
                         .min(Comparator.comparingInt(SkillEntity::getCost)))
                 .ifPresent(basic -> selected.put(basic.getSkillId(), basic));
