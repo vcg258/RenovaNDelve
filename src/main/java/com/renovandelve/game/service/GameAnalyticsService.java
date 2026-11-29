@@ -1,6 +1,10 @@
 package com.renovandelve.game.service;
 
-import com.renovandelve.catalog.domain.Rarity;
+import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
+import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
+import com.renovandelve.catalog.domain.relicentity.RelicEntity;
+import com.renovandelve.catalog.domain.skillentity.SkillEntity;
+import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
 import com.renovandelve.catalog.repository.ArmorRepository;
 import com.renovandelve.catalog.repository.HelmetRepository;
 import com.renovandelve.catalog.repository.RelicRepository;
@@ -8,13 +12,17 @@ import com.renovandelve.catalog.repository.SkillRepository;
 import com.renovandelve.catalog.repository.WeaponRepository;
 import com.renovandelve.game.domain.gamestateentity.Difficulty;
 import com.renovandelve.game.dto.response.analytics.*;
+import com.renovandelve.game.mapper.AnalyticsMapper;
+import com.renovandelve.game.repository.DifficultyCountRow;
 import com.renovandelve.game.repository.GameEquipmentRepository;
 import com.renovandelve.game.repository.GameRelicInventoryRepository;
 import com.renovandelve.game.repository.GameSkillSlotRepository;
 import com.renovandelve.game.repository.GameStatRow;
 import com.renovandelve.game.repository.GameStateRepository;
+import com.renovandelve.game.repository.ItemPickRow;
 import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.member.repository.MemberActivityRepository;
+import com.renovandelve.member.repository.MemberActivityRow;
 import com.renovandelve.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -64,6 +72,7 @@ public class GameAnalyticsService {
     private final HelmetRepository helmetRepository;
     private final SkillRepository skillRepository;
     private final RelicRepository relicRepository;
+    private final AnalyticsMapper analyticsMapper;
     /** 테스트에서 시각을 고정하려고 바꿀 수 있게 둔다 (KingdomService와 같은 방식) */
     Clock clock = Clock.systemDefaultZone();
 
@@ -78,45 +87,35 @@ public class GameAnalyticsService {
         LocalDateTime start = range.start(now.toLocalDate());
         int buckets = (int) range.bucket().between(start, now) + 1;
 
-        List<Set<Long>> active = new ArrayList<>();
-        long[] joined = new long[buckets], started = new long[buckets], cleared = new long[buckets],
-                defeated = new long[buckets], abandoned = new long[buckets];
-        for (int i = 0; i < buckets; i++) active.add(new HashSet<>());
+        List<Bucket> slots = new ArrayList<>();
+        for (int i = 0; i < buckets; i++) slots.add(new Bucket(start.plus(i, range.bucket())));
 
         Set<Long> activeAll = new HashSet<>();
-        for (Object[] row : memberActivityRepository.findActivitySince(start)) {
-            int i = index(range, start, (LocalDateTime) row[1], buckets);
+        for (MemberActivityRow row : memberActivityRepository.findActivitySince(start)) {
+            int i = index(range, start, row.getActiveHour(), buckets);
             if (i < 0) continue;
-            active.get(i).add((Long) row[0]);
-            activeAll.add((Long) row[0]);
+            slots.get(i).activeMembers.add(row.getMemberId());
+            activeAll.add(row.getMemberId());
         }
         for (LocalDateTime at : memberRepository.findCreatedAtSince(start)) {
             int i = index(range, start, at, buckets);
-            if (i >= 0) joined[i]++;
+            if (i >= 0) slots.get(i).joined++;
         }
         for (GameStatRow game : gameStateRepository.findStatRowsSince(start)) {
             int s = index(range, start, game.getCreatedAt(), buckets);
-            if (s >= 0) started[s]++;
+            if (s >= 0) slots.get(s).started++;
             if (game.getResult() == null || Boolean.TRUE.equals(game.getIsActive())) continue;
             int e = index(range, start, game.getUpdatedAt(), buckets);
-            if (e < 0) continue;
-            switch (game.getResult()) {
-                case "CLEAR" -> cleared[e]++;
-                case "DEFEAT" -> defeated[e]++;
-                case "ABANDON" -> abandoned[e]++;
-                default -> { }
-            }
+            if (e >= 0) slots.get(e).outcomes.add(game.getResult());
         }
 
-        List<TrendPointDTO> points = new ArrayList<>();
-        for (int i = 0; i < buckets; i++) {
-            LocalDateTime at = start.plus(i, range.bucket());
-            String label = range == StatsRange.TODAY ? at.getHour() + "시" : at.format(DAY_LABEL);
-            points.add(new TrendPointDTO(label, at, active.get(i).size(), joined[i], started[i],
-                    cleared[i], defeated[i], abandoned[i]));
-        }
-        return new TrendDTO(range.name(), activeAll.size(), Arrays.stream(joined).sum(),
-                Arrays.stream(started).sum(), points);
+        List<TrendPointDTO> points = slots.stream()
+                .map(b -> new TrendPointDTO(range == StatsRange.TODAY ? b.at.getHour() + "시" : b.at.format(DAY_LABEL),
+                        b.at, b.activeMembers.size(), b.joined, b.started,
+                        b.outcomes.cleared, b.outcomes.defeated, b.outcomes.abandoned))
+                .toList();
+        return new TrendDTO(range.name(), activeAll.size(), slots.stream().mapToLong(b -> b.joined).sum(),
+                slots.stream().mapToLong(b -> b.started).sum(), points);
     }
 
     /**
@@ -127,30 +126,25 @@ public class GameAnalyticsService {
      */
     public GameStatusStatsDTO gameStatus(StatsRange range) {
         LocalDateTime start = range.start(LocalDate.now(clock));
-        Map<Difficulty, long[]> counts = new EnumMap<>(Difficulty.class); // started, playing, clear, defeat, abandon
-        for (Difficulty d : Difficulty.values()) counts.put(d, new long[5]);
+        Map<Difficulty, Tally> counts = new EnumMap<>(Difficulty.class);
+        for (Difficulty d : Difficulty.values()) counts.put(d, new Tally());
 
-        for (Object[] row : gameStateRepository.countActiveByDifficulty()) {
-            counts.get((Difficulty) row[0])[1] = (Long) row[1];
+        for (DifficultyCountRow row : gameStateRepository.countActiveByDifficulty()) {
+            counts.get(row.getDifficulty()).playing = row.getCount();
         }
         for (GameStatRow game : gameStateRepository.findStatRowsSince(start)) {
-            long[] c = counts.get(game.getDifficulty());
-            if (!game.getCreatedAt().isBefore(start)) c[0]++;
+            Tally t = counts.get(game.getDifficulty());
+            if (!game.getCreatedAt().isBefore(start)) t.started++;
             if (game.getResult() == null || Boolean.TRUE.equals(game.getIsActive()) || game.getUpdatedAt().isBefore(start)) continue;
-            switch (game.getResult()) {
-                case "CLEAR" -> c[2]++;
-                case "DEFEAT" -> c[3]++;
-                case "ABANDON" -> c[4]++;
-                default -> { }
-            }
+            t.outcomes.add(game.getResult());
         }
 
-        long[] total = new long[5];
+        Tally total = new Tally();
         List<DifficultyStatsDTO> rows = new ArrayList<>();
         for (Difficulty d : Difficulty.values()) {
-            long[] c = counts.get(d);
-            for (int i = 0; i < 5; i++) total[i] += c[i];
-            rows.add(difficultyRow(d.name(), c));
+            Tally t = counts.get(d);
+            total.addAll(t);
+            rows.add(difficultyRow(d.name(), t));
         }
         return new GameStatusStatsDTO(range.name(), difficultyRow("TOTAL", total), rows);
     }
@@ -178,16 +172,16 @@ public class GameAnalyticsService {
 
         return new ItemPickStatsDTO(range.name(), only == null ? "ALL" : only.name(), games, rate(clears, games),
                 picks(gameEquipmentRepository.countWeaponPicks(start, difficulties), games,
-                        weaponRepository.findAll(), w -> w.getWeaponId(), w -> w.getName(), w -> w.getRarity()),
+                        weaponRepository.findAll(), WeaponEntity::getWeaponId, analyticsMapper::toItemPickDTO),
                 picks(gameEquipmentRepository.countArmorPicks(start, difficulties), games,
-                        armorRepository.findAll(), a -> a.getArmorId(), a -> a.getName(), a -> a.getRarity()),
+                        armorRepository.findAll(), ArmorEntity::getArmorId, analyticsMapper::toItemPickDTO),
                 picks(gameEquipmentRepository.countHelmetPicks(start, difficulties), games,
-                        helmetRepository.findAll(), h -> h.getHelmetId(), h -> h.getName(), h -> h.getRarity()),
+                        helmetRepository.findAll(), HelmetEntity::getHelmetId, analyticsMapper::toItemPickDTO),
                 picks(gameSkillSlotRepository.countSkillPicks(start, difficulties), games,
                         skillRepository.findAll().stream().filter(s -> !s.isBasic()).toList(),
-                        s -> s.getSkillId(), s -> s.getName(), s -> s.getRarity()),
+                        SkillEntity::getSkillId, analyticsMapper::toItemPickDTO),
                 picks(gameRelicInventoryRepository.countRelicPicks(start, difficulties), games,
-                        relicRepository.findAll(), r -> r.getRelicId(), r -> r.getName(), r -> r.getRarity()));
+                        relicRepository.findAll(), RelicEntity::getRelicId, analyticsMapper::toItemPickDTO));
     }
 
     /**
@@ -259,11 +253,7 @@ public class GameAnalyticsService {
         List<AnomalyDTO> items = hits.stream()
                 .sorted(Comparator.comparing(Hit::at).reversed())
                 .limit(ANOMALY_LIMIT)
-                .map(h -> {
-                    MemberEntity m = members.get(h.memberId());
-                    return new AnomalyDTO(h.rule(), h.memberId(), m == null ? null : m.displayName(),
-                            m == null ? null : m.getLoginId(), h.detail(), h.at());
-                })
+                .map(h -> analyticsMapper.toAnomalyDTO(h.rule(), h.memberId(), h.detail(), h.at(), members.get(h.memberId())))
                 .toList();
 
         Map<String, Long> counts = hits.stream().collect(Collectors.groupingBy(Hit::rule, Collectors.counting()));
@@ -298,8 +288,50 @@ public class GameAnalyticsService {
         return i < buckets ? i : -1;
     }
 
-    private static DifficultyStatsDTO difficultyRow(String name, long[] c) {
-        return new DifficultyStatsDTO(name, c[0], c[1], c[2], c[3], c[4], rate(c[2], c[2] + c[3]));
+    /** 끝난 원정의 결과별 수 */
+    private static final class Outcomes {
+        long cleared, defeated, abandoned;
+
+        void add(String result) {
+            switch (result) {
+                case "CLEAR" -> cleared++;
+                case "DEFEAT" -> defeated++;
+                case "ABANDON" -> abandoned++;
+                default -> { }
+            }
+        }
+    }
+
+    /** 추이 그래프의 구간 하나 */
+    private static final class Bucket {
+        final LocalDateTime at;
+        final Set<Long> activeMembers = new HashSet<>();
+        final Outcomes outcomes = new Outcomes();
+        long joined, started;
+
+        Bucket(LocalDateTime at) {
+            this.at = at;
+        }
+    }
+
+    /** 원정 현황의 난이도 한 줄 */
+    private static final class Tally {
+        final Outcomes outcomes = new Outcomes();
+        long started, playing;
+
+        void addAll(Tally other) {
+            started += other.started;
+            playing += other.playing;
+            outcomes.cleared += other.outcomes.cleared;
+            outcomes.defeated += other.outcomes.defeated;
+            outcomes.abandoned += other.outcomes.abandoned;
+        }
+    }
+
+    private static DifficultyStatsDTO difficultyRow(String name, Tally t) {
+        Outcomes o = t.outcomes;
+        return new DifficultyStatsDTO(name, t.started, t.playing, o.cleared, o.defeated, o.abandoned,
+                rate(o.cleared, o.cleared + o.defeated));
     }
 
     /** 백분율, 소수 첫째 자리까지. 분모가 0이면 0 */
@@ -335,21 +367,24 @@ public class GameAnalyticsService {
         return null;
     }
 
+    /** 엔티티와 계산한 횟수·비율을 선택률 행으로 옮기는 매퍼 메서드 */
+    @FunctionalInterface
+    private interface PickConverter<T> {
+        ItemPickDTO convert(T item, long picks, double pickRate, double clearRate);
+    }
+
     /**
-     * 집계 행 [ID, 원정 수, 클리어 수]를 도감 전체와 합쳐 표로 만든다. 한 번도 쓰이지 않은 아이템도 0%로 넣는다.
+     * 집계 행을 도감 전체와 합쳐 표로 만든다. 한 번도 쓰이지 않은 아이템도 0%로 넣는다.
      */
-    private static <T> List<ItemPickDTO> picks(List<Object[]> rows, long games, List<T> catalog,
-                                               Function<T, Long> id, Function<T, String> name, Function<T, Rarity> rarity) {
-        Map<Long, long[]> counted = new HashMap<>();
-        for (Object[] row : rows) {
-            counted.put((Long) row[0], new long[]{((Number) row[1]).longValue(), ((Number) row[2]).longValue()});
-        }
+    private static <T> List<ItemPickDTO> picks(List<ItemPickRow> rows, long games, List<T> catalog,
+                                               Function<T, Long> id, PickConverter<T> converter) {
+        Map<Long, ItemPickRow> counted = rows.stream().collect(Collectors.toMap(ItemPickRow::getItemId, Function.identity()));
         return catalog.stream()
                 .map(item -> {
-                    long[] c = counted.getOrDefault(id.apply(item), new long[2]);
-                    Rarity r = rarity.apply(item);
-                    return new ItemPickDTO(id.apply(item), name.apply(item), r == null ? null : r.name(),
-                            c[0], rate(c[0], games), rate(c[1], c[0]));
+                    ItemPickRow row = counted.get(id.apply(item));
+                    long picks = row == null ? 0 : row.getGames();
+                    long clears = row == null ? 0 : row.getClears();
+                    return converter.convert(item, picks, rate(picks, games), rate(clears, picks));
                 })
                 .sorted(Comparator.comparingLong(ItemPickDTO::picks).reversed().thenComparing(ItemPickDTO::name))
                 .toList();
