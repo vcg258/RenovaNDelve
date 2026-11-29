@@ -14,9 +14,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @RequiredArgsConstructor
 public class WebMvcConfig implements WebMvcConfigurer {
     private final ApiRateLimitInterceptor apiRateLimitInterceptor;
+    private final ActivityInterceptor activityInterceptor;
 
     /**
-     * LLM을 부르는 경로에 회원 단위 요청 제한 인터셉터를 건다.
+     * LLM을 부르는 경로에 회원 단위 요청 제한 인터셉터를, 모든 API에 이용자 추이 기록 인터셉터를 건다.
      *
      * @param registry 인터셉터 등록기
      */
@@ -24,6 +25,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(apiRateLimitInterceptor)
                 .addPathPatterns("/api/rag", "/api/game/next", "/api/game/new");
+        // 이용자 추이: 로그인한 회원의 API 요청을 시간대별로 센다 (로그인·가입 같은 인증 전 경로는 제외)
+        registry.addInterceptor(activityInterceptor)
+                .addPathPatterns("/api/**")
+                .excludePathPatterns("/api/auth/**");
     }
 
     /**

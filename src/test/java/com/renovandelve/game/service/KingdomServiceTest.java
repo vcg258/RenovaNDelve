@@ -2,6 +2,7 @@ package com.renovandelve.game.service;
 
 import com.renovandelve.game.dto.response.KingdomDTO;
 import com.renovandelve.game.engine.KingdomState;
+import com.renovandelve.game.repository.AffinitySumRow;
 import com.renovandelve.game.repository.GameStateRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,8 +26,13 @@ import static org.mockito.Mockito.when;
  */
 class KingdomServiceTest {
 
-    private static Object[] row(long memberId, long heaven, long abyss, long human) {
-        return new Object[]{memberId, heaven, abyss, human};
+    private static AffinitySumRow row(long memberId, long heaven, long abyss, long human) {
+        return new AffinitySumRow() {
+            public Long getMemberId() { return memberId; }
+            public Long getHeaven() { return heaven; }
+            public Long getAbyss() { return abyss; }
+            public Long getHuman() { return human; }
+        };
     }
 
     @Test
@@ -68,7 +74,7 @@ class KingdomServiceTest {
     @DisplayName("결과는 10분 동안 다시 계산하지 않는다")
     void resultIsCachedForTenMinutes() {
         GameStateRepository repository = mock(GameStateRepository.class);
-        List<Object[]> rows = new ArrayList<>();
+        List<AffinitySumRow> rows = new ArrayList<>();
         rows.add(row(1, 5, 0, 0));
         when(repository.sumAffinityByMemberSince(any())).thenReturn(rows);
         KingdomService service = new KingdomService(repository);

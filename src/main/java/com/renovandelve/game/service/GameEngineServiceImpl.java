@@ -2089,10 +2089,8 @@ public class GameEngineServiceImpl implements GameEngineService {
             session.setSummaryNarrative(narrative);
             gameSessionService.save(session);
         }
-        return new GameSummaryDTO(cleared, gameState.getScore(), gameState.getGold(),
-                gameState.getCurrentStage(),
-                gameState.getCurrentNodeId() == null ? 0 : gameState.getCurrentNodeId(),
-                level, narrative, gameMapper.toRunStatsDTO(session.getStats() == null ? new RunStats() : session.getStats()));
+        return gameMapper.toGameSummaryDTO(gameState, cleared, level, narrative,
+                gameMapper.toRunStatsDTO(session.getStats() == null ? new RunStats() : session.getStats()));
     }
 
     /**

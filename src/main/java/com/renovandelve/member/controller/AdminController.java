@@ -1,5 +1,11 @@
 package com.renovandelve.member.controller;
 
+import com.renovandelve.game.dto.response.analytics.AnomalyReportDTO;
+import com.renovandelve.game.dto.response.analytics.GameStatusStatsDTO;
+import com.renovandelve.game.dto.response.analytics.ItemPickStatsDTO;
+import com.renovandelve.game.dto.response.analytics.TrendDTO;
+import com.renovandelve.game.service.GameAnalyticsService;
+import com.renovandelve.game.service.StatsRange;
 import com.renovandelve.member.dto.request.MemberStatusChangeRequest;
 import com.renovandelve.member.dto.request.RoleChangeRequest;
 import com.renovandelve.member.dto.response.AdminStatsDTO;
@@ -25,6 +31,7 @@ import org.springframework.web.bind.annotation.*;
 public class AdminController {
     private final AdminService adminService;
     private final CurrentMemberService currentMemberService;
+    private final GameAnalyticsService gameAnalyticsService;
 
     /**
      * 회원 목록을 검색한다 (아이디·닉네임 키워드, 상태 필터, 페이지).
@@ -100,5 +107,55 @@ public class AdminController {
     @GetMapping("/stats")
     public ResponseEntity<AdminStatsDTO> getStats() {
         return ResponseEntity.ok(adminService.getStats());
+    }
+
+    /**
+     * 기간별 이용자 추이 (오늘은 시간 단위, 7일·30일은 하루 단위).
+     *
+     * @param range TODAY / WEEK / MONTH (기본 WEEK)
+     * @return 구간별 이용 회원 수, 가입 수, 원정 시작·종료 수
+     */
+    @Operation(summary = "이용자 추이", description = "구간별 이용 회원 수(중복 제외), 가입 수, 원정 시작·클리어·패배·포기 수")
+    @GetMapping("/analytics/trend")
+    public ResponseEntity<TrendDTO> trend(@RequestParam(required = false) String range) {
+        return ResponseEntity.ok(gameAnalyticsService.trend(StatsRange.parse(range)));
+    }
+
+    /**
+     * 원정 현황: 진행 중 / 클리어 / 패배 / 포기, 난이도별 시작 수와 클리어율.
+     *
+     * @param range TODAY / WEEK / MONTH (기본 WEEK)
+     * @return 현황
+     */
+    @Operation(summary = "원정 현황", description = "진행 중(지금)과 기간 안의 시작·클리어·패배·포기, 난이도별 클리어율")
+    @GetMapping("/analytics/games")
+    public ResponseEntity<GameStatusStatsDTO> games(@RequestParam(required = false) String range) {
+        return ResponseEntity.ok(gameAnalyticsService.gameStatus(StatsRange.parse(range)));
+    }
+
+    /**
+     * 아이템 선택률과 클리어율 (끝난 원정의 최종 장비·스킬·유물 기준).
+     *
+     * @param range      TODAY / WEEK / MONTH (기본 WEEK)
+     * @param difficulty EASY / NORMAL / HARD / HELL, 없으면 전체
+     * @return 종류별 선택률 표
+     */
+    @Operation(summary = "아이템 선택률", description = "끝난 원정(클리어·패배)의 최종 장비·스킬·유물 기준 선택률과 그 아이템을 가진 원정의 클리어율")
+    @GetMapping("/analytics/items")
+    public ResponseEntity<ItemPickStatsDTO> items(@RequestParam(required = false) String range,
+                                                  @RequestParam(required = false) String difficulty) {
+        return ResponseEntity.ok(gameAnalyticsService.itemPicks(StatsRange.parse(range), difficulty));
+    }
+
+    /**
+     * 살펴볼 만한 행동 (원정 연속 시작, 포기 반복, 너무 빠른 클리어, 점수·골드 이상치).
+     *
+     * @param range TODAY / WEEK / MONTH (기본 WEEK)
+     * @return 규칙별 기준·건수와 걸린 행동
+     */
+    @Operation(summary = "이상 행동 지표", description = "판정이 아니라 운영자가 확인할 후보 목록")
+    @GetMapping("/analytics/anomalies")
+    public ResponseEntity<AnomalyReportDTO> anomalies(@RequestParam(required = false) String range) {
+        return ResponseEntity.ok(gameAnalyticsService.anomalies(StatsRange.parse(range)));
     }
 }

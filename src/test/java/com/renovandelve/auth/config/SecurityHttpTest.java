@@ -54,6 +54,8 @@ class SecurityHttpTest {
     @MockitoBean private LoginAttemptService loginAttemptService;
     @MockitoBean private RateLimitService rateLimitService;
     @MockitoBean private TokenRevocationService tokenRevocationService;
+    @MockitoBean private com.renovandelve.game.service.GameAnalyticsService gameAnalyticsService;
+    @MockitoBean private com.renovandelve.member.service.ActivityService activityService;
 
     private String bearer(String role) {
         return "Bearer " + jwtUtil.generateToken(TokenClaims.access("tester", role), 5);

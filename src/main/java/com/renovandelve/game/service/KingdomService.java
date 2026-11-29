@@ -2,6 +2,7 @@ package com.renovandelve.game.service;
 
 import com.renovandelve.game.dto.response.KingdomDTO;
 import com.renovandelve.game.engine.KingdomState;
+import com.renovandelve.game.repository.AffinitySumRow;
 import com.renovandelve.game.repository.GameStateRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -74,14 +75,14 @@ public class KingdomService {
     /**
      * 회원별 성향 합계로 정세를 계산한다. 선택을 하나도 남기지 않은 회원은 세지 않는다.
      *
-     * @param rows [회원 ID, 천상 합, 마계 합, 인간 합]
+     * @param rows 회원별 성향 합계
      * @return 정세
      */
-    static KingdomDTO compute(List<Object[]> rows) {
+    static KingdomDTO compute(List<AffinitySumRow> rows) {
         double heaven = 0, abyss = 0, human = 0;
         int players = 0;
-        for (Object[] row : rows) {
-            double h = number(row[1]), a = number(row[2]), u = number(row[3]);
+        for (AffinitySumRow row : rows) {
+            double h = number(row.getHeaven()), a = number(row.getAbyss()), u = number(row.getHuman());
             double total = h + a + u;
             if (total <= 0) continue;
             heaven += h / total;
@@ -103,7 +104,8 @@ public class KingdomService {
                 (int) Math.round(KingdomState.LEAD_MARGIN * 100));
     }
 
-    private static double number(Object value) {
-        return value instanceof Number n ? n.doubleValue() : 0;
+    /** 성향을 한 번도 쌓지 않은 원정만 있으면 SUM이 null이다 */
+    private static double number(Long value) {
+        return value == null ? 0 : value;
     }
 }

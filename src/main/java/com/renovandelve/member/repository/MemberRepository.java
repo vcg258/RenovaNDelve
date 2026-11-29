@@ -5,8 +5,11 @@ import com.renovandelve.member.domain.memberentity.MemberStatus;
 import com.renovandelve.member.domain.memberentity.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface MemberRepository extends JpaRepository<MemberEntity, Long>,
@@ -32,4 +35,8 @@ public interface MemberRepository extends JpaRepository<MemberEntity, Long>,
     long countByRole(Role role);
 
     long countByCreatedAtAfter(LocalDateTime dateTime);
+
+    /** 운영 통계: 기간 안의 가입 시각 */
+    @Query("SELECT m.createdAt FROM MemberEntity m WHERE m.createdAt >= :since")
+    List<LocalDateTime> findCreatedAtSince(@Param("since") LocalDateTime since);
 }
