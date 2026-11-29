@@ -25,6 +25,9 @@ public interface MemberService {
     /** 비밀번호 변경 (현재 비밀번호 확인) */
     void changePassword(MemberEntity member, PasswordChangeRequest request);
 
+    /** 기본 안내를 봤다고 기록 (계정마다 한 번만 자동으로 뜨게) */
+    void markTutorialSeen(MemberEntity member);
+
     /** 닉네임 변경 */
     void changeNickname(MemberEntity member, NicknameChangeRequest request);
 

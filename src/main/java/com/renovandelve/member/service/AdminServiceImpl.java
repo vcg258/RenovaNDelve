@@ -196,16 +196,14 @@ public class AdminServiceImpl implements AdminService {
         long withdrawn = memberRepository.countByStatus(MemberStatus.WITHDRAWN);
         long recent = memberRepository.countByCreatedAtAfter(LocalDateTime.now().minusDays(7));
 
-        List<GameStateEntity> allGames = gameStateRepository.findAll();
-        long activeGames = allGames.stream().filter(g -> Boolean.TRUE.equals(g.getIsActive())).count();
-        long cleared = allGames.stream()
-                .filter(g -> g.getCurrentStage() >= 5 && g.getCurrentNodeId() != null && g.getCurrentNodeId() >= 10)
-                .count();
+        // 모든 원정을 메모리로 읽지 않고 개수만 센다. 클리어는 결과 컬럼으로 판정한다
+        long activeGames = gameStateRepository.countByIsActiveTrue();
+        long totalGames = gameStateRepository.count();
+        long cleared = gameStateRepository.countByResult("CLEAR");
 
         Map<String, Long> byDifficulty = new LinkedHashMap<>();
         for (Difficulty difficulty : Difficulty.values()) {
-            byDifficulty.put(difficulty.name(),
-                    allGames.stream().filter(g -> g.getDifficulty() == difficulty).count());
+            byDifficulty.put(difficulty.name(), gameStateRepository.countByDifficulty(difficulty));
         }
 
         List<RankingViewDTO> topRankings = new ArrayList<>();
@@ -215,7 +213,7 @@ public class AdminServiceImpl implements AdminService {
         }
 
         return new AdminStatsDTO(total, active, suspended, withdrawn, recent,
-                activeGames, allGames.size(), cleared, byDifficulty, topRankings);
+                activeGames, totalGames, cleared, byDifficulty, topRankings);
     }
 
     /* HELPER METHODS */

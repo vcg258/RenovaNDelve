@@ -9,6 +9,7 @@ import com.renovandelve.game.engine.KingdomState;
 import com.renovandelve.game.service.GameEngineService;
 import com.renovandelve.game.service.GameStateService;
 import com.renovandelve.game.service.KingdomService;
+import com.renovandelve.game.dto.SkillInfoDTO;
 import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.member.repository.MemberRepository;
 import org.junit.jupiter.api.Test;
@@ -72,6 +73,7 @@ class BalanceSimulation {
     @Autowired private GameEngineService engine;
     @Autowired private GameStateService gameStateService;
     @Autowired private MemberRepository memberRepository;
+    @Autowired private com.renovandelve.catalog.mapper.CatalogMapper catalogMapper;
 
     @Test
     void simulate() throws Exception {
@@ -86,48 +88,83 @@ class BalanceSimulation {
         for (String p : System.getenv().getOrDefault("RD_SIM_POLICIES", "CAUTIOUS,BALANCED,GREEDY").split(",")) {
             policies.add(BotPolicy.valueOf(p));
         }
+        List<BotBuild> builds = new ArrayList<>();
+        for (String b : System.getenv().getOrDefault("RD_SIM_BUILDS", "NONE").split(",")) {
+            builds.add(BotBuild.valueOf(b));
+        }
+        // 도감을 모두 채운 회원으로 돌린다 (해금이 끝난 후반 플레이어: 희귀·영웅을 원정 준비에서 고르고 예산도 최대)
+        boolean unlockAll = "true".equals(System.getenv("RD_SIM_UNLOCK_ALL"));
         String tag = String.valueOf(System.currentTimeMillis() % 100000);
 
         ExecutorService pool = Executors.newFixedThreadPool(threads);
+        // 원정 준비 응답은 잠긴 스킬을 가리므로, 상점 스킬 비교용 전체 목록은 카탈로그에서 바로 만든다
+        List<SkillInfoDTO> skillCatalog = catalogMapper.toSkillInfoDTOs(skillRepository.findAll());
         Map<String, List<Future<List<RunResult>>>> futures = new TreeMap<>();
         for (String difficulty : difficulties) {
             for (BotPolicy policy : policies) {
+              for (BotBuild build : builds) {
                 List<Future<List<RunResult>>> list = new ArrayList<>();
                 // 망령은 회원별로 이어지므로 봇 하나가 여러 판을 연달아 플레이한다. 한 회원의 판은 한 작업 안에서 차례로 돈다
                 int members = Math.min(threads, runs);
                 for (int m = 0; m < members; m++) {
                     MemberEntity member = memberRepository.save(MemberEntity.builder()
-                            .loginId("sim_%s_%s_%s_%d".formatted(tag, difficulty, policy, m).toLowerCase())
+                            .loginId("sim_%s_%s_%s_%s_%d".formatted(tag, difficulty, policy, build, m).toLowerCase())
                             .passwordHash("x").nickname("sim").build());
+                    if (unlockAll) unlockAll(member);
                     int count = runs / members + (m < runs % members ? 1 : 0);
                     list.add(pool.submit(() -> {
                         List<RunResult> results = new ArrayList<>();
                         for (int i = 0; i < count; i++) {
-                            results.add(new BotRunner(engine, gameStateService, member, policy, difficulty).play());
+                            results.add(new BotRunner(engine, gameStateService, member, policy, difficulty, i + 1, build)
+                                    .withSkillCatalog(skillCatalog).play());
                         }
                         return results;
                     }));
                 }
-                futures.put(difficulty + "/" + policy, list);
+                futures.put(difficulty + "/" + policy + (build == BotBuild.NONE ? "" : "/" + build), list);
+              }
             }
         }
 
         StringBuilder report = new StringBuilder();
         StringBuilder extra = new StringBuilder();
+        StringBuilder growth = new StringBuilder();
         report.append(Summary.HEADER);
         extra.append(System.lineSeparator()).append(Summary.EXTRA_HEADER);
+        growth.append(System.lineSeparator()).append(Summary.GROWTH_HEADER);
         for (var entry : futures.entrySet()) {
             List<RunResult> results = new ArrayList<>();
             for (Future<List<RunResult>> f : entry.getValue()) results.addAll(f.get());
             Summary summary = Summary.of(entry.getKey(), results);
             report.append(summary.row()).append(System.lineSeparator());
             extra.append(summary.extraRow()).append(System.lineSeparator());
+            growth.append(summary.growthRow()).append(System.lineSeparator());
         }
-        report.append(extra);
+        report.append(extra).append(growth);
         pool.shutdown();
 
         String out = System.getenv().getOrDefault("RD_SIM_OUT", "build/balance-report.md");
         Files.writeString(Path.of(out), report.toString(), StandardCharsets.UTF_8);
         System.out.println(report);
+    }
+
+    @Autowired private com.renovandelve.catalog.repository.WeaponRepository weaponRepository;
+    @Autowired private com.renovandelve.catalog.repository.ArmorRepository armorRepository;
+    @Autowired private com.renovandelve.catalog.repository.HelmetRepository helmetRepository;
+    @Autowired private com.renovandelve.catalog.repository.SkillRepository skillRepository;
+    @Autowired private com.renovandelve.catalog.repository.RelicRepository relicRepository;
+    @Autowired private com.renovandelve.collection.repository.CollectionWeaponRepository collectionWeaponRepository;
+    @Autowired private com.renovandelve.collection.repository.CollectionArmorRepository collectionArmorRepository;
+    @Autowired private com.renovandelve.collection.repository.CollectionHelmetRepository collectionHelmetRepository;
+    @Autowired private com.renovandelve.collection.repository.CollectionSkillRepository collectionSkillRepository;
+    @Autowired private com.renovandelve.collection.repository.CollectionRelicRepository collectionRelicRepository;
+
+    /** 회원의 도감에 장비·스킬·유물을 모두 올린다 (원정 준비 해금 + 예산 최대) */
+    private void unlockAll(MemberEntity member) {
+        weaponRepository.findAll().forEach(w -> collectionWeaponRepository.save(com.renovandelve.collection.domain.CollectionWeaponEntity.of(member, w)));
+        armorRepository.findAll().forEach(a -> collectionArmorRepository.save(com.renovandelve.collection.domain.CollectionArmorEntity.of(member, a)));
+        helmetRepository.findAll().forEach(h -> collectionHelmetRepository.save(com.renovandelve.collection.domain.CollectionHelmetEntity.of(member, h)));
+        skillRepository.findAll().forEach(s -> collectionSkillRepository.save(com.renovandelve.collection.domain.CollectionSkillEntity.of(member, s)));
+        relicRepository.findAll().forEach(r -> collectionRelicRepository.save(com.renovandelve.collection.domain.CollectionRelicEntity.of(member, r)));
     }
 }

@@ -54,9 +54,11 @@ class SecurityHttpTest {
     @MockitoBean private LoginAttemptService loginAttemptService;
     @MockitoBean private RateLimitService rateLimitService;
     @MockitoBean private TokenRevocationService tokenRevocationService;
+    @MockitoBean private com.renovandelve.game.service.GameAnalyticsService gameAnalyticsService;
+    @MockitoBean private com.renovandelve.member.service.ActivityService activityService;
 
     private String bearer(String role) {
-        return "Bearer " + jwtUtil.generateToken(TokenClaims.access("tester", role), 5);
+        return "Bearer " + jwtUtil.generateToken(TokenClaims.access(1L, "tester", role), 5);
     }
 
     @Test
@@ -83,7 +85,7 @@ class SecurityHttpTest {
     @Test
     @DisplayName("RefreshToken을 Bearer로 넣으면 관리자여도 거부한다")
     void refreshTokenIsNotAnAccessToken() throws Exception {
-        String refresh = jwtUtil.generateToken(TokenClaims.refresh("tester", "ADMIN"), 5);
+        String refresh = jwtUtil.generateToken(TokenClaims.refresh(1L, "tester", "ADMIN"), 5);
         mockMvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + refresh))
                 .andExpect(status().isUnauthorized());
     }
@@ -94,8 +96,17 @@ class SecurityHttpTest {
     void foreignSignatureIsRejected() throws Exception {
         JwtUtil other = new JwtUtil();
         org.springframework.test.util.ReflectionTestUtils.setField(other, "key", "another-secret-key-0123456789abcdef-another");
-        String forged = other.generateToken(TokenClaims.access("tester", "ADMIN"), 5);
+        String forged = other.generateToken(TokenClaims.access(1L, "tester", "ADMIN"), 5);
         mockMvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + forged))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("memberId 클레임이 없는 이전 토큰은 만료로 거부해 재발급을 거치게 한다 (403)")
+    void tokenWithoutMemberIdIsRejected() throws Exception {
+        String legacy = jwtUtil.generateToken(java.util.Map.of(
+                TokenClaims.LOGIN_ID, "tester", TokenClaims.ROLE, "ADMIN", TokenClaims.TYPE, TokenClaims.TYPE_ACCESS), 5);
+        mockMvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + legacy))
                 .andExpect(status().isForbidden());
     }
 

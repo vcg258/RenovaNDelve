@@ -227,4 +227,12 @@ class BattleServiceImplTest {
 
         assertThat(target.getBuffs().get(BattleServiceImpl.BUFF_POISON)).isEqualTo(4);
     }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("출혈·독 한 스택의 피해는 적 최대 HP에 비례하고 최소 1이다 (후반 적에게도 통하게)")
+    void statusDamageScalesWithMaxHp() {
+        assertThat(BattleServiceImpl.perStack(80, BattleServiceImpl.POISON_HP_RATIO)).isEqualTo(1.0);
+        assertThat(BattleServiceImpl.perStack(1000, BattleServiceImpl.POISON_HP_RATIO)).isEqualTo(2.0);
+        assertThat(BattleServiceImpl.perStack(2000, BattleServiceImpl.BLEED_HP_RATIO)).isEqualTo(2.0);
+    }
 }

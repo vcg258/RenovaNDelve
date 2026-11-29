@@ -1651,13 +1651,14 @@ public class GameEngineServiceImpl implements GameEngineService {
         else choices.add(choice(Faction.HEAVEN, heavenText, "GOLD_MINUS", 15 + stage * 8, null));
 
         // 마계 (v0.9.0: 유물 30 -> 40%, 골드 증가, 피해 감소. 마계만 고르면 클리어율이 2%까지 떨어졌다)
+        // (2026-11-29: 유물이 15종으로 늘고 조합이 생긴 뒤로는 마계만 고르는 것이 최선이 되어 유물 40 -> 30%)
         double abyssRoll = random.nextDouble();
-        List<RelicEntity> relicPool = abyssRoll < 0.40
+        List<RelicEntity> relicPool = abyssRoll < 0.30
                 ? relicRepository.findByRelicNotOwner(gameState.getGameStateId()) : List.of();
         if (!relicPool.isEmpty()) {
             RelicEntity picked = relicPool.get(random.nextInt(relicPool.size()));
             choices.add(choice(Faction.ABYSS, abyssText, "RELIC", 0, picked.getRelicId()));
-        } else if (abyssRoll < 0.70) {
+        } else if (abyssRoll < 0.65) {
             choices.add(choice(Faction.ABYSS, abyssText, "GOLD_PLUS", 60 + stage * 25, null));
         } else {
             choices.add(choice(Faction.ABYSS, abyssText, "DAMAGE", 8 + stage * 2, null));
@@ -2089,10 +2090,8 @@ public class GameEngineServiceImpl implements GameEngineService {
             session.setSummaryNarrative(narrative);
             gameSessionService.save(session);
         }
-        return new GameSummaryDTO(cleared, gameState.getScore(), gameState.getGold(),
-                gameState.getCurrentStage(),
-                gameState.getCurrentNodeId() == null ? 0 : gameState.getCurrentNodeId(),
-                level, narrative, gameMapper.toRunStatsDTO(session.getStats() == null ? new RunStats() : session.getStats()));
+        return gameMapper.toGameSummaryDTO(gameState, cleared, level, narrative,
+                gameMapper.toRunStatsDTO(session.getStats() == null ? new RunStats() : session.getStats()));
     }
 
     /**

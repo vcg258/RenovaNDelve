@@ -84,6 +84,8 @@ public class MemberEntity {
 
     private LocalDateTime withdrawnAt; // 탈퇴 일시
 
+    private LocalDateTime tutorialSeenAt; // 기본 안내(전투·자원)를 처음 끝까지 본 일시. NULL이면 첫 원정에서 안내를 띄운다
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt; // 계정 생성일시
 
@@ -259,6 +261,15 @@ public class MemberEntity {
         this.email = null;
         this.lastLoginAt = null;
         this.withdrawnAt = LocalDateTime.now();
+    }
+
+    /**
+     * 기본 안내를 봤다고 기록한다. 이미 기록돼 있으면 처음 본 시각을 그대로 둔다.
+     */
+    public void markTutorialSeen() {
+        if (this.tutorialSeenAt == null) {
+            this.tutorialSeenAt = LocalDateTime.now();
+        }
     }
 
     /**

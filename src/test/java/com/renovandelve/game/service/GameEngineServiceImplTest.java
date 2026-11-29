@@ -411,7 +411,7 @@ class GameEngineServiceImplTest {
             assertThat(monster.getAtk()).isEqualTo(safeAtk);
         });
         assertThat(node.monsters()).allSatisfy(monster -> assertThat(monster.buffs()).containsKey("STUN"));
-        assertThat(node.pathNote()).contains("기습");
+        assertThat(node.pathNote()).contains("첫 턴에 움직이지 못한다").contains("20%");
     }
 
     @Test
@@ -495,9 +495,9 @@ class GameEngineServiceImplTest {
         assertThat(danger.log()).anyMatch(line -> line.contains("위험한 길") && line.contains("+50%"));
 
         TurnResultDTO ambush = winBattleOn("AMBUSH");
-        assertThat(lastGame.getScore()).isEqualTo(28);
-        assertThat(lastGame.getGameCharacter().get(0).getExp()).isEqualTo(21);
-        assertThat(ambush.log()).anyMatch(line -> line.contains("은밀한 길") && line.contains("-30%"));
+        assertThat(lastGame.getScore()).isEqualTo(32); // 은밀한 길 -20%
+        assertThat(lastGame.getGameCharacter().get(0).getExp()).isEqualTo(24);
+        assertThat(ambush.log()).anyMatch(line -> line.contains("전리품 일부를 두고 왔다") && line.contains("-20%"));
     }
 
     @Test
@@ -1071,7 +1071,7 @@ class GameEngineServiceImplTest {
         GameCharacterEntity character = GameCharacterEntity.builder().currentHp(20).maxHp(50).attack(10).defense(3).build();
         SkillEntity skill = SkillEntity.builder().skillId(1L).name("기본 공격").target(Target.EnemySingle).build();
         GameStateEntity abyss = GameStateEntity.builder()
-                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L).abyssAffinity(12) // 3단계: 5%
+                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L).abyssAffinity(12) // 3단계: 4%
                 .gameCharacter(new ArrayList<>(List.of(character)))
                 .gameSkillSlot(new ArrayList<>(List.of(GameSkillSlotEntity.builder().slotId(1L).slotIndex(0).skill(skill).build())))
                 .build();
@@ -1088,7 +1088,7 @@ class GameEngineServiceImplTest {
 
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
-        assertThat(character.getCurrentHp()).isEqualTo(25); // 100 x 5%
+        assertThat(character.getCurrentHp()).isEqualTo(24); // 100 x 4%
         assertThat(result.log()).anyMatch(line -> line.contains("피를 들이킨다"));
     }
 }

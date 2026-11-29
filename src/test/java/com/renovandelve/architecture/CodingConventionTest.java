@@ -2,6 +2,7 @@ package com.renovandelve.architecture;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.regex.Pattern;
@@ -69,6 +71,21 @@ class CodingConventionTest {
             .should().bePublic()
             .allowEmptyShould(true) // 지금은 해당하는 메서드가 하나도 없다
             .because("DTO는 값만 담는다. 변환은 매퍼, 조립은 서비스가 한다");
+
+    /** 여러 열을 고르는 쿼리는 인터페이스 프로젝션으로 받는다. Object[]는 위치와 캐스팅으로 꺼내야 해서 열 순서가 바뀌어도 컴파일러가 못 잡는다 */
+    @Test
+    @DisplayName("저장소 메서드는 Object[]를 돌려주지 않는다")
+    void repositoriesDoNotReturnObjectArrays() {
+        List<String> offenders = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("com.renovandelve").stream()
+                .filter(c -> c.getPackageName().endsWith(".repository") && c.isInterface())
+                .flatMap(c -> Arrays.stream(c.reflect().getDeclaredMethods()))
+                .filter(m -> m.getGenericReturnType().getTypeName().contains("Object[]"))
+                .map(m -> m.getDeclaringClass().getSimpleName() + "." + m.getName())
+                .toList();
+        assertThat(offenders).as("Object[] 대신 인터페이스 프로젝션을 쓴다").isEmpty();
+    }
 
     private static DescribedPredicate<JavaClass> notAllowedToHaveFactories() {
         return new DescribedPredicate<>("not PageResponse / AsyncStageResponseDTO") {

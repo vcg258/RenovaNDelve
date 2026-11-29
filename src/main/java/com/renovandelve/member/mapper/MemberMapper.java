@@ -38,6 +38,7 @@ public interface MemberMapper {
      */
     @Mapping(target = "nickname", expression = "java(member.displayName())")
     @Mapping(target = "hasPassword", expression = "java(member.getPasswordHash() != null)")
+    @Mapping(target = "tutorialSeen", expression = "java(member.getTutorialSeenAt() != null)")
     MemberProfileDTO toProfileDTO(MemberEntity member, int collectionCount, int bestScore);
 
     /**
