@@ -28,11 +28,12 @@ public interface GameStateRepository extends JpaRepository<GameStateEntity, Long
      * 회원별 성향 합계 (왕국의 저울). 기준 시각 이후에 시작한 원정만 센다.
      *
      * @param since 기준 시각
-     * @return [회원 ID, 천상 합, 마계 합, 인간 합] 목록
+     * @return 회원별 성향 합계
      */
-    @Query("SELECT g.member.memberId, SUM(g.heavenAffinity), SUM(g.abyssAffinity), SUM(g.humanAffinity) "
+    @Query("SELECT g.member.memberId AS memberId, SUM(g.heavenAffinity) AS heaven, SUM(g.abyssAffinity) AS abyss, "
+            + "SUM(g.humanAffinity) AS human "
             + "FROM GameStateEntity g WHERE g.createdAt >= :since GROUP BY g.member.memberId")
-    List<Object[]> sumAffinityByMemberSince(@Param("since") java.time.LocalDateTime since);
+    List<AffinitySumRow> sumAffinityByMemberSince(@Param("since") java.time.LocalDateTime since);
 
     // 원정 준비의 목표: 이 회원이 클리어한 적 있는 난이도
     @Query("SELECT DISTINCT g.difficulty FROM GameStateEntity g WHERE g.member.memberId = :memberId AND g.result = 'CLEAR'")
@@ -54,7 +55,7 @@ public interface GameStateRepository extends JpaRepository<GameStateEntity, Long
     /** 난이도별 원정 수 (시작한 모든 원정) */
     long countByDifficulty(Difficulty difficulty);
 
-    /** 지금 진행 중인 원정 수를 난이도별로 [난이도, 수] */
-    @Query("SELECT g.difficulty, COUNT(g) FROM GameStateEntity g WHERE g.isActive = true GROUP BY g.difficulty")
-    List<Object[]> countActiveByDifficulty();
+    /** 지금 진행 중인 원정 수를 난이도별로 */
+    @Query("SELECT g.difficulty AS difficulty, COUNT(g) AS count FROM GameStateEntity g WHERE g.isActive = true GROUP BY g.difficulty")
+    List<DifficultyCountRow> countActiveByDifficulty();
 }

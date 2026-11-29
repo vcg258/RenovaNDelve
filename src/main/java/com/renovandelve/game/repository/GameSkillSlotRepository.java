@@ -16,11 +16,11 @@ public interface GameSkillSlotRepository extends JpaRepository<GameSkillSlotEnti
 
     // 스킬 하나 조회
 
-    /** 운영 통계: 끝난 원정의 최종 스킬별 [스킬 ID, 원정 수, 클리어 수] (기본 공격 제외) */
-    @Query("SELECT s.skill.skillId, COUNT(DISTINCT g.gameStateId), "
-            + "COUNT(DISTINCT CASE WHEN g.result = 'CLEAR' THEN g.gameStateId END) "
+    /** 운영 통계: 끝난 원정의 최종 스킬별 원정 수와 클리어 수 (기본 공격 제외) */
+    @Query("SELECT s.skill.skillId AS itemId, COUNT(DISTINCT g.gameStateId) AS games, "
+            + "COUNT(DISTINCT CASE WHEN g.result = 'CLEAR' THEN g.gameStateId END) AS clears "
             + "FROM GameSkillSlotEntity s JOIN s.gameState g "
             + "WHERE g.result IN ('CLEAR', 'DEFEAT') AND g.updatedAt >= :since AND g.difficulty IN :difficulties "
             + "AND s.skill.basic = false GROUP BY s.skill.skillId")
-    List<Object[]> countSkillPicks(@Param("since") LocalDateTime since, @Param("difficulties") Collection<Difficulty> difficulties);
+    List<ItemPickRow> countSkillPicks(@Param("since") LocalDateTime since, @Param("difficulties") Collection<Difficulty> difficulties);
 }

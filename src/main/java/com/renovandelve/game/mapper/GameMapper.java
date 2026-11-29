@@ -21,6 +21,7 @@ import com.renovandelve.game.domain.WraithEntity;
 import com.renovandelve.game.dto.response.AlignmentDTO;
 import com.renovandelve.game.dto.response.ContractDTO;
 import com.renovandelve.game.dto.response.GameHistoryDTO;
+import com.renovandelve.game.dto.response.GameSummaryDTO;
 import com.renovandelve.game.dto.response.PactDTO;
 import com.renovandelve.game.dto.response.RunStatsDTO;
 import com.renovandelve.game.dto.response.WraithDTO;
@@ -153,6 +154,22 @@ public interface GameMapper {
      * @return 화면용 통계
      */
     RunStatsDTO toRunStatsDTO(RunStats stats);
+
+    /**
+     * 원정 종료 요약. 점수·골드·위치는 게임에서, 레벨·서사·통계는 엔진이 정해 넘긴다.
+     *
+     * @param gameState 게임
+     * @param cleared   클리어했는지
+     * @param level     캐릭터 레벨
+     * @param narrative 이번 원정의 서사
+     * @param stats     원정 통계
+     * @return 요약
+     */
+    @Mapping(target = "score", source = "gameState.score")
+    @Mapping(target = "gold", source = "gameState.gold")
+    @Mapping(target = "stage", source = "gameState.currentStage")
+    @Mapping(target = "node", expression = "java(gameState.getCurrentNodeId() == null ? 0L : gameState.getCurrentNodeId())")
+    GameSummaryDTO toGameSummaryDTO(GameStateEntity gameState, boolean cleared, int level, String narrative, RunStatsDTO stats);
 
     /**
      * 걸린 계약. 조항은 힌트만 보낸다. 파기 가능 여부와 비용은 게임이 계산해 넘긴다.

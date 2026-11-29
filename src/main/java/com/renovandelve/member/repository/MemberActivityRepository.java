@@ -14,9 +14,9 @@ public interface MemberActivityRepository extends JpaRepository<MemberActivityEn
     /** 이 시간대 기록이 이미 있는지 */
     boolean existsByMemberIdAndActiveHour(Long memberId, LocalDateTime activeHour);
 
-    /** 기간 안의 기록 (회원 ID, 시간대). 추이 그래프에서 구간별 고유 회원 수를 센다 */
-    @Query("SELECT a.memberId, a.activeHour FROM MemberActivityEntity a WHERE a.activeHour >= :since")
-    List<Object[]> findActivitySince(@Param("since") LocalDateTime since);
+    /** 기간 안의 기록. 추이 그래프에서 구간별 고유 회원 수를 센다 */
+    @Query("SELECT a.memberId AS memberId, a.activeHour AS activeHour FROM MemberActivityEntity a WHERE a.activeHour >= :since")
+    List<MemberActivityRow> findActivitySince(@Param("since") LocalDateTime since);
 
     /** 보관 기간이 지난 기록을 지운다 */
     @Modifying

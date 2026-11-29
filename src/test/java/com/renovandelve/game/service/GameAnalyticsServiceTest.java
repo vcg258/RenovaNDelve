@@ -9,13 +9,18 @@ import com.renovandelve.catalog.repository.SkillRepository;
 import com.renovandelve.catalog.repository.WeaponRepository;
 import com.renovandelve.game.domain.gamestateentity.Difficulty;
 import com.renovandelve.game.dto.response.analytics.*;
+import com.renovandelve.game.mapper.AnalyticsMapper;
+import com.renovandelve.game.mapper.AnalyticsMapperImpl;
+import com.renovandelve.game.repository.DifficultyCountRow;
 import com.renovandelve.game.repository.GameEquipmentRepository;
 import com.renovandelve.game.repository.GameRelicInventoryRepository;
 import com.renovandelve.game.repository.GameSkillSlotRepository;
 import com.renovandelve.game.repository.GameStatRow;
 import com.renovandelve.game.repository.GameStateRepository;
+import com.renovandelve.game.repository.ItemPickRow;
 import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.member.repository.MemberActivityRepository;
+import com.renovandelve.member.repository.MemberActivityRow;
 import com.renovandelve.member.repository.MemberRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -59,6 +65,8 @@ class GameAnalyticsServiceTest {
     @Mock private SkillRepository skillRepository;
     @Mock private RelicRepository relicRepository;
 
+    @Spy private AnalyticsMapper analyticsMapper = new AnalyticsMapperImpl();
+
     @InjectMocks private GameAnalyticsService service;
 
     private final List<GameStatRow> games = new ArrayList<>();
@@ -79,9 +87,9 @@ class GameAnalyticsServiceTest {
     @DisplayName("오늘은 0시부터 지금까지 시간 단위, 같은 회원은 구간마다 한 번만 센다")
     void todayIsHourly() {
         when(memberActivityRepository.findActivitySince(any())).thenReturn(List.of(
-                new Object[]{1L, NOW.withHour(9).withMinute(0)},
-                new Object[]{2L, NOW.withHour(9).withMinute(0)},
-                new Object[]{1L, NOW.withHour(14).withMinute(0)}));
+                activity(1L, NOW.withHour(9).withMinute(0)),
+                activity(2L, NOW.withHour(9).withMinute(0)),
+                activity(1L, NOW.withHour(14).withMinute(0))));
         games.add(row(10, 1, Difficulty.NORMAL, "CLEAR", NOW.withHour(9), NOW.withHour(14)));
 
         TrendDTO trend = service.trend(StatsRange.TODAY);
@@ -112,7 +120,7 @@ class GameAnalyticsServiceTest {
     @Test
     @DisplayName("원정 현황: 진행 중은 지금 기준, 클리어율은 클리어 / (클리어 + 패배)")
     void gameStatusByDifficulty() {
-        when(gameStateRepository.countActiveByDifficulty()).thenReturn(List.<Object[]>of(new Object[]{Difficulty.HARD, 2L}));
+        when(gameStateRepository.countActiveByDifficulty()).thenReturn(List.of(active(Difficulty.HARD, 2L)));
         games.add(row(1, 1, Difficulty.NORMAL, "CLEAR", NOW.minusDays(1), NOW.minusDays(1)));
         games.add(row(2, 1, Difficulty.NORMAL, "DEFEAT", NOW.minusDays(1), NOW.minusDays(1)));
         games.add(row(3, 1, Difficulty.NORMAL, "DEFEAT", NOW.minusDays(1), NOW.minusDays(1)));
@@ -140,7 +148,7 @@ class GameAnalyticsServiceTest {
                 WeaponEntity.builder().weaponId(2L).name("멸망의 지팡이").rarity(Rarity.EPIC).build(),
                 WeaponEntity.builder().weaponId(3L).name("전쟁 둔기").rarity(Rarity.RARE).build()));
         when(gameEquipmentRepository.countWeaponPicks(any(), any())).thenReturn(List.of(
-                new Object[]{2L, 3L, 1L}, new Object[]{1L, 1L, 0L}));
+                pick(2L, 3L, 1L), pick(1L, 1L, 0L)));
 
         ItemPickStatsDTO picks = service.itemPicks(StatsRange.WEEK, "ALL");
 
@@ -183,6 +191,28 @@ class GameAnalyticsServiceTest {
             assertThat(a.rule()).isEqualTo("OUTLIER");
             assertThat(a.detail()).contains("#99").contains("점수 5000");
         });
+    }
+
+    private static MemberActivityRow activity(Long memberId, LocalDateTime hour) {
+        return new MemberActivityRow() {
+            public Long getMemberId() { return memberId; }
+            public LocalDateTime getActiveHour() { return hour; }
+        };
+    }
+
+    private static DifficultyCountRow active(Difficulty difficulty, Long count) {
+        return new DifficultyCountRow() {
+            public Difficulty getDifficulty() { return difficulty; }
+            public Long getCount() { return count; }
+        };
+    }
+
+    private static ItemPickRow pick(Long itemId, Long games, Long clears) {
+        return new ItemPickRow() {
+            public Long getItemId() { return itemId; }
+            public Long getGames() { return games; }
+            public Long getClears() { return clears; }
+        };
     }
 
     private static GameStatRow row(long id, long memberId, Difficulty difficulty, String result,

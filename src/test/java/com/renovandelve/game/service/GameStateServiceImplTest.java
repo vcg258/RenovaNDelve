@@ -5,8 +5,11 @@ import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
 import com.renovandelve.catalog.domain.relicentity.RelicEntity;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
+import com.renovandelve.catalog.domain.weaponentity.Type;
 import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
+import com.renovandelve.catalog.dto.WeaponDTO;
 import com.renovandelve.catalog.mapper.CatalogMapper;
+import com.renovandelve.catalog.mapper.CatalogMapperImpl;
 import com.renovandelve.catalog.repository.ArmorRepository;
 import com.renovandelve.catalog.repository.HelmetRepository;
 import com.renovandelve.catalog.repository.RelicRepository;
@@ -20,6 +23,7 @@ import com.renovandelve.collection.repository.CollectionSkillRepository;
 import com.renovandelve.collection.repository.CollectionWeaponRepository;
 import com.renovandelve.game.domain.gamestateentity.Difficulty;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
+import com.renovandelve.game.dto.SkillInfoDTO;
 import com.renovandelve.game.dto.request.NewGameRequest;
 import com.renovandelve.game.dto.response.SetupOptionsDTO;
 import com.renovandelve.game.engine.KingdomState;
@@ -35,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -70,7 +75,7 @@ class GameStateServiceImplTest {
     @Mock private CollectionSkillRepository collectionSkillRepository;
     @Mock private CollectionRelicRepository collectionRelicRepository;
     @Mock private CollectionConsumableRepository collectionConsumableRepository;
-    @Mock private CatalogMapper catalogMapper;
+    @Spy private CatalogMapper catalogMapper = new CatalogMapperImpl();
     @Mock private GameMapper gameMapper;
 
     @InjectMocks private GameStateServiceImpl service;
@@ -79,7 +84,7 @@ class GameStateServiceImplTest {
 
     private final WeaponEntity oldSword = WeaponEntity.builder().weaponId(1L).name("낡은 검").scoreCost(0).rarity(Rarity.COMMON).build();
     private final WeaponEntity rareSword = WeaponEntity.builder().weaponId(2L).name("천상 기사의 검").scoreCost(250).rarity(Rarity.RARE).build();
-    private final WeaponEntity epicMace = WeaponEntity.builder().weaponId(3L).name("심연의 철퇴").scoreCost(420).rarity(Rarity.EPIC).build();
+    private final WeaponEntity epicMace = WeaponEntity.builder().weaponId(3L).name("심연의 철퇴").type(Type.BLUNT).scoreCost(420).rarity(Rarity.EPIC).build();
     private final ArmorEntity cloth = ArmorEntity.builder().armorId(1L).name("천 옷").scoreCost(0).rarity(Rarity.COMMON).build();
     private final HelmetEntity cap = HelmetEntity.builder().helmetId(1L).name("가죽 모자").scoreCost(0).rarity(Rarity.COMMON).build();
     private final SkillEntity basic = SkillEntity.builder().skillId(1L).name("기본 공격").cost(0).rarity(Rarity.COMMON).build();
@@ -115,6 +120,30 @@ class GameStateServiceImplTest {
         assertThat(options.locked().relics()).containsExactly(1L);
         assertThat(options.locked().armors()).isEmpty();
         assertThat(options.budget()).isEqualTo(GameStateServiceImpl.STARTING_BUDGET + GameStateServiceImpl.BUDGET_PER_COLLECTION);
+    }
+
+    @Test
+    @DisplayName("잠긴 항목은 도감처럼 이름을 ???로 가리고 능력치·비용·설명을 보내지 않는다")
+    void lockedItemsAreMasked() {
+        SetupOptionsDTO options = service.getSetupOptions(member);
+
+        WeaponDTO locked = options.weapons().stream().filter(w -> w.weaponId() == 3L).findFirst().orElseThrow();
+        assertThat(locked.name()).isEqualTo(CatalogMapper.LOCKED_NAME);
+        assertThat(locked.atkBonus()).isZero();
+        assertThat(locked.scoreCost()).isZero();
+        assertThat(locked.description()).isNull();
+        assertThat(locked.rarity()).isEqualTo(Rarity.EPIC);   // 등급과 종류는 남는다 (다음 목표)
+        assertThat(locked.type()).isEqualTo(Type.BLUNT);
+
+        SkillInfoDTO skill = options.skills().stream().filter(s -> s.skillId() == 2L).findFirst().orElseThrow();
+        assertThat(skill.name()).isEqualTo(CatalogMapper.LOCKED_NAME);
+        assertThat(skill.coefficient()).isNull();
+        assertThat(options.relics()).singleElement().satisfies(r -> {
+            assertThat(r.name()).isEqualTo(CatalogMapper.LOCKED_NAME);
+            assertThat(r.effectDesc()).isNull();
+        });
+        // 도감에 올린 희귀 무기는 그대로 보인다
+        assertThat(options.weapons()).anySatisfy(w -> assertThat(w.name()).isEqualTo("천상 기사의 검"));
     }
 
     @Test
