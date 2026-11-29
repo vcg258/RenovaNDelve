@@ -69,6 +69,7 @@ public class GameStateServiceImpl implements GameStateService {
     /**
      * 원정 준비 화면의 선택지와 예산. 예산은 기본 예산에 도감 수집 보너스를 더한다.
      * 희귀·영웅 항목은 도감에 등록한 것만 고를 수 있고, 나머지는 잠긴 채로 함께 보낸다(다음 목표로 보이게).
+     * 잠긴 항목은 도감의 빈칸처럼 이름을 "???"로 가리고 종류·등급만 남긴다(응답으로도 내용이 새지 않게).
      *
      * @param member 회원
      * @return 원정 준비 옵션
@@ -92,11 +93,16 @@ public class GameStateServiceImpl implements GameStateService {
                 STARTING_BUDGET + bonus,
                 bonus,
                 MAX_START_SKILLS - 1,
-                catalogMapper.toWeaponDTOs(weapons),
-                catalogMapper.toArmorDTOs(armors),
-                catalogMapper.toHelmetDTOs(helmets),
-                catalogMapper.toSkillInfoDTOs(skills),
-                catalogMapper.toRelicDTOs(relics),
+                weapons.stream().map(w -> unlocks.weapon(w.getWeaponId(), w.getRarity())
+                        ? catalogMapper.toWeaponDTO(w) : catalogMapper.toLockedWeaponDTO(w)).toList(),
+                armors.stream().map(a -> unlocks.armor(a.getArmorId(), a.getRarity())
+                        ? catalogMapper.toArmorDTO(a) : catalogMapper.toLockedArmorDTO(a)).toList(),
+                helmets.stream().map(h -> unlocks.helmet(h.getHelmetId(), h.getRarity())
+                        ? catalogMapper.toHelmetDTO(h) : catalogMapper.toLockedHelmetDTO(h)).toList(),
+                skills.stream().map(sk -> unlocks.skill(sk.getSkillId(), sk.getRarity())
+                        ? catalogMapper.toSkillInfoDTO(sk) : catalogMapper.toLockedSkillInfoDTO(sk)).toList(),
+                relics.stream().map(r -> unlocks.relic(r.getRelicId(), r.getRarity())
+                        ? catalogMapper.toRelicDTO(r) : catalogMapper.toLockedRelicDTO(r)).toList(),
                 Arrays.stream(Pact.values()).map(gameMapper::toPactDTO).toList(),
                 locked,
                 BUDGET_PER_COLLECTION,

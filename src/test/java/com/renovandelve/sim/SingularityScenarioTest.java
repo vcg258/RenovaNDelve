@@ -558,7 +558,9 @@ class SingularityScenarioTest {
     }
 
     private Long cheapestRelicId(MemberEntity member) {
-        return gameStateService.getSetupOptions(member).relics().stream()
+        var options = gameStateService.getSetupOptions(member);
+        return options.relics().stream()
+                .filter(r -> !options.locked().relics().contains(r.relicId()))
                 .min(java.util.Comparator.comparingInt(r -> r.scoreCost())).orElseThrow().relicId();
     }
 
