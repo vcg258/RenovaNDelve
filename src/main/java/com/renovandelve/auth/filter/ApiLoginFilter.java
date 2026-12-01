@@ -20,6 +20,9 @@ import java.util.Map;
 
 @Slf4j
 public class ApiLoginFilter extends AbstractAuthenticationProcessingFilter {
+    /** 로그인 상태 유지 여부를 성공 핸들러에 넘기는 요청 속성 이름 */
+    public static final String REMEMBER_ME_ATTRIBUTE = "rememberMe";
+
     private final LoginAttemptService loginAttemptService;
 
     public ApiLoginFilter(String defaultFilterProcessesUrl, LoginAttemptService loginAttemptService) {
@@ -48,6 +51,8 @@ public class ApiLoginFilter extends AbstractAuthenticationProcessingFilter {
         String loginId = String.valueOf(jsonData.get("loginId"));
         // 실패 핸들러가 대상 계정을 알 수 있도록 요청 속성에 보관
         request.setAttribute("loginId", loginId);
+        // 로그인 상태 유지 여부. 성공 핸들러가 쿠키 수명을 정할 때 쓴다 (값이 없으면 유지하지 않음)
+        request.setAttribute(REMEMBER_ME_ATTRIBUTE, Boolean.TRUE.equals(jsonData.get("rememberMe")));
 
         // 실패 횟수는 "계정 + 접속 IP" 단위로 센다.
         // 계정 단위로만 세면 공격자가 남의 아이디로 일부러 5번 틀려 정상 사용자를 잠글 수 있다(계정 잠금 DoS).

@@ -6,6 +6,7 @@ import com.renovandelve.auth.exception.RefreshTokenException;
 import com.renovandelve.auth.exception.enums.ErrorCase;
 import com.renovandelve.auth.handler.LoginSuccessHandler;
 import com.renovandelve.member.repository.MemberRepository;
+import com.renovandelve.auth.service.redis.LoginSessionService;
 import com.renovandelve.auth.service.redis.SecurityTokenService;
 import com.renovandelve.auth.util.JwtUtil;
 import com.renovandelve.auth.util.RefreshCookieFactory;
@@ -27,6 +28,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.Date;
 import java.util.Map;
 
@@ -45,16 +47,19 @@ public class RefreshTokenFilter extends OncePerRequestFilter {
     private final SecurityTokenService securityTokenService; // 레디스
     private final MemberRepository memberRepository;
     private final RefreshCookieFactory refreshCookieFactory;
+    private final LoginSessionService loginSessionService;
 
     public RefreshTokenFilter(String refreshPath, JwtUtil jwtUtil,
                               SecurityTokenService securityTokenService,
                               MemberRepository memberRepository,
-                              RefreshCookieFactory refreshCookieFactory) {
+                              RefreshCookieFactory refreshCookieFactory,
+                              LoginSessionService loginSessionService) {
         this.refreshPath = refreshPath;
         this.jwtUtil = jwtUtil;
         this.securityTokenService = securityTokenService;
         this.memberRepository = memberRepository;
         this.refreshCookieFactory = refreshCookieFactory;
+        this.loginSessionService = loginSessionService;
     }
 
     /**
@@ -98,6 +103,15 @@ public class RefreshTokenFilter extends OncePerRequestFilter {
 
         // 쿠키로 들어가있는 리프레시
         String loginId = (String) refreshClaims.get(TokenClaims.LOGIN_ID);
+        String sessionId = TokenClaims.sessionId(refreshClaims);
+
+        // 다른 기기에서 로그인해 세션이 바뀌었다 -> 재로그인이 필요하다는 것을 이유와 함께 알린다
+        LoginSessionService.Check session = loginSessionService.check(loginId, sessionId);
+        if (session == LoginSessionService.Check.REPLACED) {
+            log.info("다른 기기 로그인으로 끝난 세션의 재발급 요청 loginId={}", loginId);
+            new RefreshTokenException(ErrorCase.SESSION_REPLACED).sendResponseError(response);
+            return;
+        }
         // 레디스에 저장된 리프레시
         String redisRefresh = securityTokenService.getRefreshToken(loginId);
 
@@ -123,20 +137,30 @@ public class RefreshTokenFilter extends OncePerRequestFilter {
             return;
         }
         String role = member.getRole().name();
+        boolean remember = TokenClaims.remember(refreshClaims);
+        long refreshMinutes = LoginSuccessHandler.refreshMinutes(remember);
+
+        // 세션 ID가 없는 이전 토큰이거나 서버의 세션이 사라졌는데 이 RefreshToken은 서버 보관분과 같다
+        // -> 이 기기를 지금 세션으로 삼아 새로 연다 (배포 직후에도 재로그인 없이 이어지게)
+        boolean renewSession = session == LoginSessionService.Check.MISSING;
+        if (renewSession) {
+            sessionId = loginSessionService.start(loginId, Duration.ofMinutes(refreshMinutes));
+        }
 
         String accessTokenValue = jwtUtil.generateToken(
-                TokenClaims.access(member.getMemberId(), loginId, role), LoginSuccessHandler.ACCESS_TOKEN_MINUTES);
+                TokenClaims.access(member.getMemberId(), loginId, role, sessionId), LoginSuccessHandler.ACCESS_TOKEN_MINUTES);
 
-        // 리프레시 12시간도 안남았으면 재발급 (슬라이딩 만료)
-        long reissuancePeriod = 1000L * 60 * 60 * 12;
-        if (gapTime < reissuancePeriod) {
+        // 리프레시 수명이 절반도 안 남았으면 재발급 (슬라이딩 만료).
+        // 세션을 새로 열었으면 RefreshToken에도 새 세션 ID를 실어야 하므로 항상 재발급한다
+        if (renewSession || gapTime < refreshMinutes * 60 * 1000 / 2) {
             String newRefresh = jwtUtil.generateToken(
-                    TokenClaims.refresh(member.getMemberId(), loginId, role), LoginSuccessHandler.REFRESH_TOKEN_MINUTES);
+                    TokenClaims.refresh(member.getMemberId(), loginId, role, sessionId, remember), refreshMinutes);
 
             // 재발급 리프레시 새로운 값으로 다시 추가 (이전 값은 이 시점에 무효가 된다)
-            securityTokenService.saveRefreshToken(loginId, newRefresh, LoginSuccessHandler.REFRESH_TOKEN_MINUTES);
+            securityTokenService.saveRefreshToken(loginId, newRefresh, refreshMinutes);
+            loginSessionService.extend(loginId, sessionId, Duration.ofMinutes(refreshMinutes));
             response.setHeader(HttpHeaders.SET_COOKIE,
-                    refreshCookieFactory.issue(newRefresh, LoginSuccessHandler.REFRESH_COOKIE_SECONDS));
+                    refreshCookieFactory.issue(newRefresh, remember, refreshMinutes * 60));
         }
 
         sendToken(accessTokenValue, response);
