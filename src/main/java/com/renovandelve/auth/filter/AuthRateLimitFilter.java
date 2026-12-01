@@ -69,6 +69,9 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             // 재설정 토큰은 256비트라 대입으로 맞힐 수 없지만, 시도 자체를 묶어 둔다
             case "/api/auth/password-reset/check", "/api/auth/password-reset/confirm" ->
                     new Rule("reset", 20, Duration.ofMinutes(10));
+            // 인증 코드: 받기는 메일이 나가므로 좁게, 확인은 코드당 5회 한도가 따로 있다
+            case "/api/auth/email-verification/send" -> new Rule("verify-send", 5, Duration.ofMinutes(10));
+            case "/api/auth/email-verification/verify" -> new Rule("verify", 20, Duration.ofMinutes(10));
             case "/api/auth/refresh" -> new Rule("refresh", 30, Duration.ofMinutes(1));
             default -> null;
         };

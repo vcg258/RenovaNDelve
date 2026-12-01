@@ -98,6 +98,52 @@ public final class MailTemplates {
                         "이 메일은 비밀번호가 바뀔 때마다 계정에 등록된 주소로 보냅니다."));
     }
 
+    /**
+     * 이메일 인증 코드.
+     *
+     * @param code    6자리 코드
+     * @param minutes 코드 유효 시간 (분)
+     * @return 메일
+     */
+    public static MailContent verificationCode(String code, long minutes) {
+        String note = "코드는 %d분 동안 쓸 수 있습니다. 직접 요청하지 않았다면 무시하셔도 됩니다. 이 주소로는 아무것도 가입되지 않습니다."
+                .formatted(minutes);
+        String text = """
+                Renova & Delve 이메일 인증 코드입니다. 화면에 아래 숫자 6자리를 입력해주세요.
+
+                %s
+
+                %s
+                """.formatted(code, note);
+        String body = paragraph("화면의 인증 코드 칸에 아래 숫자 6자리를 입력해주세요.")
+                + value(esc(code));
+        return new MailContent(SUBJECT_PREFIX + "이메일 인증 코드 " + code, text,
+                page("이메일 인증 코드", "인증 코드 %s".formatted(code), "이메일 인증 코드", body, esc(note)));
+    }
+
+    /**
+     * 이미 가입에 쓰인 주소로 인증 코드를 요청했을 때의 안내. 코드는 보내지 않는다.
+     *
+     * @param recoverUrl 아이디·비밀번호 찾기 화면 주소
+     * @return 메일
+     */
+    public static MailContent emailAlreadyRegistered(String recoverUrl) {
+        String note = "직접 요청하지 않았다면 무시하셔도 됩니다. 계정에는 아무 변화가 없습니다.";
+        String text = """
+                이 이메일 주소로 인증 코드를 요청하셨지만, 이 주소는 이미 Renova & Delve 계정에 등록되어 있어 코드를 보내지 않았습니다.
+                아이디나 비밀번호가 기억나지 않으면 찾기 화면을 이용해주세요.
+
+                %s
+
+                %s
+                """.formatted(recoverUrl, note);
+        String body = paragraph("이 주소로 인증 코드를 요청하셨지만, 이미 계정에 등록된 주소라 코드를 보내지 않았습니다. "
+                        + "아이디나 비밀번호가 기억나지 않으면 찾기 화면을 이용해주세요.")
+                + button("아이디·비밀번호 찾기", recoverUrl);
+        return new MailContent(SUBJECT_PREFIX + "이미 등록된 이메일입니다", text,
+                page("이미 등록된 이메일", "이 주소는 이미 계정에 등록되어 있습니다.", "이미 등록된 주소입니다", body, esc(note)));
+    }
+
     /* ==================== 조각 ==================== */
 
     private static String page(String title, String preheader, String heading, String body, String note) {
