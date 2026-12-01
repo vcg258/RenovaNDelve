@@ -15,6 +15,7 @@ import com.renovandelve.auth.util.JwtUtil;
 import com.renovandelve.auth.util.RefreshCookieFactory;
 import com.renovandelve.auth.filter.AuthRateLimitFilter;
 import com.renovandelve.global.redis.RateLimitService;
+import com.renovandelve.auth.service.redis.LoginSessionService;
 import com.renovandelve.auth.service.redis.TokenRevocationService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,7 @@ public class SecurityConfig {
     private final RefreshCookieFactory refreshCookieFactory;
     private final RateLimitService rateLimitService;
     private final TokenRevocationService tokenRevocationService;
+    private final LoginSessionService loginSessionService;
 
     /** 화면 응답에 붙는 콘텐츠 보안 정책 */
     static final String CONTENT_SECURITY_POLICY = String.join("; ",
@@ -143,7 +145,7 @@ public class SecurityConfig {
         filter.setAuthenticationManager(authenticationManager);
         filter.setAuthenticationSuccessHandler(
                 new LoginSuccessHandler(jwtUtil, securityTokenService, memberRepository, loginAttemptService,
-                        refreshCookieFactory));
+                        refreshCookieFactory, loginSessionService));
         filter.setAuthenticationFailureHandler(new LoginFailureHandler(loginAttemptService));
         return filter;
     }
@@ -155,7 +157,7 @@ public class SecurityConfig {
      */
     @Bean
     public TokenCheckFilter tokenCheckFilter() {
-        return new TokenCheckFilter(jwtUtil, tokenRevocationService);
+        return new TokenCheckFilter(jwtUtil, tokenRevocationService, loginSessionService);
     }
 
     /**
@@ -166,7 +168,7 @@ public class SecurityConfig {
     @Bean
     public RefreshTokenFilter refreshTokenFilter() {
         return new RefreshTokenFilter("/api/auth/refresh", jwtUtil, securityTokenService, memberRepository,
-                refreshCookieFactory);
+                refreshCookieFactory, loginSessionService);
     }
 
     /**
@@ -203,7 +205,8 @@ public class SecurityConfig {
      */
     @Bean
     public OAuth2SuccessHandler oAuth2SuccessHandler() {
-        return new OAuth2SuccessHandler(jwtUtil, securityTokenService, refreshCookieFactory, memberRepository);
+        return new OAuth2SuccessHandler(jwtUtil, securityTokenService, refreshCookieFactory, memberRepository,
+                loginSessionService);
     }
 
     /**

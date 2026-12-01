@@ -3,6 +3,8 @@ package com.renovandelve.auth.handler;
 import com.google.gson.Gson;
 import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.member.repository.MemberRepository;
+import com.renovandelve.auth.filter.ApiLoginFilter;
+import com.renovandelve.auth.service.redis.LoginSessionService;
 import com.renovandelve.auth.service.redis.SecurityTokenService;
 import com.renovandelve.auth.util.JwtUtil;
 import com.renovandelve.auth.util.RefreshCookieFactory;
@@ -17,6 +19,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -27,23 +30,39 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     private final MemberRepository memberRepository;
     private final LoginAttemptService loginAttemptService;
     private final RefreshCookieFactory refreshCookieFactory;
+    private final LoginSessionService loginSessionService;
 
     public static final long ACCESS_TOKEN_MINUTES = 30;
+    /** 로그인 상태 유지를 고르지 않았을 때의 RefreshToken 수명. 쿠키는 브라우저를 닫으면 사라진다 */
     public static final long REFRESH_TOKEN_MINUTES = 60 * 24;   // 1일
-    public static final long REFRESH_COOKIE_SECONDS = 60 * 60 * 24;
+    /** 로그인 상태 유지를 골랐을 때의 RefreshToken·쿠키 수명 */
+    public static final long REMEMBER_REFRESH_MINUTES = 60 * 24 * 14;   // 14일
 
     public LoginSuccessHandler(JwtUtil jwtUtil, SecurityTokenService securityTokenService,
                                MemberRepository memberRepository, LoginAttemptService loginAttemptService,
-                               RefreshCookieFactory refreshCookieFactory) {
+                               RefreshCookieFactory refreshCookieFactory, LoginSessionService loginSessionService) {
         this.jwtUtil = jwtUtil;
         this.securityTokenService = securityTokenService;
         this.memberRepository = memberRepository;
         this.loginAttemptService = loginAttemptService;
         this.refreshCookieFactory = refreshCookieFactory;
+        this.loginSessionService = loginSessionService;
     }
 
     /**
-     * 로그인 성공 시 실패 횟수를 지우고, AccessToken은 본문으로, RefreshToken은 httpOnly 쿠키로 내려준다.
+     * 로그인 상태 유지 여부에 따른 RefreshToken 수명 (분).
+     *
+     * @param remember 로그인 상태 유지 여부
+     * @return 수명 (분)
+     */
+    public static long refreshMinutes(boolean remember) {
+        return remember ? REMEMBER_REFRESH_MINUTES : REFRESH_TOKEN_MINUTES;
+    }
+
+    /**
+     * 로그인 성공 시 실패 횟수를 지우고, 새 로그인 세션을 연다(이 계정의 다른 기기는 로그아웃된다).
+     * AccessToken은 본문으로, RefreshToken은 httpOnly 쿠키로 내려준다.
+     * 쿠키는 로그인 상태 유지를 골랐으면 14일, 아니면 브라우저를 닫을 때까지다.
      */
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
@@ -60,15 +79,24 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
         member.recordLogin();
         memberRepository.save(member);
 
+        boolean remember = Boolean.TRUE.equals(request.getAttribute(ApiLoginFilter.REMEMBER_ME_ATTRIBUTE));
+        long refreshMinutes = refreshMinutes(remember);
+
+        // 계정당 세션 하나: 새 세션을 열면 다른 기기의 토큰은 다음 요청에서 거부된다
+        String sessionId = loginSessionService.start(loginId, Duration.ofMinutes(refreshMinutes));
+
         // JWT 클레임에 권한을 포함 -> 인가 판정을 DB 조회 없이 토큰만으로 수행
         // typ 클레임으로 용도를 구분해 RefreshToken이 AccessToken으로 쓰이는 것을 막는다
-        String accessToken = jwtUtil.generateToken(TokenClaims.access(member.getMemberId(), loginId, role), ACCESS_TOKEN_MINUTES);
-        String refreshToken = jwtUtil.generateToken(TokenClaims.refresh(member.getMemberId(), loginId, role), REFRESH_TOKEN_MINUTES);
-        securityTokenService.saveRefreshToken(loginId, refreshToken, REFRESH_TOKEN_MINUTES);
+        String accessToken = jwtUtil.generateToken(
+                TokenClaims.access(member.getMemberId(), loginId, role, sessionId), ACCESS_TOKEN_MINUTES);
+        String refreshToken = jwtUtil.generateToken(
+                TokenClaims.refresh(member.getMemberId(), loginId, role, sessionId, remember), refreshMinutes);
+        securityTokenService.saveRefreshToken(loginId, refreshToken, refreshMinutes);
 
         // 경로 "/"로 발급되던 이전 쿠키를 지우고 새 쿠키(/api/auth 한정)를 내려준다
         response.addHeader(HttpHeaders.SET_COOKIE, refreshCookieFactory.expireLegacy());
-        response.addHeader(HttpHeaders.SET_COOKIE, refreshCookieFactory.issue(refreshToken, REFRESH_COOKIE_SECONDS));
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                refreshCookieFactory.issue(refreshToken, remember, refreshMinutes * 60));
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("accessToken", accessToken);

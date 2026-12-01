@@ -3,6 +3,7 @@ package com.renovandelve.auth.config;
 import com.renovandelve.auth.handler.LoginAttemptService;
 import com.renovandelve.auth.service.MemberDetailsService;
 import com.renovandelve.auth.service.Oauth2UserService;
+import com.renovandelve.auth.service.redis.LoginSessionService;
 import com.renovandelve.auth.service.redis.SecurityTokenService;
 import com.renovandelve.auth.service.redis.TokenRevocationService;
 import com.renovandelve.auth.util.JwtUtil;
@@ -14,6 +15,7 @@ import com.renovandelve.member.controller.AdminController;
 import com.renovandelve.member.repository.MemberRepository;
 import com.renovandelve.member.service.AdminService;
 import com.renovandelve.member.service.CurrentMemberService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,11 +25,13 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -54,11 +58,17 @@ class SecurityHttpTest {
     @MockitoBean private LoginAttemptService loginAttemptService;
     @MockitoBean private RateLimitService rateLimitService;
     @MockitoBean private TokenRevocationService tokenRevocationService;
+    @MockitoBean private LoginSessionService loginSessionService;
     @MockitoBean private com.renovandelve.game.service.GameAnalyticsService gameAnalyticsService;
     @MockitoBean private com.renovandelve.member.service.ActivityService activityService;
 
+    @BeforeEach
+    void currentSession() {
+        when(loginSessionService.check(any(), any())).thenReturn(LoginSessionService.Check.CURRENT);
+    }
+
     private String bearer(String role) {
-        return "Bearer " + jwtUtil.generateToken(TokenClaims.access(1L, "tester", role), 5);
+        return "Bearer " + jwtUtil.generateToken(TokenClaims.access(1L, "tester", role, "sid-1"), 5);
     }
 
     @Test
@@ -85,7 +95,7 @@ class SecurityHttpTest {
     @Test
     @DisplayName("RefreshToken을 Bearer로 넣으면 관리자여도 거부한다")
     void refreshTokenIsNotAnAccessToken() throws Exception {
-        String refresh = jwtUtil.generateToken(TokenClaims.refresh(1L, "tester", "ADMIN"), 5);
+        String refresh = jwtUtil.generateToken(TokenClaims.refresh(1L, "tester", "ADMIN", "sid-1", false), 5);
         mockMvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + refresh))
                 .andExpect(status().isUnauthorized());
     }
@@ -96,7 +106,7 @@ class SecurityHttpTest {
     void foreignSignatureIsRejected() throws Exception {
         JwtUtil other = new JwtUtil();
         org.springframework.test.util.ReflectionTestUtils.setField(other, "key", "another-secret-key-0123456789abcdef-another");
-        String forged = other.generateToken(TokenClaims.access(1L, "tester", "ADMIN"), 5);
+        String forged = other.generateToken(TokenClaims.access(1L, "tester", "ADMIN", "sid-1"), 5);
         mockMvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + forged))
                 .andExpect(status().isForbidden());
     }
@@ -114,6 +124,23 @@ class SecurityHttpTest {
     @DisplayName("폐기된 토큰(정지·로그아웃 이전 발급)은 만료 전이어도 만료로 거부한다 (403)")
     void revokedTokenIsRejected() throws Exception {
         when(tokenRevocationService.isRevoked(eq("tester"), anyLong())).thenReturn(true);
+        mockMvc.perform(get("/api/admin/stats").header("Authorization", bearer("ADMIN")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("다른 기기에서 로그인해 세션이 바뀌었으면 만료 전 토큰이어도 401과 이유를 돌려준다")
+    void replacedSessionIsRejected() throws Exception {
+        when(loginSessionService.check("tester", "sid-1")).thenReturn(LoginSessionService.Check.REPLACED);
+        mockMvc.perform(get("/api/admin/stats").header("Authorization", bearer("ADMIN")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.msg").value("SESSION_REPLACED"));
+    }
+
+    @Test
+    @DisplayName("서버에 세션이 없으면(만료, sid 없는 이전 토큰) 만료로 거부해 재발급을 거치게 한다 (403)")
+    void missingSessionIsTreatedAsExpired() throws Exception {
+        when(loginSessionService.check("tester", "sid-1")).thenReturn(LoginSessionService.Check.MISSING);
         mockMvc.perform(get("/api/admin/stats").header("Authorization", bearer("ADMIN")))
                 .andExpect(status().isForbidden());
     }

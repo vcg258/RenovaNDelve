@@ -43,6 +43,35 @@ public class RefreshCookieFactory {
     }
 
     /**
+     * 브라우저를 닫으면 사라지는 RefreshToken 쿠키 (Max-Age 없음). 로그인 상태 유지를 고르지 않았을 때 쓴다.
+     * 모바일 브라우저는 탭을 복원하면서 이 쿠키를 살려 두기도 한다.
+     *
+     * @param refreshToken 토큰
+     * @return Set-Cookie 헤더 값
+     */
+    public String issueSession(String refreshToken) {
+        return ResponseCookie.from(NAME, refreshToken)
+                .httpOnly(true)
+                .secure(secure)
+                .path(PATH)
+                .sameSite("Strict")
+                .build()
+                .toString();
+    }
+
+    /**
+     * 로그인 상태 유지 여부에 따라 쿠키를 만든다.
+     *
+     * @param refreshToken  토큰
+     * @param remember      로그인 상태 유지 여부
+     * @param maxAgeSeconds 유지할 때의 유효 시간 (초)
+     * @return Set-Cookie 헤더 값
+     */
+    public String issue(String refreshToken, boolean remember, long maxAgeSeconds) {
+        return remember ? issue(refreshToken, maxAgeSeconds) : issueSession(refreshToken);
+    }
+
+    /**
      * RefreshToken 쿠키를 지우는 헤더 값 (빈 값, 유효 시간 0).
      *
      * @return Set-Cookie 헤더 값

@@ -2,6 +2,7 @@ package com.renovandelve.auth.filter;
 
 import com.renovandelve.auth.exception.AccessTokenException;
 import com.renovandelve.auth.exception.enums.TokenError;
+import com.renovandelve.auth.service.redis.LoginSessionService;
 import com.renovandelve.auth.service.redis.TokenRevocationService;
 import com.renovandelve.auth.util.JwtUtil;
 import com.renovandelve.auth.util.LoginMember;
@@ -30,10 +31,11 @@ import java.util.Map;
 public class TokenCheckFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final TokenRevocationService tokenRevocationService;
+    private final LoginSessionService loginSessionService;
 
     /**
      * 인증이 필요한 요청의 AccessToken을 검사해 SecurityContext에 인증 정보를 넣는다.
-     * 용도가 RefreshToken이거나, 정지·권한 변경 등으로 폐기된 토큰이면 거부한다.
+     * 용도가 RefreshToken이거나, 정지·권한 변경 등으로 폐기됐거나, 다른 기기의 로그인으로 끝난 세션의 토큰이면 거부한다.
      */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -64,6 +66,15 @@ public class TokenCheckFilter extends OncePerRequestFilter {
             // memberId 클레임이 없는 이전 토큰도 만료로 응답해 재발급을 거치게 한다 (새 토큰에는 들어 있다)
             if (memberId == null || tokenRevocationService.isRevoked(loginId, issuedAt)) {
                 throw new AccessTokenException(TokenError.EXPIRED);
+            }
+
+            // 계정당 세션 하나. 다른 기기에서 로그인했으면 이 토큰은 만료 전이라도 끝난 세션의 것이다.
+            // 바뀐 경우는 따로 알려 프론트가 재발급을 시도하지 않고 안내를 띄우게 하고,
+            // 세션이 없으면(만료, sid 없는 이전 토큰) 만료로 응답해 재발급을 거치게 한다
+            switch (loginSessionService.check(loginId, TokenClaims.sessionId(claims))) {
+                case REPLACED -> throw new AccessTokenException(TokenError.REPLACED);
+                case MISSING -> throw new AccessTokenException(TokenError.EXPIRED);
+                case CURRENT -> { }
             }
 
             // 토큰의 role 클레임을 그대로 authority로 사용 -> 요청마다 DB 조회 없이 인가 판정

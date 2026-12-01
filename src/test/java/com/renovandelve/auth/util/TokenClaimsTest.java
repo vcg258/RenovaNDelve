@@ -26,9 +26,9 @@ class TokenClaimsTest {
         JwtUtil jwtUtil = jwtUtil();
 
         Map<String, Object> access = jwtUtil.validateToken(
-                jwtUtil.generateToken(TokenClaims.access(7L, "tester", "USER"), 30));
+                jwtUtil.generateToken(TokenClaims.access(7L, "tester", "USER", "sid-1"), 30));
         Map<String, Object> refresh = jwtUtil.validateToken(
-                jwtUtil.generateToken(TokenClaims.refresh(7L, "tester", "USER"), 60));
+                jwtUtil.generateToken(TokenClaims.refresh(7L, "tester", "USER", "sid-1", true), 60));
 
         assertThat(TokenClaims.isAccess(access)).isTrue();
         assertThat(TokenClaims.isRefresh(access)).isFalse();
@@ -39,6 +39,10 @@ class TokenClaimsTest {
         // 서명 검증을 거치면 숫자가 Integer로 돌아올 수 있다. Long으로 꺼내져야 한다
         assertThat(TokenClaims.memberId(access)).isEqualTo(7L);
         assertThat(TokenClaims.memberId(refresh)).isEqualTo(7L);
+        assertThat(TokenClaims.sessionId(access)).isEqualTo("sid-1");
+        assertThat(TokenClaims.sessionId(refresh)).isEqualTo("sid-1");
+        assertThat(TokenClaims.remember(refresh)).isTrue();
+        assertThat(TokenClaims.remember(access)).isFalse();
     }
 
     @Test
@@ -52,5 +56,6 @@ class TokenClaimsTest {
         assertThat(TokenClaims.isAccess(legacy)).isFalse();
         assertThat(TokenClaims.isRefresh(legacy)).isFalse();
         assertThat(TokenClaims.memberId(legacy)).isNull();
+        assertThat(TokenClaims.sessionId(legacy)).isNull();
     }
 }

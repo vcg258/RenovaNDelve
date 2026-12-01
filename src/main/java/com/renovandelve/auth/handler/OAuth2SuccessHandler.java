@@ -1,6 +1,7 @@
 package com.renovandelve.auth.handler;
 
 import com.google.gson.Gson;
+import com.renovandelve.auth.service.redis.LoginSessionService;
 import com.renovandelve.auth.service.redis.SecurityTokenService;
 import com.renovandelve.auth.util.JwtUtil;
 import com.renovandelve.auth.util.RefreshCookieFactory;
@@ -18,6 +19,7 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Map;
 
 @Slf4j
@@ -26,10 +28,13 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
     private final SecurityTokenService securityTokenService;
     private final RefreshCookieFactory refreshCookieFactory;
     private final MemberRepository memberRepository;
+    private final LoginSessionService loginSessionService;
 
     public OAuth2SuccessHandler(JwtUtil jwtUtil, SecurityTokenService securityTokenService,
-                                RefreshCookieFactory refreshCookieFactory, MemberRepository memberRepository) {
+                                RefreshCookieFactory refreshCookieFactory, MemberRepository memberRepository,
+                                LoginSessionService loginSessionService) {
         this.memberRepository = memberRepository;
+        this.loginSessionService = loginSessionService;
         this.jwtUtil = jwtUtil;
         this.securityTokenService = securityTokenService;
         this.refreshCookieFactory = refreshCookieFactory;
@@ -46,19 +51,23 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         MemberEntity member = memberRepository.findBySocialId(socialId)
                 .orElseThrow(() -> new IllegalStateException("소셜 로그인은 통과했는데 회원이 없다."));
 
+        // 계정당 세션 하나 (구글 로그인에는 로그인 상태 유지를 고르는 화면이 없어 유지하지 않는다)
+        String sessionId = loginSessionService.start(socialId,
+                Duration.ofMinutes(LoginSuccessHandler.REFRESH_TOKEN_MINUTES));
+
         // AccessToken 발급
         String accessToken = jwtUtil.generateToken(
-                TokenClaims.access(member.getMemberId(), socialId, "USER"), LoginSuccessHandler.ACCESS_TOKEN_MINUTES);
+                TokenClaims.access(member.getMemberId(), socialId, "USER", sessionId), LoginSuccessHandler.ACCESS_TOKEN_MINUTES);
 
         // RefreshToken 발급
         String refreshToken = jwtUtil.generateToken(
-                TokenClaims.refresh(member.getMemberId(), socialId, "USER"), LoginSuccessHandler.REFRESH_TOKEN_MINUTES);
+                TokenClaims.refresh(member.getMemberId(), socialId, "USER", sessionId, false),
+                LoginSuccessHandler.REFRESH_TOKEN_MINUTES);
 
         // Redis 저장
         securityTokenService.saveRefreshToken(socialId, refreshToken, LoginSuccessHandler.REFRESH_TOKEN_MINUTES);
 
-        response.addHeader(HttpHeaders.SET_COOKIE,
-                refreshCookieFactory.issue(refreshToken, LoginSuccessHandler.REFRESH_COOKIE_SECONDS));
+        response.addHeader(HttpHeaders.SET_COOKIE, refreshCookieFactory.issueSession(refreshToken));
 
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.getWriter().println(new Gson().toJson(Map.of("accessToken", accessToken)));

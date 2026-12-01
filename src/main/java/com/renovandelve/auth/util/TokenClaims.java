@@ -14,6 +14,10 @@ public final class TokenClaims {
     public static final String LOGIN_ID = "loginId";
     public static final String ROLE = "role";
     public static final String TYPE = "typ";
+    /** 로그인 세션 ID. 다른 기기에서 로그인하면 이전 세션의 토큰이 거부된다 */
+    public static final String SESSION_ID = "sid";
+    /** 로그인 상태 유지 여부 (RefreshToken에만). 재발급 때 쿠키 수명을 정한다 */
+    public static final String REMEMBER = "rem";
 
     public static final String TYPE_ACCESS = "access";
     public static final String TYPE_REFRESH = "refresh";
@@ -27,10 +31,11 @@ public final class TokenClaims {
      * @param memberId 회원 PK
      * @param loginId 로그인 아이디
      * @param role    권한
+     * @param sessionId 로그인 세션 ID
      * @return 클레임
      */
-    public static Map<String, Object> access(Long memberId, String loginId, String role) {
-        return Map.of(MEMBER_ID, memberId, LOGIN_ID, loginId, ROLE, role, TYPE, TYPE_ACCESS);
+    public static Map<String, Object> access(Long memberId, String loginId, String role, String sessionId) {
+        return Map.of(MEMBER_ID, memberId, LOGIN_ID, loginId, ROLE, role, TYPE, TYPE_ACCESS, SESSION_ID, sessionId);
     }
 
     /**
@@ -39,10 +44,34 @@ public final class TokenClaims {
      * @param memberId 회원 PK
      * @param loginId 로그인 아이디
      * @param role    권한
+     * @param sessionId 로그인 세션 ID
+     * @param remember  로그인 상태 유지 여부
      * @return 클레임
      */
-    public static Map<String, Object> refresh(Long memberId, String loginId, String role) {
-        return Map.of(MEMBER_ID, memberId, LOGIN_ID, loginId, ROLE, role, TYPE, TYPE_REFRESH);
+    public static Map<String, Object> refresh(Long memberId, String loginId, String role,
+                                              String sessionId, boolean remember) {
+        return Map.of(MEMBER_ID, memberId, LOGIN_ID, loginId, ROLE, role, TYPE, TYPE_REFRESH,
+                SESSION_ID, sessionId, REMEMBER, remember);
+    }
+
+    /**
+     * 로그인 세션 ID를 꺼낸다.
+     *
+     * @param claims 클레임
+     * @return 세션 ID, 이 클레임이 없던 이전 토큰이면 null
+     */
+    public static String sessionId(Map<String, Object> claims) {
+        return claims.get(SESSION_ID) instanceof String value ? value : null;
+    }
+
+    /**
+     * 로그인 상태 유지를 골랐는지 꺼낸다.
+     *
+     * @param claims RefreshToken 클레임
+     * @return 골랐으면 true, 클레임이 없으면 false
+     */
+    public static boolean remember(Map<String, Object> claims) {
+        return Boolean.TRUE.equals(claims.get(REMEMBER));
     }
 
     /**
