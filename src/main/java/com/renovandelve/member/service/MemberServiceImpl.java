@@ -46,11 +46,12 @@ public class MemberServiceImpl implements MemberService {
     private final PersonalDataService personalDataService;
     private final CollectionMapper collectionMapper;
     private final MemberMapper memberMapper;
+    private final EmailVerificationService emailVerificationService;
 
     private static final List<String> FORBIDDEN_NICKNAMES = List.of("관리자", "운영자", "admin", "administrator", "gm");
 
     /**
-     * 회원가입. 아이디·닉네임·이메일 중복과 금칙어를 검사하고, 동의 일시와 약관 버전을 함께 저장한다.
+     * 회원가입. 이메일 인증, 아이디·닉네임·이메일 중복과 금칙어를 검사하고, 동의 일시와 약관 버전을 함께 저장한다.
      *
      * @param request 가입 정보
      * @throws BusinessException 중복이거나 쓸 수 없는 값이면
@@ -63,6 +64,8 @@ public class MemberServiceImpl implements MemberService {
         });
         validateNickname(request.nickname());
         String email = EmailNormalizer.normalize(request.email());
+        // 인증을 먼저 본다. 중복 여부는 그 메일함의 주인에게만 알려준다
+        emailVerificationService.requireVerified(email, request.emailProof());
         if (memberRepository.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.EMAIL_TAKEN);
         }
@@ -77,6 +80,7 @@ public class MemberServiceImpl implements MemberService {
             // ID 전략이 IDENTITY라 save 시점에 INSERT가 실행되므로 예외가 여기서 잡힌다
             throw new BusinessException(ErrorCode.SIGNUP_CONFLICT);
         }
+        emailVerificationService.discard(request.emailProof());
         log.info("회원가입 완료 memberId={} loginId={}", member.getMemberId(), member.getLoginId());
     }
 
@@ -209,12 +213,19 @@ public class MemberServiceImpl implements MemberService {
         }
 
         String email = EmailNormalizer.normalize(request.email());
-        if (!email.equals(managed.getEmail()) && memberRepository.existsByEmail(email)) {
-            throw new BusinessException(ErrorCode.EMAIL_TAKEN);
+        boolean emailChanged = !email.equals(managed.getEmail());
+        if (emailChanged) {
+            emailVerificationService.requireVerified(email, request.emailProof());
+            if (memberRepository.existsByEmail(email)) {
+                throw new BusinessException(ErrorCode.EMAIL_TAKEN);
+            }
         }
 
         managed.changeContact(request.name().trim(), email);
         memberRepository.save(managed);
+        if (emailChanged) {
+            emailVerificationService.discard(request.emailProof());
+        }
         log.info("이름·이메일 변경 memberId={}", managed.getMemberId());
     }
 
