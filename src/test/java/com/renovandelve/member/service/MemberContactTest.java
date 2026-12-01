@@ -1,6 +1,7 @@
 package com.renovandelve.member.service;
 
 import com.renovandelve.global.exception.BusinessException;
+import com.renovandelve.global.exception.ErrorCode;
 import com.renovandelve.collection.mapper.CollectionMapper;
 import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.member.dto.request.ContactChangeRequest;
@@ -25,6 +26,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -38,6 +40,7 @@ class MemberContactTest {
     private MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private MemberServiceImpl memberService;
+    private final EmailVerificationService emailVerification = mock(EmailVerificationService.class);
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
     @BeforeEach
@@ -46,15 +49,36 @@ class MemberContactTest {
         memberService = new MemberServiceImpl(memberRepository,
                 mock(GameStateRepository.class), mock(GameSessionService.class), mock(SecurityTokenService.class),
                 mock(TokenRevocationService.class), passwordEncoder, mock(PersonalDataService.class),
-                mock(CollectionMapper.class), new MemberMapperImpl());
+                mock(CollectionMapper.class), new MemberMapperImpl(), emailVerification);
         when(memberRepository.save(any(MemberEntity.class))).thenAnswer(call -> call.getArgument(0));
     }
 
     private SignupRequest signup(String name, String email) {
-        return new SignupRequest("hero01", "password123", "용사", name, email, true, true, true);
+        return new SignupRequest("hero01", "password123", "용사", name, email, "proof", true, true, true);
     }
 
     /* ==================== 가입 ==================== */
+
+    @Test
+    @DisplayName("가입: 이메일 인증을 하지 않았으면 중복 확인보다 먼저 거부한다 (중복 여부가 드러나지 않게)")
+    void signupRequiresVerifiedEmailFirst() {
+        doThrow(new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED))
+                .when(emailVerification).requireVerified("hero@example.com", "proof");
+
+        assertThatThrownBy(() -> memberService.signup(signup("김용사", "Hero@example.com")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("이메일 인증");
+        verify(memberRepository, never()).existsByEmail(any());
+        verify(memberRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("가입이 끝나면 다 쓴 인증 확인증을 지운다")
+    void signupDiscardsProof() {
+        memberService.signup(signup("김용사", "hero@example.com"));
+
+        verify(emailVerification).discard("proof");
+    }
 
     @Test
     @DisplayName("가입: 확인과 저장 사이에 같은 값으로 먼저 가입돼 DB 제약에 걸리면 400용 예외로 바꾼다")
@@ -115,7 +139,7 @@ class MemberContactTest {
     void legacyMemberRegistersContact() {
         MemberEntity member = existingMember(null);
 
-        memberService.changeContact(member, new ContactChangeRequest("김용사", "Hero@Example.com", "password123"));
+        memberService.changeContact(member, new ContactChangeRequest("김용사", "Hero@Example.com", "proof", "password123"));
 
         assertThat(member.getName()).isEqualTo("김용사");
         assertThat(member.getEmail()).isEqualTo("hero@example.com");
@@ -127,10 +151,10 @@ class MemberContactTest {
         MemberEntity member = existingMember("old@example.com");
 
         assertThatThrownBy(() -> memberService.changeContact(member,
-                new ContactChangeRequest("김용사", "attacker@example.com", "wrong-password")))
+                new ContactChangeRequest("김용사", "attacker@example.com", "proof", "wrong-password")))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> memberService.changeContact(member,
-                new ContactChangeRequest("김용사", "attacker@example.com", null)))
+                new ContactChangeRequest("김용사", "attacker@example.com", "proof", null)))
                 .isInstanceOf(BusinessException.class);
 
         assertThat(member.getEmail()).isEqualTo("old@example.com");
@@ -145,11 +169,28 @@ class MemberContactTest {
         when(memberRepository.existsByEmail("hero@example.com")).thenReturn(true); // 자기 자신
 
         assertThatThrownBy(() -> memberService.changeContact(member,
-                new ContactChangeRequest("김용사", "taken@example.com", "password123")))
+                new ContactChangeRequest("김용사", "taken@example.com", "proof", "password123")))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("이메일");
 
-        memberService.changeContact(member, new ContactChangeRequest("김전사", "hero@example.com", "password123"));
+        memberService.changeContact(member, new ContactChangeRequest("김전사", "hero@example.com", "proof", "password123"));
+        assertThat(member.getName()).isEqualTo("김전사");
+    }
+
+    @Test
+    @DisplayName("새 이메일은 인증해야 바꿀 수 있고, 이메일 그대로 이름만 바꿀 때는 인증을 묻지 않는다")
+    void contactChangeRequiresVerificationOnlyForNewEmail() {
+        MemberEntity member = existingMember("hero@example.com");
+        doThrow(new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED))
+                .when(emailVerification).requireVerified("new@example.com", null);
+
+        assertThatThrownBy(() -> memberService.changeContact(member,
+                new ContactChangeRequest("김용사", "new@example.com", null, "password123")))
+                .hasMessageContaining("이메일 인증");
+        assertThat(member.getEmail()).isEqualTo("hero@example.com");
+
+        memberService.changeContact(member, new ContactChangeRequest("김전사", "hero@example.com", null, "password123"));
+        verify(emailVerification, never()).requireVerified("hero@example.com", null);
         assertThat(member.getName()).isEqualTo("김전사");
     }
 

@@ -39,6 +39,10 @@ public record SignupRequest(
         @Size(max = 254, message = "이메일이 너무 깁니다.")
         String email,
 
+        // 이메일 인증 확인증 (인증 코드를 확인하면 받는다). 메일을 보낼 수 없는 환경에서는 비어 있어도 된다
+        @Size(max = 128, message = "이메일 인증 정보가 올바르지 않습니다.")
+        String emailProof,
+
         // 동의 여부는 화면 체크박스만 믿지 않고 서버에서도 검증한다 (API 직접 호출로 동의 없이 가입하는 것 방지)
         @NotNull(message = "이용약관에 동의해주세요.")
         @AssertTrue(message = "이용약관에 동의해주세요.")
