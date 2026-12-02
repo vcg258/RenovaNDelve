@@ -1,6 +1,7 @@
 package com.renovandelve.auth.filter;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 import com.renovandelve.auth.handler.LoginAttemptService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +17,7 @@ import org.springframework.security.web.authentication.AbstractAuthenticationPro
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 @Slf4j
@@ -43,12 +45,15 @@ public class ApiLoginFilter extends AbstractAuthenticationProcessingFilter {
             throw new AuthenticationServiceException("GET 메서드는 지원하지 않습니다.");
         }
 
+        // 형식이 잘못된 요청은 인증 실패가 아니라 요청 오류다 (실패 횟수를 세지 않고 400으로 응답한다)
         Map<String, Object> jsonData = parseRequestJson(request);
-        if (jsonData == null) {
-            throw new AuthenticationServiceException("요청 데이터 없음");
+        if (jsonData == null
+                || !(jsonData.get("loginId") instanceof String loginIdValue) || loginIdValue.isBlank()
+                || !(jsonData.get("password") instanceof String passwordValue) || passwordValue.isEmpty()) {
+            throw new AuthenticationServiceException("로그인 요청 형식 오류");
         }
 
-        String loginId = String.valueOf(jsonData.get("loginId"));
+        String loginId = loginIdValue;
         // 실패 핸들러가 대상 계정을 알 수 있도록 요청 속성에 보관
         request.setAttribute("loginId", loginId);
         // 로그인 상태 유지 여부. 성공 핸들러가 쿠키 수명을 정할 때 쓴다 (값이 없으면 유지하지 않음)
@@ -65,7 +70,7 @@ public class ApiLoginFilter extends AbstractAuthenticationProcessingFilter {
         }
 
         UsernamePasswordAuthenticationToken authenticationToken =
-                new UsernamePasswordAuthenticationToken(loginId, jsonData.get("password"));
+                new UsernamePasswordAuthenticationToken(loginId, passwordValue);
 
         return getAuthenticationManager().authenticate(authenticationToken);
     }
@@ -76,10 +81,13 @@ public class ApiLoginFilter extends AbstractAuthenticationProcessingFilter {
      * @return Json <-> Map
      */
     private Map<String, Object> parseRequestJson(HttpServletRequest request) {
-        try (Reader reader = new InputStreamReader(request.getInputStream())) {
+        try (Reader reader = new InputStreamReader(request.getInputStream(), StandardCharsets.UTF_8)) {
             return new Gson().fromJson(reader, Map.class);
         } catch (IOException e) {
             log.error("{}", e.getMessage());
+        } catch (JsonParseException | ClassCastException e) {
+            // JSON이 아니거나 객체가 아닌 본문 -> 예전에는 처리되지 않아 500이 났다
+            log.info("로그인 요청 본문 파싱 실패: {}", e.getClass().getSimpleName());
         }
         return null;
     }
