@@ -28,8 +28,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -143,6 +146,17 @@ class SecurityHttpTest {
         when(loginSessionService.check("tester", "sid-1")).thenReturn(LoginSessionService.Check.MISSING);
         mockMvc.perform(get("/api/admin/stats").header("Authorization", bearer("ADMIN")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("로그인 본문이 JSON이 아니거나 아이디·비밀번호가 없으면 500이 아니라 400, 실패 횟수도 세지 않는다")
+    void malformedLoginIsBadRequest() throws Exception {
+        for (String body : new String[]{"garbage", "[1,2]", "{}", "{\"loginId\":\"tester\"}", "{\"loginId\":3,\"password\":\"x\"}"}) {
+            mockMvc.perform(post("/api/auth/login").contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("로그인 요청 형식이 올바르지 않습니다."));
+        }
+        verify(loginAttemptService, never()).loginFailed(any());
     }
 
     @Test

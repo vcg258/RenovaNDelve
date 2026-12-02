@@ -156,8 +156,10 @@ public class MemberServiceImpl implements MemberService {
         managed.changePassword(passwordEncoder.encode(request.newPassword()));
         memberRepository.save(managed);
 
-        // 비밀번호 변경 시 기존 세션 무효화 (다른 기기 로그아웃)
+        // 비밀번호 변경 시 모든 기기 로그아웃. RefreshToken만 지우면 이미 발급된 AccessToken이
+        // 만료(30분)까지 통하므로 함께 폐기한다 (탈취가 의심돼 바꾸는 경우 바로 끊겨야 한다)
         securityTokenService.logout(managed.getLoginId());
+        tokenRevocationService.revoke(managed.getLoginId());
         log.info("비밀번호 변경 memberId={}", managed.getMemberId());
     }
 
