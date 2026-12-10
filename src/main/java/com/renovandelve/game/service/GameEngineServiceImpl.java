@@ -4,6 +4,7 @@ import com.renovandelve.global.exception.BusinessException;
 import com.renovandelve.global.exception.ErrorCode;
 import java.util.Optional;
 import com.renovandelve.ai.service.AiCallRunner;
+import com.renovandelve.ai.service.AiDailyBudget;
 import com.renovandelve.catalog.mapper.CatalogMapper;
 import com.renovandelve.catalog.service.MonsterService;
 
@@ -116,6 +117,7 @@ public class GameEngineServiceImpl implements GameEngineService {
     private final AsyncPrefetchService asyncPrefetchService;
     private final ChronicleService chronicleService;
     private final AiCallRunner aiCallRunner;
+    private final AiDailyBudget aiDailyBudget;
 
     private final Random random = new Random();
 
@@ -742,6 +744,11 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (session.getReview() != null || session.isReviewAttempted()) {
             return session.getReview();
         }
+        // 하루 AI 상한을 넘었으면 이번에는 회고를 만들지 않는다. 시도한 것으로 남기지 않아 상한이 풀린 뒤 다시 열면 만들어진다
+        // (연대기의 장은 다음 원정을 시작할 때 서버가 사실만으로 채운다)
+        if (!aiDailyBudget.tryAcquire("런 회고")) {
+            return null;
+        }
 
         // 연대기의 다음 장도 같은 호출에서 받는다: 앞선 장과 이번 원정의 선택을 함께 넘긴다
         RunReviewDTO review = runReviewService.review(gameState, session, cleared, previousChapters(gameState),
@@ -1125,9 +1132,11 @@ public class GameEngineServiceImpl implements GameEngineService {
      * AI(RAG) 노드 생성. 실패 시 서버 자체 폴백으로 게임 진행을 보장한다.
      */
     private AsyncStageResponseDTO generateNodeContent(int stage, int node, String conversationId) {
-        Optional<AsyncStageResponseDTO> generated = aiCallRunner.call(
-                () -> monsterRagService.chat(stage, node, conversationId), aiNodeBudgetSeconds,
-                "노드 생성 stage=%d node=%d".formatted(stage, node));
+        // 서비스 전체의 하루 AI 상한을 넘으면 AI를 부르지 않고 바로 아래 폴백으로 간다
+        Optional<AsyncStageResponseDTO> generated = aiDailyBudget.tryAcquire("노드 생성")
+                ? aiCallRunner.call(() -> monsterRagService.chat(stage, node, conversationId), aiNodeBudgetSeconds,
+                        "노드 생성 stage=%d node=%d".formatted(stage, node))
+                : Optional.empty();
         if (generated.isPresent()) return generated.get();
 
         boolean isBoss = node % NODES_PER_STAGE == 0;
@@ -2052,8 +2061,9 @@ public class GameEngineServiceImpl implements GameEngineService {
      * @return 장면
      */
     private String wraithAppearance(WraithEntity wraith) {
-        Optional<String> text = aiCallRunner.call(() -> wraithVoiceService.appearance(wraith),
-                WRAITH_VOICE_BUDGET_SECONDS, "망령 장면");
+        Optional<String> text = aiDailyBudget.tryAcquire("망령 장면")
+                ? aiCallRunner.call(() -> wraithVoiceService.appearance(wraith), WRAITH_VOICE_BUDGET_SECONDS, "망령 장면")
+                : Optional.empty();
         if (text.isPresent() && !text.get().isBlank()) return text.get();
         return "안개 속에서 낯익은 걸음걸이가 다가온다. 지난 원정에서 이곳에 쓰러진 당신이다.";
     }
