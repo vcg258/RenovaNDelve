@@ -24,7 +24,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(apiRateLimitInterceptor)
-                .addPathPatterns("/api/rag", "/api/game/next", "/api/game/new");
+                .addPathPatterns("/api/rag", "/api/game/**");
         // 이용자 추이: 로그인한 회원의 API 요청을 시간대별로 센다 (로그인·가입 같은 인증 전 경로는 제외)
         registry.addInterceptor(activityInterceptor)
                 .addPathPatterns("/api/**")

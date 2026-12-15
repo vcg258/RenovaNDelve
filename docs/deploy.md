@@ -80,10 +80,29 @@ cd ~/renova; docker compose pull; docker compose up -d
 
 `/etc/nginx/sites-available/renova`:
 
+요청 제한 구역은 `http` 블록에서만 정의할 수 있어 따로 둔다. `/etc/nginx/conf.d/renova-ratelimit.conf`:
+
+```nginx
+limit_req_zone  $binary_remote_addr zone=rd_req:10m rate=20r/s;
+limit_conn_zone $binary_remote_addr zone=rd_conn:10m;
+```
+
 ```nginx
 server {
     server_name 도메인;
+    server_tokens off;
     client_max_body_size 10m;
+
+    # 요청 제한: IP당 초당 20회(순간 60회까지 허용), 동시 연결 30개. 넘으면 429
+    limit_req zone=rd_req burst=60 nodelay;
+    limit_conn rd_conn 30;
+    limit_req_status 429;
+    limit_conn_status 429;
+    error_page 429 = @rd_too_many;
+    location @rd_too_many {
+        default_type "application/json; charset=utf-8";
+        return 429 '{"error":"요청이 너무 많습니다. 잠시 후 다시 시도해주세요."}';
+    }
 
     location / {
         proxy_pass http://127.0.0.1:8083;
@@ -105,6 +124,8 @@ sudo ln -s /etc/nginx/sites-available/renova /etc/nginx/sites-enabled/; sudo ngi
 
 `X-Forwarded-For`·`X-Forwarded-Proto`는 빠뜨리면 안 된다. 서버가 이 헤더로 실제 접속 IP(요청 제한)와 HTTPS 여부를 판단한다.
 
+요청 제한은 두 겹이다. Nginx는 IP 단위로 요청이 앱에 닿기 전에 거르고, 앱은 계정·기능 단위로 센다(로그인·가입·메일은 IP, AI 호출과 게임 행동은 회원, AI 전체 하루 상한 `AI_DAILY_LIMIT`). 앱이 돌려준 429는 앱의 문구 그대로 전달된다(`proxy_intercept_errors`가 꺼져 있어서).
+
 ## 5. 업데이트
 
 1의 순서로 새 이미지를 올린 뒤 서버에서:
@@ -115,8 +136,33 @@ cd ~/renova; docker compose pull app; docker compose up -d app
 
 엔티티가 바뀐 버전이면 Flyway가 기동 때 새 마이그레이션을 적용한다. DB 볼륨(`rd_pgdata`)은 그대로 유지된다.
 
-## 백업
+## 백업과 복원
+
+`deploy/backup.sh`를 서버의 compose 폴더에 두고 cron으로 하루 한 번 돌린다. `pg_dump` 사용자 지정 형식(압축됨)으로 `backups/`에 쌓고 7일이 지난 파일은 지운다.
 
 ```powershell
-docker exec rd_db pg_dump -U renova renova_n_delve | gzip > renova-$(date +%F).sql.gz
+chmod 700 ~/renova/backup.sh; ~/renova/backup.sh
+```
+
+```powershell
+(crontab -l 2>/dev/null; echo '30 4 * * * /home/ubuntu/renova/backup.sh >> /home/ubuntu/renova/backups/backup.log 2>&1') | crontab -
+```
+
+백업은 같은 서버의 디스크에 있다. 서버가 통째로 망가지는 경우까지 대비하려면 `backups/`를 서버 밖(Object Storage, 다른 PC)으로도 옮긴다.
+
+복원 시험(운영 DB는 건드리지 않고 임시 컨테이너에 풀어 본다):
+
+```powershell
+docker run -d --name rd_restore_test -e POSTGRES_PASSWORD=t -e POSTGRES_DB=restore pgvector/pgvector:pg16
+docker exec -i rd_restore_test pg_restore -U postgres -d restore --no-owner < ~/renova/backups/파일이름.dump
+docker exec rd_restore_test psql -U postgres -d restore -tAc "select count(*) from member"
+docker rm -f rd_restore_test
+```
+
+실제 복원은 앱을 멈춘 뒤 운영 DB에 `pg_restore --clean --if-exists`로 푼다.
+
+```powershell
+cd ~/renova; docker compose stop app
+docker exec -i rd_db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < backups/파일이름.dump
+docker compose start app
 ```

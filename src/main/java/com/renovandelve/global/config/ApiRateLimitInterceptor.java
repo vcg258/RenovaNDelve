@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.time.Duration;
+import java.util.Arrays;
 
 /**
  * LLM을 호출하는 API의 회원 단위 요청 제한.
@@ -22,6 +23,12 @@ import java.time.Duration;
 @Component
 @RequiredArgsConstructor
 public class ApiRateLimitInterceptor implements HandlerInterceptor {
+    private static final String GAME_PREFIX = "/api/game/";
+    /** 게임 행동(POST) 전체에 거는 회원당 상한 */
+    static final int GAME_ACTIONS_PER_MINUTE = 120;
+    private static final Rule GAME_ACTIONS = new Rule("game:min", GAME_ACTIONS_PER_MINUTE, Duration.ofMinutes(1),
+            "행동이 너무 빠릅니다. 잠시 후 다시 시도해주세요.");
+
     private final RateLimitService rateLimitService;
 
     /**
@@ -70,7 +77,7 @@ public class ApiRateLimitInterceptor implements HandlerInterceptor {
      * @return 적용할 규칙 목록 (없으면 빈 배열)
      */
     private Rule[] resolveRules(String path) {
-        return switch (path) {
+        Rule[] specific = switch (path) {
             case "/api/rag" -> new Rule[]{
                     new Rule("guide:min", 8, Duration.ofMinutes(1), "안내자가 숨을 고르는 중입니다. 잠시 후 다시 물어보세요.", true),
                     new Rule("guide:day", 150, Duration.ofDays(1), "오늘은 안내자에게 물을 수 있는 횟수를 모두 사용했습니다.", true)};
@@ -80,5 +87,10 @@ public class ApiRateLimitInterceptor implements HandlerInterceptor {
                     new Rule("newgame", 10, Duration.ofMinutes(10), "새 게임을 너무 자주 시작하고 있습니다. 잠시 후 다시 시도해주세요.")};
             default -> new Rule[0];
         };
+        // 게임 행동 전체(전투·상점·보상 ...)에도 넉넉한 상한을 하나 더 둔다. 사람이 누르는 속도로는 닿지 않고, 매크로 연타만 막는다
+        if (!path.startsWith(GAME_PREFIX)) return specific;
+        Rule[] rules = Arrays.copyOf(specific, specific.length + 1);
+        rules[specific.length] = GAME_ACTIONS;
+        return rules;
     }
 }
