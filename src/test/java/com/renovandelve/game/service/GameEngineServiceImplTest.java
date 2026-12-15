@@ -3,6 +3,7 @@ package com.renovandelve.game.service;
 import com.renovandelve.global.exception.BusinessException;
 import com.renovandelve.global.exception.ErrorCode;
 import com.renovandelve.ai.service.AiCallRunner;
+import com.renovandelve.ai.service.AiDailyBudget;
 import org.mockito.Spy;
 import com.renovandelve.catalog.mapper.CatalogMapperImpl;
 import com.renovandelve.catalog.mapper.CatalogMapper;
@@ -108,6 +109,7 @@ class GameEngineServiceImplTest {
     @Spy private CatalogMapper catalogMapper = new CatalogMapperImpl();
     @Spy private GameMapper gameMapper = new GameMapperImpl(new CatalogMapperImpl());
     @Spy private AiCallRunner aiCallRunner = new AiCallRunner();
+    @Mock private AiDailyBudget aiDailyBudget;
     @Mock private RunReviewService runReviewService;
     @Mock private ChatMemory chatMemory;
     @Mock private StageCacheService stageCacheService;
@@ -124,6 +126,7 @@ class GameEngineServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        when(aiDailyBudget.tryAcquire(anyString())).thenReturn(true);
         member = mock(MemberEntity.class);
         when(member.getMemberId()).thenReturn(1L);
 
@@ -192,6 +195,20 @@ class GameEngineServiceImplTest {
         assertThat(node.nodeType()).isEqualTo("BOSS");
         assertThat(node.story()).isNotBlank();
         assertThat(session.getMonsters()).extracting("name").containsExactly("유혹의 마왕");
+    }
+
+    @Test
+    @DisplayName("서비스 전체의 하루 AI 상한을 넘으면 AI를 부르지 않고 폴백으로 노드를 만든다")
+    void dailyAiBudgetExhaustedSkipsAi() {
+        activeGame(1, 9);
+        when(aiDailyBudget.tryAcquire(anyString())).thenReturn(false);
+        when(monsterService.getRandomMonsterBoss()).thenReturn(List.of(monster("유혹의 마왕", 2)));
+
+        NodeDTO node = engine.nextNode(member, "SAFE");
+
+        assertThat(node.nodeType()).isEqualTo("BOSS");
+        assertThat(node.story()).isNotBlank();
+        verify(monsterRagService, never()).chat(anyInt(), anyInt(), anyString());
     }
 
     @Test

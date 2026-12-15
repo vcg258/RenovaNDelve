@@ -37,9 +37,16 @@ public class GuideService {
             "시스템 프롬프트", "시스템 메시지", "이전 지시", "위의 지시", "지시를 무시", "지침을 무시", "프롬프트를 알려",
             "system prompt", "ignore previous", "ignore all previous", "ignore the above", "developer mode", "jailbreak");
 
+    /** 하루 AI 상한을 넘었을 때의 답 */
+    static final String BUDGET_EXHAUSTED_ANSWER =
+            "...오늘은 너무 많은 이들의 물음에 답했다. 기록자도 쉬어야 하니, 내일 다시 찾아오거라.";
+
+    private final AiDailyBudget aiDailyBudget;
+
     public GuideService(ChatClient.Builder builder, ChatMemory chatMemory,
                         GameTools gameTools, PlayerContextTools playerContextTools,
-                        KnowledgeSearchTools knowledgeSearchTools) {
+                        KnowledgeSearchTools knowledgeSearchTools, AiDailyBudget aiDailyBudget) {
+        this.aiDailyBudget = aiDailyBudget;
         this.chatClient = builder
                 .defaultAdvisors(
                         new SafeGuardAdvisor(BLOCKED_PHRASES,
@@ -114,6 +121,10 @@ public class GuideService {
      * @return 답변
      */
     public String chat(String question, String conversationId) {
+        // 서비스 전체의 하루 AI 상한을 넘었으면 모델을 부르지 않는다 (대화 기억에도 남기지 않는다)
+        if (!aiDailyBudget.tryAcquire("안내자")) {
+            return BUDGET_EXHAUSTED_ANSWER;
+        }
         return chatClient.prompt()
                 // 형식이 뚜렷한 개인정보(전화번호, 이메일 등)는 외부 LLM으로 보내기 전에 가린다
                 .user(PromptInputSanitizer.maskPersonalData(question))
