@@ -152,4 +152,36 @@ class AlignmentTest {
         assertThat(Alignment.devotionText(Faction.ABYSS)).contains("공격력");
         assertThat(Alignment.devotionText(Faction.HUMAN)).contains("골드");
     }
+
+    @Test
+    @DisplayName("변신: 단독 1위 세력의 가호가 2단계(성향 7)에 닿으면 그 세력의 모습이 된다")
+    void formAtSecondTier() {
+        assertThat(new Alignment(6, 0, 0).form()).isNull();
+        assertThat(new Alignment(7, 0, 0).form()).isEqualTo(FactionForm.SERAPH);
+        assertThat(new Alignment(0, 7, 3).form()).isEqualTo(FactionForm.FIEND);
+        assertThat(new Alignment(1, 2, 12).form()).isEqualTo(FactionForm.AWAKENED);
+    }
+
+    @Test
+    @DisplayName("변신: 동률이 되면 풀린다 (저장하지 않고 성향에서 계산한다)")
+    void formFollowsDominant() {
+        assertThat(new Alignment(7, 7, 0).form()).isNull();
+        assertThat(new Alignment(8, 7, 0).form()).isEqualTo(FactionForm.SERAPH);
+    }
+
+    @Test
+    @DisplayName("마계화의 피의 대가는 최대 HP의 10%를 올림한 값이다")
+    void bloodPriceRoundsUp() {
+        assertThat(FactionForm.bloodPrice(125)).isEqualTo(13);
+        assertThat(FactionForm.bloodPrice(50)).isEqualTo(5);
+        assertThat(FactionForm.bloodPrice(1)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("변신 규칙 설명은 상수에서 만든다 (수치를 바꾸면 문구도 따라간다)")
+    void formRuleTextUsesConstants() {
+        assertThat(FactionForm.SERAPH.rule()).contains("60%");
+        assertThat(FactionForm.FIEND.rule()).contains("10%");
+        assertThat(FactionForm.AWAKENED.faction()).isEqualTo(Faction.HUMAN);
+    }
 }

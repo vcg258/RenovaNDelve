@@ -32,6 +32,7 @@ import com.renovandelve.game.dto.response.NodeDTO;
 import com.renovandelve.game.engine.EncounterChoice;
 import com.renovandelve.game.engine.GameSession;
 import com.renovandelve.game.engine.DemonContract;
+import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.catalog.repository.ConsumableRepository;
 import com.renovandelve.game.repository.GameConsumableInventoryRepository;
 import com.renovandelve.game.repository.GameRelicInventoryRepository;
@@ -1107,5 +1108,136 @@ class GameEngineServiceImplTest {
 
         assertThat(character.getCurrentHp()).isEqualTo(24); // 100 x 4%
         assertThat(result.log()).anyMatch(line -> line.contains("피를 들이킨다"));
+    }
+
+    /* ==================== 세력 변신 ==================== */
+
+    /** 전투 중인 게임에 성향을 넣는다 (천상, 마계, 인간) */
+    private GameStateEntity formBattle(int heaven, int abyss, int human, int... coolTimes) {
+        GameStateEntity gameState = battleGame("BATTLE", coolTimes);
+        ReflectionTestUtils.setField(gameState, "heavenAffinity", heaven);
+        ReflectionTestUtils.setField(gameState, "abyssAffinity", abyss);
+        ReflectionTestUtils.setField(gameState, "humanAffinity", human);
+        return gameState;
+    }
+
+    @Test
+    @DisplayName("천상화: 방어 태세에서 공격해 오는 적에게 피해를 되돌린 뒤 공격을 받는다")
+    void seraphGuardReflects() {
+        formBattle(7, 0, 0, 0);
+
+        engine.guard(member);
+
+        verify(battleService).reflectGuardedAttacks(any(), anyInt(), anyInt(), eq(FactionForm.SERAPH_REFLECT_RATIO), any());
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+    }
+
+    @Test
+    @DisplayName("천상화가 아니면 방어 태세는 되돌리지 않는다")
+    void guardWithoutSeraphDoesNotReflect() {
+        formBattle(6, 0, 0, 0);
+
+        engine.guard(member);
+
+        verify(battleService, never()).reflectGuardedAttacks(any(), anyInt(), anyInt(), anyDouble(), any());
+    }
+
+    @Test
+    @DisplayName("천상화 반사로 적이 모두 쓰러지면 공격을 받지 않고 승리한다")
+    void seraphReflectCanWin() {
+        formBattle(7, 0, 0, 0);
+        when(battleService.isAllMonsterDead(any())).thenReturn(false, true);
+
+        TurnResultDTO result = engine.guard(member);
+
+        assertThat(result.result()).isEqualTo("WIN");
+        verify(battleService, never()).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+    }
+
+    @Test
+    @DisplayName("마계화: 쿨타임이 남은 스킬도 최대 HP의 10%를 치르고 쓴다")
+    void fiendPaysBloodPrice() {
+        GameStateEntity gameState = formBattle(0, 7, 0, 2);
+
+        TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        assertThat(result.result()).isEqualTo("CONTINUE");
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(45); // 50 - 5
+        assertThat(result.log()).anyMatch(line -> line.contains("피의 대가"));
+        verify(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("마계화라도 HP가 대가보다 적거나 같으면 쿨타임 스킬을 쓸 수 없다")
+    void fiendCannotPayWithLastBlood() {
+        GameStateEntity gameState = formBattle(0, 7, 0, 2);
+        gameState.getGameCharacter().get(0).takeDamage(45); // HP 5 = 대가 5
+
+        assertThatThrownBy(() -> engine.useSkill(member, new SkillUseRequest(1L, List.of())))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.BLOOD_PRICE_HP_SHORT);
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("마계화가 아니면 쿨타임 스킬은 예전처럼 거부된다")
+    void cooldownStillBlocksOthers() {
+        formBattle(0, 6, 0, 2);
+
+        assertThatThrownBy(() -> engine.useSkill(member, new SkillUseRequest(1L, List.of())))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.SKILL_ON_COOLDOWN);
+    }
+
+    /** 스킬이 맞히면 첫 번째 적이 쓰러지게 한다 */
+    private SessionMonster killOnHit() {
+        SessionMonster second = new SessionMonster();
+        second.setName("두 번째 적");
+        second.setMaxHp(40);
+        second.setCurrentHp(40);
+        session.getMonsters().add(second);
+        SessionMonster first = session.getMonsters().get(0);
+        org.mockito.Mockito.doAnswer(inv -> { first.setCurrentHp(0); return null; })
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any());
+        return first;
+    }
+
+    @Test
+    @DisplayName("각성: 적을 쓰러뜨리면 적이 반격하기 전에 한 번 더 행동한다")
+    void awakenedActsAgainAfterKill() {
+        formBattle(0, 0, 7, 0);
+        killOnHit();
+
+        TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        assertThat(result.result()).isEqualTo("CONTINUE");
+        assertThat(result.log()).anyMatch(line -> line.contains("각성"));
+        assertThat(session.isExtraActionUsed()).isTrue();
+        verify(battleService, never()).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        verify(battleService, never()).rollIntents(any());
+    }
+
+    @Test
+    @DisplayName("각성의 한 번 더는 턴당 한 번이다. 다음 처치에는 적이 반격하고 기회가 다시 열린다")
+    void awakenedOncePerTurn() {
+        formBattle(0, 0, 7, 0);
+        killOnHit();
+        session.setExtraActionUsed(true);
+
+        engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        assertThat(session.isExtraActionUsed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("각성이 아니면 적을 쓰러뜨려도 반격을 받는다")
+    void killWithoutAwakeningIsCountered() {
+        formBattle(0, 0, 6, 0);
+        killOnHit();
+
+        engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
     }
 }

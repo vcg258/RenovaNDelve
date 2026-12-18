@@ -17,6 +17,7 @@ import com.renovandelve.game.dto.request.NewGameRequest;
 import com.renovandelve.game.dto.request.PurchaseRequest;
 import com.renovandelve.game.dto.request.RewardSelectRequest;
 import com.renovandelve.game.dto.request.SkillUseRequest;
+import com.renovandelve.game.dto.response.TurnResultDTO;
 import com.renovandelve.game.dto.response.BattleMonsterDTO;
 import com.renovandelve.game.dto.response.GameSummaryDTO;
 import com.renovandelve.game.dto.response.GameViewDTO;
@@ -229,12 +230,16 @@ class BotRunner {
         boolean danger = incoming >= hp * policy.guardIfIncomingOver && !guardedLastTurn;
         GameSkillSlotDTO skill = bestReadySkill(alive.size());
 
+        // 마계화: 체력이 넉넉하면 쿨타임이 남은 더 센 스킬을 피의 대가로 쓴다
+        GameSkillSlotDTO bloodSkill = danger ? null : bloodPriceSkill(alive.size(), skill);
+        if (bloodSkill != null) skill = bloodSkill;
+
         if (danger || skill == null) {
             if (skill == null && allCooling()) {
-                engine.passTurn(member);
+                countForm(engine.passTurn(member));
                 guardedLastTurn = false;
             } else {
-                engine.guard(member);
+                countForm(engine.guard(member));
                 guardedLastTurn = true;
             }
             return;
@@ -244,7 +249,33 @@ class BotRunner {
                 .filter(m -> !"GUARD".equals(m.intent()))
                 .min(Comparator.comparingInt(BattleMonsterDTO::currentHp))
                 .orElse(alive.get(0));
-        engine.useSkill(member, new SkillUseRequest(skill.getSlotId(), List.of(target.key())));
+        countForm(engine.useSkill(member, new SkillUseRequest(skill.getSlotId(), List.of(target.key()))));
+    }
+
+    /**
+     * 마계화일 때 피의 대가로 쓸 스킬. 대가를 치르고도 HP가 절반 넘게 남고,
+     * 쿨타임 스킬이 지금 쓸 수 있는 스킬보다 1.5배 이상 셀 때만 쓴다.
+     */
+    private GameSkillSlotDTO bloodPriceSkill(int aliveCount, GameSkillSlotDTO ready) {
+        Integer price = status.getBloodPrice();
+        if (price == null) return null;
+        int hp = status.getCharacterDTO().getCurrentHp();
+        if (hp - price <= status.getCharacterDTO().getMaxHp() * 0.5) return null;
+        GameSkillSlotDTO cooling = status.getSkillSlotDTO().stream()
+                .filter(s -> s.getSkill() != null && s.getCoolTime() > 0)
+                .max(Comparator.comparingDouble(s -> slotPower(s, aliveCount)))
+                .orElse(null);
+        if (cooling == null) return null;
+        if (ready != null && slotPower(cooling, aliveCount) < slotPower(ready, aliveCount) * 1.5) return null;
+        return cooling;
+    }
+
+    /** 변신 규칙이 발동한 횟수를 전투 기록에서 센다 */
+    private void countForm(TurnResultDTO turn) {
+        if (turn == null || turn.log() == null) return;
+        for (String line : turn.log()) {
+            if (line.startsWith("천상의 방패") || line.startsWith("피의 대가") || line.startsWith("각성!")) result.formActions++;
+        }
     }
 
     /** 이번 턴 예상 피해 (방어 무시, 강공 1.6배, 기절·방어 태세 제외) */
@@ -337,8 +368,9 @@ class BotRunner {
     }
 
     private void trackAlignment() {
-        if (result.tier3AtNode >= 0 || status == null || status.getAlignment() == null) return;
-        if (status.getAlignment().tier() >= 3) result.tier3AtNode = result.nodesVisited;
+        if (status == null || status.getAlignment() == null) return;
+        if (result.formAtNode < 0 && status.getAlignment().form() != null) result.formAtNode = result.nodesVisited;
+        if (result.tier3AtNode < 0 && status.getAlignment().tier() >= 3) result.tier3AtNode = result.nodesVisited;
     }
 
     /* ==================== 조우 ==================== */

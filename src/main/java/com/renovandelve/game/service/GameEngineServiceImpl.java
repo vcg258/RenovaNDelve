@@ -48,6 +48,7 @@ import com.renovandelve.game.dto.response.TurnResultDTO;
 import com.renovandelve.game.mapper.GameMapper;
 import com.renovandelve.game.engine.Alignment;
 import com.renovandelve.game.engine.DemonContract;
+import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.game.engine.KingdomState;
 import com.renovandelve.game.engine.EncounterChoice;
 import com.renovandelve.game.engine.Faction;
@@ -336,14 +337,15 @@ public class GameEngineServiceImpl implements GameEngineService {
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.SKILL_SLOT_NOT_OWNED, request.slotId()));
 
+        FactionForm form = gameState.alignment().form();
+        List<String> log = new ArrayList<>();
         if (!slot.isReady()) {
-            throw new BusinessException(ErrorCode.SKILL_ON_COOLDOWN, slot.getCoolTime());
+            payBloodPrice(form, character, slot, log);
         }
 
         SkillEntity skill = slot.getSkill();
         RelicEffects effects = relicEffects(gameState);
         SkillSynergies synergies = skillSynergies(gameState);
-        List<String> log = new ArrayList<>();
         log.add("[%s] 사용!".formatted(skill.getName()));
 
         int attack = (int) Math.round((character.getAttack() + session.getTempAtkBonus())
@@ -352,6 +354,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         double critChance = BASE_CRIT_CHANCE + effects.getCritBonus() + daggerCritBonus(gameState);
 
         List<SessionMonster> targets = resolveTargets(session, skill, request.targetKeys());
+        long aliveBefore = aliveCount(session);
 
         // 1) 플레이어 공격
         battleService.applyPlayerAttack(skill, attack, critChance,
@@ -373,8 +376,45 @@ public class GameEngineServiceImpl implements GameEngineService {
             return processVictory(gameState, session, character, effects, log);
         }
 
+        // 각성: 적을 쓰러뜨렸으면 반격 전에 한 번 더 (턴마다 한 번)
+        if (form == FactionForm.AWAKENED && !session.isExtraActionUsed() && aliveCount(session) < aliveBefore) {
+            session.setExtraActionUsed(true);
+            log.add("각성! 적을 쓰러뜨린 기세로 한 번 더 움직인다");
+            gameSessionService.save(session);
+            return ongoingResult(log, toBattleMonsterDTOs(session.getMonsters()),
+                    statusAssembler.toStatusDTO(gameState), session.getPhase());
+        }
+
         // 3) 몬스터 반격
         return processMonsterCounterattack(gameState, session, character, effects, 1.0, log);
+    }
+
+    /**
+     * 마계화의 피의 대가: 쿨타임이 남은 스킬을 HP를 치르고 쓴다. 마계화가 아니면 예전처럼 거부한다.
+     * HP가 대가보다 적거나 같으면 쓸 수 없다(스스로 쓰러지지 않게).
+     *
+     * @param form      지금 모습
+     * @param character 캐릭터
+     * @param slot      쿨타임이 남은 슬롯
+     * @param log       전투 기록
+     * @throws BusinessException 마계화가 아니거나 HP가 모자라면
+     */
+    private void payBloodPrice(FactionForm form, GameCharacterEntity character, GameSkillSlotEntity slot,
+                               List<String> log) {
+        if (form != FactionForm.FIEND) {
+            throw new BusinessException(ErrorCode.SKILL_ON_COOLDOWN, slot.getCoolTime());
+        }
+        int price = FactionForm.bloodPrice(character.getMaxHp());
+        if (character.getCurrentHp() <= price) {
+            throw new BusinessException(ErrorCode.BLOOD_PRICE_HP_SHORT, price);
+        }
+        character.takeDamage(price);
+        log.add("피의 대가! HP %d만큼 피를 흘려 쿨타임을 무시한다".formatted(price));
+    }
+
+    /** 살아 있는 적의 수 */
+    private static long aliveCount(GameSession session) {
+        return session.getMonsters().stream().filter(SessionMonster::isAlive).count();
     }
 
     /**
@@ -401,6 +441,16 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         if (battleService.isAllMonsterDead(session.getMonsters())) {
             return processVictory(gameState, session, character, effects, log);
+        }
+
+        // 천상화: 공격해 오는 적에게 막아 낸 공격을 되돌린다
+        if (gameState.alignment().form() == FactionForm.SERAPH) {
+            int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus();
+            battleService.reflectGuardedAttacks(session.getMonsters(), defense, effects.getFlatDamageReduction(),
+                    FactionForm.SERAPH_REFLECT_RATIO, log);
+            if (battleService.isAllMonsterDead(session.getMonsters())) {
+                return processVictory(gameState, session, character, effects, log);
+            }
         }
         return processMonsterCounterattack(gameState, session, character, effects, PLAYER_GUARD_MULTIPLIER, log);
     }
@@ -1340,6 +1390,7 @@ public class GameEngineServiceImpl implements GameEngineService {
                                                       double incomingMultiplier, List<String> log) {
         TurnResultDTO fallen = receiveMonsterAttack(gameState, session, character, effects, incomingMultiplier, log);
         if (fallen != null) return fallen;
+        session.setExtraActionUsed(false); // 적이 반격했으니 각성의 "한 번 더"가 다시 열린다
 
         // 다음 턴 행동 예고 (플레이어는 이것을 보고 공격/방어/대상을 정한다)
         battleService.rollIntents(session.getMonsters());

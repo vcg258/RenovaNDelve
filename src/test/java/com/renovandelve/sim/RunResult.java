@@ -19,6 +19,10 @@ class RunResult {
     java.util.List<String> skillSynergies = java.util.List.of();
     /** 가호 3단계에 처음 닿은 노드 (지나온 노드 수, 닿지 못했으면 -1) */
     int tier3AtNode = -1;
+    /** 변신(가호 2단계)에 닿은 노드, 못 닿았으면 -1 */
+    int formAtNode = -1;
+    /** 변신 규칙(반사, 피의 대가, 각성)이 발동한 횟수 */
+    int formActions;
     /** 가호 3단계에 닿은 뒤 지나간 조우 수 (성향을 더 올려도 효과가 없는 선택) */
     int encountersAfterTier3;
     /** 지나온 노드 수 */
