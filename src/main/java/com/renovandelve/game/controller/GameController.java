@@ -1,6 +1,5 @@
 package com.renovandelve.game.controller;
 
-import com.renovandelve.game.engine.Faction;
 import com.renovandelve.game.dto.response.LastRunDTO;
 import com.renovandelve.game.dto.response.BattleKeywordDTO;
 import com.renovandelve.game.service.BattleService;
@@ -113,8 +112,7 @@ public class GameController {
     @Operation(summary = "마지막으로 끝난 원정의 세력 (메인 화면 배경)")
     @GetMapping("/last-run")
     public ResponseEntity<LastRunDTO> lastRun() {
-        Faction faction = gameStateService.lastRunFaction(currentMemberService.getCurrentMember());
-        return ResponseEntity.ok(new LastRunDTO(faction == null ? null : faction.name()));
+        return ResponseEntity.ok(gameStateService.lastRun(currentMemberService.getCurrentMember()));
     }
 
     /**

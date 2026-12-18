@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Arrays;
 import java.util.EnumSet;
 import com.renovandelve.game.repository.ClearedAffinityRow;
+import com.renovandelve.game.dto.response.LastRunDTO;
 import com.renovandelve.game.dto.response.OriginDTO;
 import com.renovandelve.game.engine.Faction;
 import com.renovandelve.game.engine.Alignment;
@@ -215,15 +216,16 @@ public class GameStateServiceImpl implements GameStateService {
      * 메인 화면 배경: 마지막으로 끝난(클리어·패배) 원정에서 단독 1위였던 세력. 포기한 원정은 세지 않는다.
      *
      * @param member 회원
-     * @return 세력, 끝난 원정이 없거나 기울지 않았으면 null
+     * @return 세력 (끝난 원정이 없거나 기울지 않았으면 세력이 null)
      */
     @Override
     @Transactional(readOnly = true)
-    public Faction lastRunFaction(MemberEntity member) {
-        return gameStateRepository.findLastFinishedAffinity(member.getMemberId(), Pageable.ofSize(1)).stream()
+    public LastRunDTO lastRun(MemberEntity member) {
+        Faction faction = gameStateRepository.findLastFinishedAffinity(member.getMemberId(), Pageable.ofSize(1)).stream()
                 .findFirst()
                 .map(row -> new Alignment(row.getHeaven(), row.getAbyss(), row.getHuman()).dominant())
                 .orElse(null);
+        return gameMapper.toLastRunDTO(faction);
     }
 
     /* HELPER METHODS */

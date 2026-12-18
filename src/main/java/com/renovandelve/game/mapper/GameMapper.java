@@ -22,6 +22,7 @@ import com.renovandelve.game.dto.response.AlignmentDTO;
 import com.renovandelve.game.dto.response.ContractDTO;
 import com.renovandelve.game.dto.response.GameHistoryDTO;
 import com.renovandelve.game.dto.response.GameSummaryDTO;
+import com.renovandelve.game.dto.response.LastRunDTO;
 import com.renovandelve.game.dto.response.OriginDTO;
 import com.renovandelve.game.dto.response.PactDTO;
 import com.renovandelve.game.dto.response.RunStatsDTO;
@@ -185,6 +186,16 @@ public interface GameMapper {
     @Mapping(target = "boon", expression = "java(contract.boon().title())")
     @Mapping(target = "hint", expression = "java(contract.clause().hint())")
     ContractDTO toContractDTO(DemonContract contract, boolean breakable, int breakCost);
+
+    /**
+     * 메인 화면 배경용 마지막 원정의 세력.
+     *
+     * @param faction 마지막으로 끝난 원정에서 기운 세력, 없으면 null
+     * @return 화면용 세력
+     */
+    default LastRunDTO toLastRunDTO(Faction faction) {
+        return new LastRunDTO(faction == null ? null : faction.name());
+    }
 
     /**
      * 출신 하나. 잠겨 있어도 이름·효과·조건을 함께 보낸다(다음 목표로 보이게).
