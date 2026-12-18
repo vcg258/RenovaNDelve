@@ -171,7 +171,8 @@ class BalanceSimulation {
     private void unlockOrigin(MemberEntity member, Origin origin) {
         var game = gameStateService.createNewGame(new NewGameRequest("EASY", null, null, null, List.of(), List.of(), List.of(), null), member);
         if (origin.affinityFaction() != null) {
-            game.gainAffinity(origin.affinityFaction());
+            // 결말 세력은 단독 1위이면서 성향 3 이상이어야 한다(Alignment.dominant). 한 번만 올리면 중립 결말로 잡힌다
+            for (int i = 0; i < 3; i++) game.gainAffinity(origin.affinityFaction());
         }
         game.finish(true);
         gameStateRepository.save(game);
