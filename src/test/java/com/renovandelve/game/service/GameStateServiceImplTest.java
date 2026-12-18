@@ -1,5 +1,7 @@
 package com.renovandelve.game.service;
 
+import static org.mockito.ArgumentMatchers.eq;
+import com.renovandelve.game.engine.Faction;
 import com.renovandelve.catalog.domain.Rarity;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
@@ -223,6 +225,18 @@ class GameStateServiceImplTest {
                 .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.BUDGET_EXCEEDED));
         GameStateEntity game = service.createNewGame(new NewGameRequest("EASY", 2L, null, null, List.of(2L), List.of(), List.of(), "PILGRIM"), member);
         assertThat(game.getStartingPoints()).isEqualTo(550);
+    }
+
+    @Test
+    @DisplayName("메인 화면 배경: 마지막으로 끝난 원정에서 단독 1위였던 세력, 없거나 기울지 않았으면 null")
+    void lastRunFaction() {
+        assertThat(service.lastRunFaction(member)).isNull();
+
+        when(gameStateRepository.findLastFinishedAffinity(eq(1L), any())).thenReturn(List.of(cleared(1, 6, 2)));
+        assertThat(service.lastRunFaction(member)).isEqualTo(Faction.ABYSS);
+
+        when(gameStateRepository.findLastFinishedAffinity(eq(1L), any())).thenReturn(List.of(cleared(3, 3, 0)));
+        assertThat(service.lastRunFaction(member)).isNull();
     }
 
     private static ClearedAffinityRow cleared(int heaven, int abyss, int human) {
