@@ -279,6 +279,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             session.setStory(ai.story());
             session.setWraithId(null);
             session.setMonsters(monsters);
+            session.setExtraActionUsed(false); // 새 전투: 각성의 "한 번 더"가 다시 열린다
             session.setChoices(new ArrayList<>());
             gameSessionService.save(session);
 
@@ -1390,7 +1391,6 @@ public class GameEngineServiceImpl implements GameEngineService {
                                                       double incomingMultiplier, List<String> log) {
         TurnResultDTO fallen = receiveMonsterAttack(gameState, session, character, effects, incomingMultiplier, log);
         if (fallen != null) return fallen;
-        session.setExtraActionUsed(false); // 적이 반격했으니 각성의 "한 번 더"가 다시 열린다
 
         // 다음 턴 행동 예고 (플레이어는 이것을 보고 공격/방어/대상을 정한다)
         battleService.rollIntents(session.getMonsters());
@@ -2098,6 +2098,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setStory(story);
         session.setWraithId(wraith.getWraithId());
         session.setMonsters(monsters);
+        session.setExtraActionUsed(false); // 새 전투: 각성의 "한 번 더"가 다시 열린다
         session.setChoices(new ArrayList<>());
         gameSessionService.save(session);
         log.info("망령 출현 gameStateId={} wraithId={} stage={} node={}",

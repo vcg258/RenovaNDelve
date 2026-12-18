@@ -45,6 +45,6 @@ public class GameSession {
     private boolean reviewAttempted; // 회고 생성을 이미 시도했는지 (실패 시 매 조회마다 LLM을 다시 부르지 않기 위함)
     private String contractNote;     // 이번 노드에서 계약 조항이 발동했다면 그 안내 (화면 표시용)
     private Long wraithId;           // 이번 전투의 상대가 전생의 망령이면 그 ID (처치·도주 처리용)
-    private boolean extraActionUsed; // 각성: 이번 턴에 "한 번 더"를 이미 썼는지 (적이 반격하면 꺼진다)
+    private boolean extraActionUsed; // 각성: 이번 전투에서 "한 번 더"를 이미 썼는지 (새 전투에 들어가면 꺼진다)
     private RunStats stats = new RunStats(); // 원정 통계 (결과 화면용). 예전 세션에는 없어 빈 값으로 시작한다
 }

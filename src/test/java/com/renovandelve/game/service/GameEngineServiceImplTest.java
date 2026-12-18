@@ -1162,7 +1162,7 @@ class GameEngineServiceImplTest {
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
         assertThat(result.result()).isEqualTo("CONTINUE");
-        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(45); // 50 - 5
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(47); // 50 - 3
         assertThat(result.log()).anyMatch(line -> line.contains("피의 대가"));
         verify(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any());
     }
@@ -1171,12 +1171,12 @@ class GameEngineServiceImplTest {
     @DisplayName("마계화라도 HP가 대가보다 적거나 같으면 쿨타임 스킬을 쓸 수 없다")
     void fiendCannotPayWithLastBlood() {
         GameStateEntity gameState = formBattle(0, 7, 0, 2);
-        gameState.getGameCharacter().get(0).takeDamage(45); // HP 5 = 대가 5
+        gameState.getGameCharacter().get(0).takeDamage(47); // HP 3 = 대가 3
 
         assertThatThrownBy(() -> engine.useSkill(member, new SkillUseRequest(1L, List.of())))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.BLOOD_PRICE_HP_SHORT);
-        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(5);
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(3);
     }
 
     @Test
@@ -1218,8 +1218,8 @@ class GameEngineServiceImplTest {
     }
 
     @Test
-    @DisplayName("각성의 한 번 더는 턴당 한 번이다. 다음 처치에는 적이 반격하고 기회가 다시 열린다")
-    void awakenedOncePerTurn() {
+    @DisplayName("각성의 한 번 더는 전투마다 한 번이다 (2026-12-18: 턴마다 한 번이면 클리어율이 10%p 넘게 올랐다)")
+    void awakenedOncePerBattle() {
         formBattle(0, 0, 7, 0);
         killOnHit();
         session.setExtraActionUsed(true);
@@ -1227,6 +1227,20 @@ class GameEngineServiceImplTest {
         engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
         verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        assertThat(session.isExtraActionUsed()).isTrue(); // 반격을 받아도 이 전투에서는 다시 열리지 않는다
+    }
+
+    @Test
+    @DisplayName("새 전투에 들어가면 각성의 한 번 더가 다시 열린다")
+    void newBattleReopensAwakening() {
+        activeGame(1, 9);
+        session.setExtraActionUsed(true);
+        when(monsterRagService.chat(1, 10, CONVERSATION_ID))
+                .thenReturn(AsyncStageResponseDTO.encounter("서사", new Encounter("상황", List.of("a", "b", "c"))));
+        when(monsterService.getRandomMonsterBoss()).thenReturn(List.of(monster("악마화된 왕", 2)));
+
+        engine.nextNode(member, "SAFE");
+
         assertThat(session.isExtraActionUsed()).isFalse();
     }
 

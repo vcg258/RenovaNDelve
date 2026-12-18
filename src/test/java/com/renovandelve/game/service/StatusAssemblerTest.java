@@ -32,9 +32,9 @@ class StatusAssemblerTest {
     }
 
     @Test
-    @DisplayName("마계화면 쿨타임 스킬에 치를 HP(최대 HP의 10% 올림)를 내려준다")
+    @DisplayName("마계화면 쿨타임 스킬에 치를 HP(최대 HP의 6% 올림)를 내려준다")
     void bloodPriceForFiend() {
-        assertThat(assembler.toStatusDTO(game(0, 7, 0)).getBloodPrice()).isEqualTo(13);
+        assertThat(assembler.toStatusDTO(game(0, 7, 0)).getBloodPrice()).isEqualTo(8);
     }
 
     @Test

@@ -170,18 +170,19 @@ class AlignmentTest {
     }
 
     @Test
-    @DisplayName("마계화의 피의 대가는 최대 HP의 10%를 올림한 값이다")
+    @DisplayName("마계화의 피의 대가는 최대 HP의 6%를 올림한 값이다 (2026-12-18: 10%에서는 마계화가 클리어율을 낮췄다)")
     void bloodPriceRoundsUp() {
-        assertThat(FactionForm.bloodPrice(125)).isEqualTo(13);
-        assertThat(FactionForm.bloodPrice(50)).isEqualTo(5);
+        assertThat(FactionForm.bloodPrice(125)).isEqualTo(8);
+        assertThat(FactionForm.bloodPrice(50)).isEqualTo(3);
         assertThat(FactionForm.bloodPrice(1)).isEqualTo(1);
     }
 
     @Test
     @DisplayName("변신 규칙 설명은 상수에서 만든다 (수치를 바꾸면 문구도 따라간다)")
     void formRuleTextUsesConstants() {
-        assertThat(FactionForm.SERAPH.rule()).contains("60%");
-        assertThat(FactionForm.FIEND.rule()).contains("10%");
+        assertThat(FactionForm.SERAPH.rule()).contains("40%");
+        assertThat(FactionForm.FIEND.rule()).contains("6%");
         assertThat(FactionForm.AWAKENED.faction()).isEqualTo(Faction.HUMAN);
+        assertThat(FactionForm.AWAKENED.rule()).contains("전투마다 한 번");
     }
 }

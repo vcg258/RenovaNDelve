@@ -19,9 +19,9 @@ public enum FactionForm {
     /** 변신에 필요한 가호 단계 */
     public static final int FORM_TIER = 2;
     /** 천상화: 방어 태세 중 공격해 온 적이 되돌려 받는 비율 (방어 전 피해 기준) */
-    public static final double SERAPH_REFLECT_RATIO = 0.6;
+    public static final double SERAPH_REFLECT_RATIO = 0.4;
     /** 마계화: 쿨타임이 남은 스킬을 쓸 때 치르는 HP (최대 HP 대비, 올림) */
-    public static final double FIEND_BLOOD_PRICE_RATIO = 0.10;
+    public static final double FIEND_BLOOD_PRICE_RATIO = 0.06;
 
     private final Faction faction;
     private final String label;
@@ -48,7 +48,7 @@ public enum FactionForm {
                     .formatted(Math.round(SERAPH_REFLECT_RATIO * 100));
             case FIEND -> "쿨타임이 남은 스킬도 최대 HP의 %d%%를 치르고 쓸 수 있다"
                     .formatted(Math.round(FIEND_BLOOD_PRICE_RATIO * 100));
-            case AWAKENED -> "적을 쓰러뜨리면 적이 반격하기 전에 한 번 더 행동한다 (턴마다 한 번)";
+            case AWAKENED -> "적을 쓰러뜨리면 적이 반격하기 전에 한 번 더 행동한다 (전투마다 한 번)";
         };
     }
 
