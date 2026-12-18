@@ -96,6 +96,7 @@ public class StatusAssembler {
                 .skillSynergies(skillSynergies)
                 .maxSkillSlots(SkillSlotService.MAX_SLOTS)
                 .minSlotsToDropBasic(SkillSlotService.MIN_SLOTS_TO_DROP_BASIC)
+                .finalStage(GameEngineServiceImpl.FINAL_STAGE)
                 .pacts(Pact.titles(Pact.parse(gameState.getPacts())))
                 .alignment(gameMapper.toAlignmentDTO(gameState.alignment()))
                 .contract(gameState.demonContract() == null ? null
