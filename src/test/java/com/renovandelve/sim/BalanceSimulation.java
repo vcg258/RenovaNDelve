@@ -58,6 +58,7 @@ import static org.mockito.Mockito.when;
         "spring.datasource.password=${RD_SIM_DB_PASSWORD}",
         "spring.data.redis.port=${RD_SIM_REDIS_PORT:6380}",
         "spring.datasource.hikari.maximum-pool-size=16",
+        "renovaNDelve.game.special-node-chance=${RD_SIM_SPECIAL_CHANCE:0.30}", // 0이면 특수 노드 없이 비교
         "logging.level.root=WARN",
         "logging.level.com.renovandelve=ERROR",
         "logging.level.org.hibernate.SQL=OFF",
