@@ -26,6 +26,7 @@ import com.renovandelve.game.dto.response.PactDTO;
 import com.renovandelve.game.dto.response.RunStatsDTO;
 import com.renovandelve.game.dto.response.WraithDTO;
 import com.renovandelve.game.engine.Alignment;
+import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.game.engine.DemonContract;
 import com.renovandelve.game.engine.Faction;
 import com.renovandelve.game.engine.Pact;
@@ -203,7 +204,17 @@ public interface GameMapper {
         Faction dominant = alignment.dominant();
         return new AlignmentDTO(alignment.heaven(), alignment.abyss(), alignment.human(),
                 dominant == null ? null : dominant.name(), alignment.blessing(),
-                alignment.tier(), alignment.nextTierAt(), factionTable());
+                alignment.tier(), alignment.nextTierAt(), factionTable(), toFormInfo(alignment.form()));
+    }
+
+    /**
+     * 지금 모습.
+     *
+     * @param form 모습, 없으면 null
+     * @return 화면용 모습, 없으면 null
+     */
+    default AlignmentDTO.FormInfo toFormInfo(FactionForm form) {
+        return form == null ? null : new AlignmentDTO.FormInfo(form.name(), form.label(), form.rule());
     }
 
     /** @return 세 세력의 경향, 단계별 가호, 헌신 보상 (규칙 상수에서 만든다) */
@@ -215,7 +226,9 @@ public interface GameMapper {
                                         Alignment.blessingText(faction, tier)))
                                 .toList(),
                         "성향 %d를 넘긴 뒤에는 고를 때마다 %s".formatted(Alignment.TIER_THRESHOLDS[Alignment.MAX_TIER - 1],
-                                Alignment.devotionText(faction))))
+                                Alignment.devotionText(faction)),
+                        "성향 %d에 닿으면 %s: %s".formatted(Alignment.TIER_THRESHOLDS[FactionForm.FORM_TIER - 1],
+                                FactionForm.of(faction).label(), FactionForm.of(faction).rule())))
                 .toList();
     }
 }

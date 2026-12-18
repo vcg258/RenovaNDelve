@@ -10,6 +10,7 @@ import com.renovandelve.game.dto.GameRelicInventoryDTO;
 import com.renovandelve.game.dto.GameSkillSlotDTO;
 import com.renovandelve.game.dto.GameStateDTO;
 import com.renovandelve.game.dto.response.StatusDTO;
+import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.game.engine.KingdomState;
 import com.renovandelve.game.engine.Pact;
 import com.renovandelve.game.engine.RelicEffects;
@@ -99,6 +100,8 @@ public class StatusAssembler {
                 .finalStage(GameEngineServiceImpl.FINAL_STAGE)
                 .pacts(Pact.titles(Pact.parse(gameState.getPacts())))
                 .alignment(gameMapper.toAlignmentDTO(gameState.alignment()))
+                .bloodPrice(gameState.alignment().form() == FactionForm.FIEND && characterDTO != null
+                        ? FactionForm.bloodPrice(characterDTO.getMaxHp()) : null)
                 .contract(gameState.demonContract() == null ? null
                         : gameMapper.toContractDTO(gameState.demonContract(), gameState.canBreakContract(),
                                 gameState.contractBreakCost()))

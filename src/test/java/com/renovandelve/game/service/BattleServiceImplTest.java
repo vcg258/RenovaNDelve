@@ -2,6 +2,7 @@ package com.renovandelve.game.service;
 
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.catalog.domain.skillentity.Target;
+import com.renovandelve.game.engine.MonsterIntent;
 import com.renovandelve.game.engine.SessionMonster;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -234,5 +235,31 @@ class BattleServiceImplTest {
         assertThat(BattleServiceImpl.perStack(80, BattleServiceImpl.POISON_HP_RATIO)).isEqualTo(1.0);
         assertThat(BattleServiceImpl.perStack(1000, BattleServiceImpl.POISON_HP_RATIO)).isEqualTo(2.0);
         assertThat(BattleServiceImpl.perStack(2000, BattleServiceImpl.BLEED_HP_RATIO)).isEqualTo(2.0);
+    }
+
+    @Test
+    @DisplayName("천상화 반사: 공격해 오는 적만 방어 전 피해의 비율만큼 되돌려 받는다")
+    void reflectGuardedAttacks() {
+        SessionMonster attacker = monster(50, 20, 0, (short) 0);
+        attacker.setIntent(MonsterIntent.ATTACK);
+        SessionMonster heavy = monster(50, 20, 0, (short) 0);
+        heavy.setIntent(MonsterIntent.HEAVY);
+        SessionMonster guard = monster(50, 20, 0, (short) 0);
+        guard.setIntent(MonsterIntent.GUARD);
+        SessionMonster stunned = monster(50, 20, 0, (short) 0);
+        stunned.setIntent(MonsterIntent.ATTACK);
+        stunned.getBuffs().put(BattleServiceImpl.BUFF_STUN, 1);
+        List<String> log = new ArrayList<>();
+
+        int total = battleService.reflectGuardedAttacks(List.of(attacker, heavy, guard, stunned), 5, 0, 0.6, log);
+
+        // 공격 20 - 방어 5 = 15 -> 9 / 강공 32 - 5 = 27 -> 16
+        assertThat(attacker.getCurrentHp()).isEqualTo(41);
+        assertThat(heavy.getCurrentHp()).isEqualTo(34);
+        assertThat(guard.getCurrentHp()).isEqualTo(50);
+        assertThat(stunned.getCurrentHp()).isEqualTo(50);
+        assertThat(stunned.getBuffs()).containsEntry(BattleServiceImpl.BUFF_STUN, 1); // 기절은 공격 단계에서 줄어든다
+        assertThat(total).isEqualTo(25);
+        assertThat(log).hasSize(2);
     }
 }

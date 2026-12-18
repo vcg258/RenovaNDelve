@@ -63,6 +63,16 @@ public record Alignment(int heaven, int abyss, int human) {
         return tier;
     }
 
+    /**
+     * 세력 변신. 단독 1위 세력의 가호가 {@link FactionForm#FORM_TIER}단계 이상이면 그 세력의 모습이다.
+     *
+     * @return 모습, 아니면 null
+     */
+    public FactionForm form() {
+        Faction dominant = dominant();
+        return dominant != null && tier() >= FactionForm.FORM_TIER ? FactionForm.of(dominant) : null;
+    }
+
     /** 다음 단계에 필요한 점수. 가호가 없거나 이미 최고 단계면 null */
     public Integer nextTierAt() {
         int tier = tier();
