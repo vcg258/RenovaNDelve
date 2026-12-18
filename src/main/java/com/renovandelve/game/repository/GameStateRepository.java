@@ -1,5 +1,6 @@
 package com.renovandelve.game.repository;
 
+import org.springframework.data.domain.Pageable;
 import com.renovandelve.game.domain.gamestateentity.Difficulty;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -43,6 +44,12 @@ public interface GameStateRepository extends JpaRepository<GameStateEntity, Long
     @Query("SELECT g.heavenAffinity AS heaven, g.abyssAffinity AS abyss, g.humanAffinity AS human "
             + "FROM GameStateEntity g WHERE g.member.memberId = :memberId AND g.result = 'CLEAR'")
     List<ClearedAffinityRow> findClearedAffinities(@Param("memberId") Long memberId);
+
+    // 메인 화면 배경: 마지막으로 끝난(클리어·패배) 원정의 성향. 한 건만 쓰므로 Pageable.ofSize(1)로 부른다
+    @Query("SELECT g.heavenAffinity AS heaven, g.abyssAffinity AS abyss, g.humanAffinity AS human "
+            + "FROM GameStateEntity g WHERE g.member.memberId = :memberId AND g.result IN ('CLEAR', 'DEFEAT') "
+            + "ORDER BY g.updatedAt DESC")
+    List<ClearedAffinityRow> findLastFinishedAffinity(@Param("memberId") Long memberId, Pageable pageable);
 
     /** 운영 통계: 기간 안에 시작했거나 끝난(마지막으로 저장된) 원정의 집계용 열 */
     @Query("SELECT g.gameStateId AS gameStateId, g.member.memberId AS memberId, g.difficulty AS difficulty, "
