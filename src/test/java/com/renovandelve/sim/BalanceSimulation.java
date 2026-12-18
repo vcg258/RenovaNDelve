@@ -1,5 +1,8 @@
 package com.renovandelve.sim;
 
+import com.renovandelve.game.engine.Origin;
+import com.renovandelve.game.dto.request.NewGameRequest;
+import com.renovandelve.game.repository.GameStateRepository;
 import com.renovandelve.ai.service.AsyncPrefetchService;
 import com.renovandelve.ai.service.GameDataEtlService;
 import com.renovandelve.ai.service.MonsterRagService;
@@ -73,6 +76,7 @@ class BalanceSimulation {
     @Autowired private GameEngineService engine;
     @Autowired private GameStateService gameStateService;
     @Autowired private MemberRepository memberRepository;
+    @Autowired private GameStateRepository gameStateRepository;
     @Autowired private com.renovandelve.catalog.mapper.CatalogMapper catalogMapper;
 
     @Test
@@ -94,6 +98,8 @@ class BalanceSimulation {
         }
         // 도감을 모두 채운 회원으로 돌린다 (해금이 끝난 후반 플레이어: 희귀·영웅을 원정 준비에서 고르고 예산도 최대)
         boolean unlockAll = "true".equals(System.getenv("RD_SIM_UNLOCK_ALL"));
+        // 출신 (결말로 여는 시작 캐릭터). 방랑자가 아니면 그 결말을 본 회원으로 만든다
+        Origin origin = Origin.from(System.getenv("RD_SIM_ORIGIN"));
         String tag = String.valueOf(System.currentTimeMillis() % 100000);
 
         ExecutorService pool = Executors.newFixedThreadPool(threads);
@@ -111,12 +117,13 @@ class BalanceSimulation {
                             .loginId("sim_%s_%s_%s_%s_%d".formatted(tag, difficulty, policy, build, m).toLowerCase())
                             .passwordHash("x").nickname("sim").build());
                     if (unlockAll) unlockAll(member);
+                    if (origin != Origin.WANDERER) unlockOrigin(member, origin);
                     int count = runs / members + (m < runs % members ? 1 : 0);
                     list.add(pool.submit(() -> {
                         List<RunResult> results = new ArrayList<>();
                         for (int i = 0; i < count; i++) {
                             results.add(new BotRunner(engine, gameStateService, member, policy, difficulty, i + 1, build)
-                                    .withSkillCatalog(skillCatalog).play());
+                                    .withSkillCatalog(skillCatalog).withOrigin(origin).play());
                         }
                         return results;
                     }));
@@ -160,6 +167,16 @@ class BalanceSimulation {
     @Autowired private com.renovandelve.collection.repository.CollectionRelicRepository collectionRelicRepository;
 
     /** 회원의 도감에 장비·스킬·유물을 모두 올린다 (원정 준비 해금 + 예산 최대) */
+    /** 그 출신을 여는 결말을 본 것처럼, 성향을 맞춘 클리어 기록 하나를 남긴다 */
+    private void unlockOrigin(MemberEntity member, Origin origin) {
+        var game = gameStateService.createNewGame(new NewGameRequest("EASY", null, null, null, List.of(), List.of(), List.of(), null), member);
+        if (origin.affinityFaction() != null) {
+            game.gainAffinity(origin.affinityFaction());
+        }
+        game.finish(true);
+        gameStateRepository.save(game);
+    }
+
     private void unlockAll(MemberEntity member) {
         weaponRepository.findAll().forEach(w -> collectionWeaponRepository.save(com.renovandelve.collection.domain.CollectionWeaponEntity.of(member, w)));
         armorRepository.findAll().forEach(a -> collectionArmorRepository.save(com.renovandelve.collection.domain.CollectionArmorEntity.of(member, a)));

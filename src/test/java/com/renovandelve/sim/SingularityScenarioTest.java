@@ -525,7 +525,7 @@ class SingularityScenarioTest {
     }
 
     private GameStateEntity start(MemberEntity member, String difficulty, List<Long> relicIds) {
-        return gameStateService.createNewGame(new NewGameRequest(difficulty, null, null, null, List.of(), List.of(), relicIds), member);
+        return gameStateService.createNewGame(new NewGameRequest(difficulty, null, null, null, List.of(), List.of(), relicIds, null), member);
     }
 
     /** 다음 nextNode가 이 노드의 다음 칸으로 가도록 진행 위치를 옮긴다 */

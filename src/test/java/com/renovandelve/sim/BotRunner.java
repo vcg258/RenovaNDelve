@@ -1,5 +1,6 @@
 package com.renovandelve.sim;
 
+import com.renovandelve.game.engine.Origin;
 import com.renovandelve.catalog.domain.Rarity;
 
 import com.renovandelve.catalog.domain.consumableentity.Type;
@@ -49,6 +50,7 @@ class BotRunner {
     private final BotBuild build;
 
     private final RunResult result = new RunResult();
+    private Origin origin = Origin.WANDERER;
     private List<BattleMonsterDTO> monsters = List.of();
     private StatusDTO status;
     private boolean guardedLastTurn;
@@ -121,7 +123,7 @@ class BotRunner {
     /** 예산 안에서 무기 → 갑옷 → 투구 → 스킬 순으로 가장 비싼 것을 산다 (비싼 것이 좋다고 본다) */
     private NewGameRequest setup(SetupOptionsDTO options) {
         if (build != BotBuild.NONE) return buildSetup(options);
-        int budget = options.budget();
+        int budget = options.budget() + origin.budgetBonus();
         var locked = options.locked();
         WeaponDTO weapon = best(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(),
                 WeaponDTO::scoreCost, (int) (budget * 0.35));
@@ -148,7 +150,7 @@ class BotRunner {
         }
         return new NewGameRequest(difficulty, weapon == null ? null : weapon.weaponId(),
                 armor == null ? null : armor.armorId(), helmet == null ? null : helmet.helmetId(),
-                skills, List.of(), List.of());
+                skills, List.of(), List.of(), origin.name());
     }
 
     /**
@@ -157,7 +159,7 @@ class BotRunner {
      */
     private NewGameRequest buildSetup(SetupOptionsDTO options) {
         var locked = options.locked();
-        int budget = options.budget();
+        int budget = options.budget() + origin.budgetBonus();
         int skillBudget = (int) (budget * 0.6);
         List<SkillInfoDTO> chosen = new ArrayList<>();
         List<Long> skills = new ArrayList<>();
@@ -183,7 +185,7 @@ class BotRunner {
                 HelmetDTO::scoreCost, budget);
         return new NewGameRequest(difficulty, weapon == null ? null : weapon.weaponId(),
                 armor == null ? null : armor.armorId(), helmet == null ? null : helmet.helmetId(),
-                skills, List.of(), List.of());
+                skills, List.of(), List.of(), origin.name());
     }
 
     private static <T> T best(List<T> items, java.util.function.ToIntFunction<T> cost, int limit) {
@@ -508,6 +510,17 @@ class BotRunner {
      */
     BotRunner withSkillCatalog(List<SkillInfoDTO> catalog) {
         this.skillCatalog = catalog;
+        return this;
+    }
+
+    /**
+     * 이 출신으로 원정을 시작한다 (회원에게 열려 있어야 한다).
+     *
+     * @param origin 출신
+     * @return 이 봇
+     */
+    BotRunner withOrigin(Origin origin) {
+        this.origin = origin;
         return this;
     }
 

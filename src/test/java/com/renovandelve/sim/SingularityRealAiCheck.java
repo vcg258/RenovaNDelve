@@ -103,7 +103,7 @@ class SingularityRealAiCheck {
     }
 
     private GameStateEntity start(MemberEntity member) {
-        return gameStateService.createNewGame(new NewGameRequest("HARD", null, null, null, List.of(), List.of(), List.of()), member);
+        return gameStateService.createNewGame(new NewGameRequest("HARD", null, null, null, List.of(), List.of(), List.of(), null), member);
     }
 
     private void die(MemberEntity member, GameStateEntity game) {

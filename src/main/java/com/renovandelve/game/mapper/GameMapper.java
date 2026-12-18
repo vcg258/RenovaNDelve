@@ -22,6 +22,7 @@ import com.renovandelve.game.dto.response.AlignmentDTO;
 import com.renovandelve.game.dto.response.ContractDTO;
 import com.renovandelve.game.dto.response.GameHistoryDTO;
 import com.renovandelve.game.dto.response.GameSummaryDTO;
+import com.renovandelve.game.dto.response.OriginDTO;
 import com.renovandelve.game.dto.response.PactDTO;
 import com.renovandelve.game.dto.response.RunStatsDTO;
 import com.renovandelve.game.dto.response.WraithDTO;
@@ -29,6 +30,7 @@ import com.renovandelve.game.engine.Alignment;
 import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.game.engine.DemonContract;
 import com.renovandelve.game.engine.Faction;
+import com.renovandelve.game.engine.Origin;
 import com.renovandelve.game.engine.Pact;
 import com.renovandelve.game.engine.RunStats;
 import com.renovandelve.game.engine.MonsterIntent;
@@ -183,6 +185,18 @@ public interface GameMapper {
     @Mapping(target = "boon", expression = "java(contract.boon().title())")
     @Mapping(target = "hint", expression = "java(contract.clause().hint())")
     ContractDTO toContractDTO(DemonContract contract, boolean breakable, int breakCost);
+
+    /**
+     * 출신 하나. 잠겨 있어도 이름·효과·조건을 함께 보낸다(다음 목표로 보이게).
+     *
+     * @param origin   출신
+     * @param unlocked 고를 수 있는지
+     * @return 화면용 출신
+     */
+    default OriginDTO toOriginDTO(Origin origin, boolean unlocked) {
+        return new OriginDTO(origin.name(), origin.label(), origin.effect(), origin.condition(),
+                origin.affinityFaction() == null ? null : origin.affinityFaction().name(), origin.budgetBonus(), unlocked);
+    }
 
     /**
      * 서약 하나. 점수 보너스는 백분율 정수로 보낸다.

@@ -39,6 +39,11 @@ public interface GameStateRepository extends JpaRepository<GameStateEntity, Long
     @Query("SELECT DISTINCT g.difficulty FROM GameStateEntity g WHERE g.member.memberId = :memberId AND g.result = 'CLEAR'")
     Set<Difficulty> findClearedDifficulties(@Param("memberId") Long memberId);
 
+    // 출신 해금: 이 회원이 클리어한 원정마다 마지막 성향 (어느 세력의 결말을 봤는지)
+    @Query("SELECT g.heavenAffinity AS heaven, g.abyssAffinity AS abyss, g.humanAffinity AS human "
+            + "FROM GameStateEntity g WHERE g.member.memberId = :memberId AND g.result = 'CLEAR'")
+    List<ClearedAffinityRow> findClearedAffinities(@Param("memberId") Long memberId);
+
     /** 운영 통계: 기간 안에 시작했거나 끝난(마지막으로 저장된) 원정의 집계용 열 */
     @Query("SELECT g.gameStateId AS gameStateId, g.member.memberId AS memberId, g.difficulty AS difficulty, "
             + "g.result AS result, g.isActive AS isActive, g.createdAt AS createdAt, g.updatedAt AS updatedAt, "
