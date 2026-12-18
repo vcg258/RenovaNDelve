@@ -17,6 +17,8 @@ public record NewGameRequest(
         List<String> pacts,     // 서약 코드 목록 (선택 사항)
 
         @jakarta.validation.constraints.Size(max = 20, message = "선택한 유물이 너무 많습니다.")
-        List<Long> relicIds     // 선택 사항
+        List<Long> relicIds,    // 선택 사항
+
+        String origin           // 출신 코드 (없으면 방랑자, 잠긴 출신은 거부)
 ) {
 }
