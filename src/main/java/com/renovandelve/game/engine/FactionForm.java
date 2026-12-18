@@ -48,7 +48,7 @@ public enum FactionForm {
                     .formatted(Math.round(SERAPH_REFLECT_RATIO * 100));
             case FIEND -> "쿨타임이 남은 스킬도 최대 HP의 %d%%를 치르고 쓸 수 있다"
                     .formatted(Math.round(FIEND_BLOOD_PRICE_RATIO * 100));
-            case AWAKENED -> "적을 쓰러뜨리면 적이 반격하기 전에 한 번 더 행동한다 (전투마다 한 번)";
+            case AWAKENED -> "HP가 절반 이하일 때 적을 쓰러뜨리면 적이 반격하기 전에 한 번 더 행동한다 (전투마다 한 번)";
         };
     }
 

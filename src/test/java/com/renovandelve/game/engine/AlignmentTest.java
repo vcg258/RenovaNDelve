@@ -184,5 +184,6 @@ class AlignmentTest {
         assertThat(FactionForm.FIEND.rule()).contains("6%");
         assertThat(FactionForm.AWAKENED.faction()).isEqualTo(Faction.HUMAN);
         assertThat(FactionForm.AWAKENED.rule()).contains("전투마다 한 번");
+        assertThat(FactionForm.AWAKENED.rule()).contains("HP가 절반 이하");
     }
 }

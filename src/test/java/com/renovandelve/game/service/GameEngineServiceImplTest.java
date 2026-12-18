@@ -1203,9 +1203,10 @@ class GameEngineServiceImplTest {
     }
 
     @Test
-    @DisplayName("각성: 적을 쓰러뜨리면 적이 반격하기 전에 한 번 더 행동한다")
+    @DisplayName("각성: HP가 절반 이하일 때 적을 쓰러뜨리면 적이 반격하기 전에 한 번 더 행동한다")
     void awakenedActsAgainAfterKill() {
-        formBattle(0, 0, 7, 0);
+        GameStateEntity gameState = formBattle(0, 0, 7, 0);
+        gameState.getGameCharacter().get(0).takeDamage(25); // HP 25/50 = 절반
         killOnHit();
 
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
@@ -1218,9 +1219,23 @@ class GameEngineServiceImplTest {
     }
 
     @Test
+    @DisplayName("각성이라도 HP가 절반보다 많으면 한 번 더는 없다 (2026-12-18: 어려움에서 클리어율이 16%p 올랐다)")
+    void awakenedNeedsHalfHp() {
+        GameStateEntity gameState = formBattle(0, 0, 7, 0);
+        gameState.getGameCharacter().get(0).takeDamage(24); // HP 26/50
+        killOnHit();
+
+        engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        assertThat(session.isExtraActionUsed()).isFalse(); // 기회는 남는다
+    }
+
+    @Test
     @DisplayName("각성의 한 번 더는 전투마다 한 번이다 (2026-12-18: 턴마다 한 번이면 클리어율이 10%p 넘게 올랐다)")
     void awakenedOncePerBattle() {
-        formBattle(0, 0, 7, 0);
+        GameStateEntity gameState = formBattle(0, 0, 7, 0);
+        gameState.getGameCharacter().get(0).takeDamage(25);
         killOnHit();
         session.setExtraActionUsed(true);
 

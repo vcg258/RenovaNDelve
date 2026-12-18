@@ -377,8 +377,9 @@ public class GameEngineServiceImpl implements GameEngineService {
             return processVictory(gameState, session, character, effects, log);
         }
 
-        // 각성: 적을 쓰러뜨렸으면 반격 전에 한 번 더 (턴마다 한 번)
-        if (form == FactionForm.AWAKENED && !session.isExtraActionUsed() && aliveCount(session) < aliveBefore) {
+        // 각성: HP가 절반 이하일 때 적을 쓰러뜨렸으면 반격 전에 한 번 더 (전투마다 한 번)
+        if (form == FactionForm.AWAKENED && !session.isExtraActionUsed() && aliveCount(session) < aliveBefore
+                && character.getCurrentHp() * 2 <= character.getMaxHp()) {
             session.setExtraActionUsed(true);
             log.add("각성! 적을 쓰러뜨린 기세로 한 번 더 움직인다");
             gameSessionService.save(session);
