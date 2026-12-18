@@ -1497,4 +1497,16 @@ class GameEngineServiceImplTest {
 
         assertThat(engine.nextNode(member, "SAFE").nodeType()).isEqualTo("ENCOUNTER");
     }
+
+    @Test
+    @DisplayName("특수 노드는 다시 불러와도(새로고침) 장면 문구를 그대로 보낸다")
+    void specialSceneSurvivesReload() {
+        activeGame(1, 1);
+        session.setPhase(GameSession.PHASE_ENCOUNTER);
+        session.setNodeType("ALTAR");
+        session.setStory("AI가 쓴 서사");
+        session.setChoices(new ArrayList<>(List.of(choice("HUMAN", "NOTHING"))));
+
+        assertThat(engine.getView(member).node().encounter().text()).isEqualTo(SpecialNode.ALTAR.scene());
+    }
 }

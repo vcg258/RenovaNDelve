@@ -2369,8 +2369,11 @@ public class GameEngineServiceImpl implements GameEngineService {
     /** 조우에는 길 효과가 없으므로 path는 비운다. 고른 길이 무시됐다면 그 안내만 싣는다 */
     private NodeDTO encounterNode(GameSession session, String encounterText) {
         String type = session.getNodeType() == null ? "ENCOUNTER" : session.getNodeType(); // 계약서·특수 노드는 그 종류로
+        // 특수 노드의 장면 문구는 서버 템플릿이라, 다시 불러올 때(새로고침) 서사 대신 그 문구를 보낸다
+        SpecialNode special = SpecialNode.find(type);
+        String text = special != null ? special.scene() : encounterText;
         return new NodeDTO(type, session.getStory(), null,
-                new EncounterDTO(encounterText, choiceLabels(session), choiceFactions(session)),
+                new EncounterDTO(text, choiceLabels(session), choiceFactions(session)),
                 null, session.getPathNote(), session.getContractNote());
     }
 

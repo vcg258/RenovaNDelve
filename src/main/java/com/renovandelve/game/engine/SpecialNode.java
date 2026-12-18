@@ -38,6 +38,19 @@ public enum SpecialNode {
         this.scene = scene;
     }
 
+    /**
+     * 노드 종류 이름으로 특수 노드를 찾는다.
+     *
+     * @param nodeType 노드 종류 (null 허용)
+     * @return 특수 노드, 아니면 null (전투·조우·계약서)
+     */
+    public static SpecialNode find(String nodeType) {
+        for (SpecialNode node : values()) {
+            if (node.name().equals(nodeType)) return node;
+        }
+        return null;
+    }
+
     /** @return 화면 이름 */
     public String label() {
         return label;
