@@ -1,5 +1,6 @@
 package com.renovandelve.sim;
 
+import com.renovandelve.game.engine.Alignment;
 import com.renovandelve.game.engine.Origin;
 import com.renovandelve.game.dto.request.NewGameRequest;
 import com.renovandelve.game.repository.GameStateRepository;
@@ -101,6 +102,12 @@ class BalanceSimulation {
         boolean unlockAll = "true".equals(System.getenv("RD_SIM_UNLOCK_ALL"));
         // 출신 (결말로 여는 시작 캐릭터). 방랑자가 아니면 그 결말을 본 회원으로 만든다
         Origin origin = Origin.from(System.getenv("RD_SIM_ORIGIN"));
+        // 가호 단계 기준을 바꿔서 잰다 (예: RD_SIM_TIERS=4,9,16). 이 JVM 안에서만 바뀌고 코드의 값은 그대로다
+        String tiers = System.getenv("RD_SIM_TIERS");
+        if (tiers != null && !tiers.isBlank()) {
+            String[] parts = tiers.split(",");
+            for (int i = 0; i < Alignment.MAX_TIER; i++) Alignment.TIER_THRESHOLDS[i] = Integer.parseInt(parts[i].trim());
+        }
         String tag = String.valueOf(System.currentTimeMillis() % 100000);
 
         ExecutorService pool = Executors.newFixedThreadPool(threads);
@@ -137,9 +144,11 @@ class BalanceSimulation {
         StringBuilder report = new StringBuilder();
         StringBuilder extra = new StringBuilder();
         StringBuilder growth = new StringBuilder();
+        StringBuilder pace = new StringBuilder();
         report.append(Summary.HEADER);
         extra.append(System.lineSeparator()).append(Summary.EXTRA_HEADER);
         growth.append(System.lineSeparator()).append(Summary.GROWTH_HEADER);
+        pace.append(System.lineSeparator()).append(Summary.PACE_HEADER);
         for (var entry : futures.entrySet()) {
             List<RunResult> results = new ArrayList<>();
             for (Future<List<RunResult>> f : entry.getValue()) results.addAll(f.get());
@@ -147,8 +156,9 @@ class BalanceSimulation {
             report.append(summary.row()).append(System.lineSeparator());
             extra.append(summary.extraRow()).append(System.lineSeparator());
             growth.append(summary.growthRow()).append(System.lineSeparator());
+            pace.append(summary.paceRow()).append(System.lineSeparator());
         }
-        report.append(extra).append(growth);
+        report.append(extra).append(growth).append(pace);
         pool.shutdown();
 
         String out = System.getenv().getOrDefault("RD_SIM_OUT", "build/balance-report.md");
