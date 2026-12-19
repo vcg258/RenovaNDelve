@@ -31,6 +31,7 @@ import com.renovandelve.ai.dto.response.Encounter;
 import com.renovandelve.game.dto.response.NodeDTO;
 import com.renovandelve.game.engine.EncounterChoice;
 import com.renovandelve.game.engine.GameSession;
+import com.renovandelve.game.engine.SpecialNode;
 import com.renovandelve.game.engine.DemonContract;
 import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.catalog.repository.ConsumableRepository;
@@ -137,6 +138,7 @@ class GameEngineServiceImplTest {
         when(monsterBaseStatusRepository.findByStageAndDifficulty(any(Short.class), any(Short.class)))
                 .thenReturn(Optional.empty());
         engine.contractOfferChance = 0; // 계약 제안은 계약 테스트에서만 켠다
+        engine.specialNodeChance = 0;   // 특수 노드도 특수 노드 테스트에서만 켠다
     }
 
     /** 진행 중인 게임을 하나 만들어 저장소가 돌려주게 한다 */
@@ -1268,5 +1270,243 @@ class GameEngineServiceImplTest {
         engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
         verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+    }
+
+    /* ==================== 특수 노드 ==================== */
+
+    private static final String SPECIAL_STORY = "서사";
+
+    /** 다음 노드가 조우로 오고 특수 노드가 반드시 나오게 한다 */
+    private void specialEncounterAhead() {
+        engine.specialNodeChance = 1;
+        when(monsterRagService.chat(anyInt(), anyInt(), anyString())).thenReturn(AsyncStageResponseDTO.encounter(SPECIAL_STORY,
+                new Encounter("상황", List.of("a", "b", "c"))));
+    }
+
+    private static RelicEntity relic(long id, String name) {
+        return RelicEntity.builder().relicId(id).name(name).effectDesc(name + " 효과").build();
+    }
+
+    @Test
+    @DisplayName("도박장: 골드가 있고 얻을 유물이 있으면 금화 걸기, 피 걸기(마계)와 떠나기(인간)")
+    void gambleOffersGoldBloodAndLeave() {
+        GameStateEntity gameState = activeGame(2, 1);
+        gameState.gainGold(50); // 제단 비용(60)보다 적어 도박장만 열린다
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a")));
+        specialEncounterAhead();
+
+        NodeDTO node = engine.nextNode(member, "SAFE");
+
+        assertThat(node.nodeType()).isEqualTo("GAMBLE");
+        assertThat(session.getChoices()).extracting("faction").containsExactly("ABYSS", "ABYSS", "HUMAN");
+        assertThat(session.getChoices()).extracting("effect").containsExactly("GAMBLE_GOLD", "GAMBLE_BLOOD", "NOTHING");
+        assertThat(SpecialNode.gambleBet(2, 200)).isEqualTo(70);
+        int bet = SpecialNode.gambleBet(2, 50);
+        assertThat(bet).isEqualTo(50);
+        assertThat(Math.abs(session.getChoices().get(0).getValue())).isEqualTo(bet);
+        assertThat(node.encounter().choices().get(0)).contains(String.valueOf(bet));
+        assertThat(session.getChoices().get(1).getValue()).isEqualTo(SpecialNode.bloodBet(50)); // 최대 HP 50의 15%, 올림
+        assertThat(node.encounter().text()).isEqualTo(SpecialNode.GAMBLE.scene());
+    }
+
+    @Test
+    @DisplayName("도박장: 판돈은 가진 골드를 넘지 않고, 골드가 10 미만이면 금화 걸기가 빠진다")
+    void gambleBetIsCappedAndNeedsGold() {
+        assertThat(SpecialNode.gambleBet(2, 40)).isEqualTo(40);
+        GameStateEntity gameState = activeGame(1, 1);
+        gameState.gainGold(5);
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a")));
+        specialEncounterAhead();
+
+        engine.nextNode(member, "SAFE");
+
+        assertThat(session.getChoices()).extracting("effect").containsExactly("GAMBLE_BLOOD", "NOTHING");
+    }
+
+    @Test
+    @DisplayName("도박장: 금화를 이기면 판돈만큼 더 받고, 지면 판돈을 잃는다")
+    void gambleGoldWinsOrLoses() {
+        GameStateEntity gameState = activeGame(1, 1);
+        gameState.gainGold(100);
+        session.setPhase(GameSession.PHASE_ENCOUNTER);
+        session.setStory("도박장");
+        EncounterChoice win = choice("ABYSS", "GAMBLE_GOLD");
+        win.setValue(50);
+        session.setChoices(new ArrayList<>(List.of(win)));
+
+        String outcome = engine.chooseEncounter(member, new EncounterChoiceRequest(0)).text();
+
+        assertThat(gameState.getGold()).isEqualTo(150);
+        assertThat(outcome).contains("+50");
+
+        session.setPhase(GameSession.PHASE_ENCOUNTER);
+        EncounterChoice lose = choice("ABYSS", "GAMBLE_GOLD");
+        lose.setValue(-50);
+        session.setChoices(new ArrayList<>(List.of(lose)));
+
+        engine.chooseEncounter(member, new EncounterChoiceRequest(0));
+
+        assertThat(gameState.getGold()).isEqualTo(100);
+    }
+
+    @Test
+    @DisplayName("도박장: 피를 걸면 HP는 반드시 잃고, 이기면 유물을 얻는다")
+    void gambleBloodAlwaysCostsHp() {
+        GameStateEntity gameState = activeGame(1, 1);
+        when(relicRepository.findById(7L)).thenReturn(Optional.of(relic(7L, "피의 성배")));
+        session.setPhase(GameSession.PHASE_ENCOUNTER);
+        session.setStory("도박장");
+        EncounterChoice win = choice("ABYSS", "GAMBLE_BLOOD");
+        win.setValue(8);
+        win.setRefId(7L);
+        session.setChoices(new ArrayList<>(List.of(win)));
+
+        String outcome = engine.chooseEncounter(member, new EncounterChoiceRequest(0)).text();
+
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(42);
+        assertThat(gameState.ownsRelic(7L)).isTrue();
+        assertThat(outcome).contains("피의 성배");
+
+        session.setPhase(GameSession.PHASE_ENCOUNTER);
+        EncounterChoice lose = choice("ABYSS", "GAMBLE_BLOOD");
+        lose.setValue(8);
+        session.setChoices(new ArrayList<>(List.of(lose)));
+
+        engine.chooseEncounter(member, new EncounterChoiceRequest(0));
+
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(34);
+    }
+
+    @Test
+    @DisplayName("제단: 걸 것이 없어 도박장이 열리지 않으면 제단이 나온다. 바칠 유물의 이름을 보여 준다")
+    void altarOffersGoldRelicAndLeave() {
+        GameStateEntity gameState = activeGame(2, 1);
+        gameState.addRelic(relic(3L, "낡은 성표"));
+        gameState.gainGold(5);                                                     // 금화를 걸 수도 바칠 수도 없다
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of()); // 피를 걸어 얻을 유물도 없다
+        specialEncounterAhead();
+
+        NodeDTO node = engine.nextNode(member, "SAFE");
+
+        assertThat(node.nodeType()).isEqualTo("ALTAR");
+        assertThat(session.getChoices()).extracting("effect").containsExactly("ALTAR_RELIC", "NOTHING");
+        assertThat(session.getChoices()).extracting("faction").containsExactly("HEAVEN", "HUMAN");
+        assertThat(node.encounter().choices().get(0)).contains("낡은 성표");
+    }
+
+    @Test
+    @DisplayName("제단: 금화를 바치면 HP를 모두 회복한다")
+    void altarGoldHealsFully() {
+        GameStateEntity gameState = activeGame(2, 1);
+        gameState.gainGold(100);
+        gameState.getGameCharacter().get(0).takeDamage(30);
+        session.setPhase(GameSession.PHASE_ENCOUNTER);
+        session.setStory("제단");
+        EncounterChoice offer = choice("HEAVEN", "ALTAR_GOLD");
+        offer.setValue(60);
+        session.setChoices(new ArrayList<>(List.of(offer)));
+
+        engine.chooseEncounter(member, new EncounterChoiceRequest(0));
+
+        assertThat(gameState.getGold()).isEqualTo(40);
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(50);
+        assertThat(gameState.getHeavenAffinity()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("제단: 유물을 바치면 유물을 잃고 최대 HP +15, HP 모두 회복, 천상 성향이 하나 더 오른다")
+    void altarRelicTradesRelicForVitality() {
+        GameStateEntity gameState = activeGame(2, 1);
+        gameState.addRelic(relic(3L, "낡은 성표"));
+        gameState.getGameCharacter().get(0).takeDamage(30);
+        session.setPhase(GameSession.PHASE_ENCOUNTER);
+        session.setStory("제단");
+        EncounterChoice offer = choice("HEAVEN", "ALTAR_RELIC");
+        offer.setRefId(3L);
+        session.setChoices(new ArrayList<>(List.of(offer)));
+
+        String outcome = engine.chooseEncounter(member, new EncounterChoiceRequest(0)).text();
+
+        assertThat(gameState.ownsRelic(3L)).isFalse();
+        assertThat(gameState.getGameCharacter().get(0).getMaxHp()).isEqualTo(50 + SpecialNode.ALTAR_MAX_HP);
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(50 + SpecialNode.ALTAR_MAX_HP);
+        assertThat(gameState.getHeavenAffinity()).isEqualTo(2);
+        assertThat(outcome).contains("낡은 성표");
+    }
+
+    @Test
+    @DisplayName("숨겨진 방: 변신한 상태면 먼저 열리고, 안 가진 유물 두 개 중 하나를 변신한 세력으로 고른다")
+    void hiddenRoomOpensForTheTransformed() {
+        GameStateEntity gameState = activeGame(2, 1);
+        for (int i = 0; i < 7; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        gameState.gainGold(200);
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b"), relic(3L, "c")));
+        specialEncounterAhead();
+
+        NodeDTO node = engine.nextNode(member, "SAFE");
+
+        assertThat(node.nodeType()).isEqualTo("HIDDEN_ROOM");
+        assertThat(session.getChoices()).extracting("effect").containsExactly("RELIC", "RELIC", "NOTHING");
+        assertThat(session.getChoices()).extracting("faction").containsExactly("ABYSS", "ABYSS", "HUMAN");
+        assertThat(session.getChoices().get(0).getRefId()).isNotEqualTo(session.getChoices().get(1).getRefId());
+        assertThat(node.encounter().choices().get(0)).contains("효과");
+        assertThat(session.getHiddenRoomStage()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("숨겨진 방은 스테이지마다 한 번만 열린다")
+    void hiddenRoomOncePerStage() {
+        GameStateEntity gameState = activeGame(2, 1);
+        for (int i = 0; i < 7; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        gameState.gainGold(200);
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b")));
+        session.setHiddenRoomStage(2);
+        specialEncounterAhead();
+
+        assertThat(engine.nextNode(member, "SAFE").nodeType()).isIn("GAMBLE", "ALTAR");
+    }
+
+    @Test
+    @DisplayName("변신하지 않았으면 숨겨진 방은 열리지 않는다")
+    void noHiddenRoomWithoutForm() {
+        GameStateEntity gameState = activeGame(2, 1);
+        gameState.gainGold(200);
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b")));
+        specialEncounterAhead();
+
+        assertThat(engine.nextNode(member, "SAFE").nodeType()).isIn("GAMBLE", "ALTAR");
+    }
+
+    @Test
+    @DisplayName("계약서가 특수 노드보다 먼저다")
+    void contractComesBeforeSpecialNodes() {
+        GameStateEntity gameState = activeGame(1, 1);
+        gameState.gainGold(200);
+        engine.contractOfferChance = 1;
+        specialEncounterAhead();
+
+        assertThat(engine.nextNode(member, "SAFE").nodeType()).isEqualTo("CONTRACT");
+    }
+
+    @Test
+    @DisplayName("걸 것도 바칠 것도 없으면 평범한 조우가 나온다")
+    void plainEncounterWhenNothingToStake() {
+        activeGame(1, 1);
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of());
+        specialEncounterAhead();
+
+        assertThat(engine.nextNode(member, "SAFE").nodeType()).isEqualTo("ENCOUNTER");
+    }
+
+    @Test
+    @DisplayName("특수 노드는 다시 불러와도(새로고침) 장면 문구를 그대로 보낸다")
+    void specialSceneSurvivesReload() {
+        activeGame(1, 1);
+        session.setPhase(GameSession.PHASE_ENCOUNTER);
+        session.setNodeType("ALTAR");
+        session.setStory("AI가 쓴 서사");
+        session.setChoices(new ArrayList<>(List.of(choice("HUMAN", "NOTHING"))));
+
+        assertThat(engine.getView(member).node().encounter().text()).isEqualTo(SpecialNode.ALTAR.scene());
     }
 }

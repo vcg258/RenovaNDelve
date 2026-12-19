@@ -81,6 +81,7 @@ import static org.mockito.Mockito.when;
         "spring.datasource.url=${RD_SIM_DB_URL}",
         "spring.datasource.password=${RD_SIM_DB_PASSWORD}",
         "spring.data.redis.port=${RD_SIM_REDIS_PORT:6380}",
+        "renovaNDelve.game.special-node-chance=0", // 특수 노드가 끼면 조우를 기대하는 시나리오가 흔들린다
         "logging.level.root=WARN",
         "logging.level.org.hibernate.SQL=OFF",
         "spring.jpa.show-sql=false",

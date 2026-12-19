@@ -71,6 +71,7 @@ public enum ErrorCode {
     BLOOD_PRICE_HP_SHORT(HttpStatus.CONFLICT, "HP가 피의 대가(%d)보다 많아야 쿨타임이 남은 스킬을 쓸 수 있습니다."),
     SKILL_DISCARD_NOT_ALLOWED(HttpStatus.CONFLICT, "지금은 스킬을 버릴 수 없습니다. (현재 단계: %s)"),
     RELIC_ALREADY_OWNED(HttpStatus.CONFLICT, "이미 보유 중인 유물입니다."),
+    RELIC_NOT_OWNED(HttpStatus.BAD_REQUEST, "보유하지 않은 유물입니다."),
     CONSUMABLE_NOT_OWNED(HttpStatus.BAD_REQUEST, "보유하지 않은 소모품입니다."),
     CONSUMABLE_NOT_ALLOWED(HttpStatus.CONFLICT, "지금은 소모품을 사용할 수 없습니다."),
 

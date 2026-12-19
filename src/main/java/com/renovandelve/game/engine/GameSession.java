@@ -46,5 +46,6 @@ public class GameSession {
     private String contractNote;     // 이번 노드에서 계약 조항이 발동했다면 그 안내 (화면 표시용)
     private Long wraithId;           // 이번 전투의 상대가 전생의 망령이면 그 ID (처치·도주 처리용)
     private boolean extraActionUsed; // 각성: 이번 전투에서 "한 번 더"를 이미 썼는지 (새 전투에 들어가면 꺼진다)
+    private Integer hiddenRoomStage; // 숨겨진 방을 마지막으로 본 스테이지 (스테이지마다 한 번). 없으면 null
     private RunStats stats = new RunStats(); // 원정 통계 (결과 화면용). 예전 세션에는 없어 빈 값으로 시작한다
 }

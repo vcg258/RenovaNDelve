@@ -385,7 +385,9 @@ class BotRunner {
             choice = sign ? 0 : 1;
             if (sign) result.contracts++;
         } else {
-            choice = Math.max(0, factions.indexOf(policy.faction));
+            // 자기 세력의 선택지가 없으면(특수 노드) 마지막 선택지(떠나기)를 고른다
+            int own = factions.indexOf(policy.faction);
+            choice = own >= 0 ? own : Math.max(0, factions.size() - 1);
             if (result.tier3AtNode >= 0) result.encountersAfterTier3++;
         }
         engine.chooseEncounter(member, new EncounterChoiceRequest(choice));

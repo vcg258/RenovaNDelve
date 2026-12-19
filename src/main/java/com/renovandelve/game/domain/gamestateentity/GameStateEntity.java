@@ -567,6 +567,22 @@ public class GameStateEntity { //제외
         return inventory;
     }
 
+    /**
+     * 유물을 잃는다 (천상의 제단에 바칠 때). 목록에서 빠지면 orphanRemoval로 DB에서도 지워진다.
+     *
+     * @param relicId 잃을 유물 ID
+     * @return 잃은 유물
+     * @throws BusinessException 가지고 있지 않은 유물이면
+     */
+    public RelicEntity removeRelic(Long relicId) {
+        GameRelicInventoryEntity inventory = gameRelicInventory.stream()
+                .filter(slot -> slot.getRelic().getRelicId().equals(relicId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.RELIC_NOT_OWNED));
+        gameRelicInventory.remove(inventory);
+        return inventory.getRelic();
+    }
+
     /* ==================== 소모품 ==================== */
 
     /**
