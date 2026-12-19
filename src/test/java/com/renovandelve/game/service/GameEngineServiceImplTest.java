@@ -1447,10 +1447,27 @@ class GameEngineServiceImplTest {
 
         assertThat(node.nodeType()).isEqualTo("HIDDEN_ROOM");
         assertThat(session.getChoices()).extracting("effect").containsExactly("RELIC", "RELIC", "NOTHING");
-        assertThat(session.getChoices()).extracting("faction").containsExactly("ABYSS", "ABYSS", "HUMAN");
+        assertThat(session.getChoices()).extracting("faction").containsExactly("ABYSS", "ABYSS", null);
         assertThat(session.getChoices().get(0).getRefId()).isNotEqualTo(session.getChoices().get(1).getRefId());
         assertThat(node.encounter().choices().get(0)).contains("효과");
         assertThat(session.getHiddenRoomStage()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("숨겨진 방에서 떠나면 어떤 세력의 성향도 오르지 않는다")
+    void hiddenRoomLeaveGainsNoAffinity() {
+        GameStateEntity gameState = activeGame(2, 1);
+        for (int i = 0; i < 7; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        gameState.gainGold(200);
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b"), relic(3L, "c")));
+        specialEncounterAhead();
+        engine.nextNode(member, "SAFE");
+
+        engine.chooseEncounter(member, new EncounterChoiceRequest(2));
+
+        assertThat(gameState.getAbyssAffinity()).isEqualTo(7);
+        assertThat(gameState.getHeavenAffinity()).isZero();
+        assertThat(gameState.getHumanAffinity()).isZero();
     }
 
     @Test

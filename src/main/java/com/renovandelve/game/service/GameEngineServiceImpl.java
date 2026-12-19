@@ -1760,7 +1760,7 @@ public class GameEngineServiceImpl implements GameEngineService {
     /**
      * 조우 선택지 하나를 만든다. 결과(effect, value, refId)는 서버만 알고 화면에는 문구만 보낸다.
      *
-     * @param faction 세력
+     * @param faction 세력 (null이면 어느 세력의 성향도 오르지 않는 선택지)
      * @param label   선택지 문구 (AI가 쓴 것)
      * @param effect  결과 종류
      * @param value   결과 수치
@@ -1769,7 +1769,7 @@ public class GameEngineServiceImpl implements GameEngineService {
      */
     private EncounterChoice choice(Faction faction, String label, String effect, int value, Long refId) {
         EncounterChoice choice = new EncounterChoice();
-        choice.setFaction(faction.name());
+        choice.setFaction(faction == null ? null : faction.name());
         choice.setLabel(label);
         choice.setEffect(effect);
         choice.setValue(value);
@@ -2076,7 +2076,8 @@ public class GameEngineServiceImpl implements GameEngineService {
             choices.add(choice(faction, "[%s]을(를) 집어 든다. %s".formatted(relic.getName(), relic.getEffectDesc()),
                     "RELIC", 0, relic.getRelicId()));
         }
-        choices.add(choice(Faction.HUMAN, "아무것도 손대지 않고 나온다", "NOTHING", 0, null));
+        // 변신한 자의 방에서 떠나는 것은 어느 쪽의 방식도 아니다. 성향이 오르지 않는다
+        choices.add(choice(null, "아무것도 손대지 않고 나온다", "NOTHING", 0, null));
         return choices;
     }
 
