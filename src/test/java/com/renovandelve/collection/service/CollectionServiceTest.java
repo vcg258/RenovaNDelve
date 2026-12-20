@@ -21,6 +21,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.renovandelve.member.mapper.MemberMapperImpl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,7 +39,7 @@ class CollectionServiceTest {
     @Mock private CollectionHelmetRepository collectionHelmetRepository;
     @Mock private CollectionRelicRepository collectionRelicRepository;
     @Mock private CollectionConsumableRepository collectionConsumableRepository;
-    @Spy private CollectionMapper collectionMapper = new CollectionMapperImpl(new CatalogMapperImpl(), new com.renovandelve.member.mapper.MemberMapperImpl());
+    @Spy private CollectionMapper collectionMapper = new CollectionMapperImpl(new CatalogMapperImpl(), new MemberMapperImpl());
     @InjectMocks private CollectionService collectionService;
 
     private final MemberEntity member = MemberEntity.social("s-1");

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import com.renovandelve.game.engine.SkillSynergies;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -192,7 +193,7 @@ class BattleServiceImplTest {
     @Test
     @DisplayName("빈틈 찌르기: 강공을 준비 중인 적에게 주는 피해가 25% 늘고, 평범한 공격 예고에는 그대로다")
     void comboPunishesHeavyIntent() {
-        com.renovandelve.game.engine.SkillSynergies synergies = com.renovandelve.game.engine.SkillSynergies.of(List.of(
+        SkillSynergies synergies = SkillSynergies.of(List.of(
                 statusSkill("기절 타격", 4, 1), skill(1.6, 1)));
 
         SessionMonster heavy = monster(200, 10, 0, (short) 0);
@@ -214,7 +215,7 @@ class BattleServiceImplTest {
 
         battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, 0, List.of(a), new ArrayList<>());
         battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, 0,
-                com.renovandelve.game.engine.SkillSynergies.NONE, List.of(b), new ArrayList<>());
+                SkillSynergies.NONE, List.of(b), new ArrayList<>());
 
         assertThat(b.getCurrentHp()).isEqualTo(a.getCurrentHp());
     }
@@ -230,7 +231,7 @@ class BattleServiceImplTest {
     }
 
     @Test
-    @org.junit.jupiter.api.DisplayName("출혈·독 한 스택의 피해는 적 최대 HP에 비례하고 최소 1이다 (후반 적에게도 통하게)")
+    @DisplayName("출혈·독 한 스택의 피해는 적 최대 HP에 비례하고 최소 1이다 (후반 적에게도 통하게)")
     void statusDamageScalesWithMaxHp() {
         assertThat(BattleServiceImpl.perStack(80, BattleServiceImpl.POISON_HP_RATIO)).isEqualTo(1.0);
         assertThat(BattleServiceImpl.perStack(1000, BattleServiceImpl.POISON_HP_RATIO)).isEqualTo(2.0);

@@ -35,6 +35,11 @@ import com.renovandelve.member.domain.MemberEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import com.renovandelve.catalog.dto.SkillDTO;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.ToIntFunction;
 
 /**
  * 봇 한 판. 게임 엔진의 공개 서비스만 부른다(사람이 화면에서 누르는 것과 같은 행동).
@@ -191,7 +196,7 @@ class BotRunner {
                 skills, List.of(), List.of(), origin.name());
     }
 
-    private static <T> T best(List<T> items, java.util.function.ToIntFunction<T> cost, int limit) {
+    private static <T> T best(List<T> items, ToIntFunction<T> cost, int limit) {
         return items.stream().filter(i -> cost.applyAsInt(i) <= limit)
                 .max(Comparator.comparingInt(cost)).orElse(null);
     }
@@ -351,11 +356,11 @@ class BotRunner {
     }
 
     private List<SkillInfoDTO> ownedSkills() {
-        return status.getSkillSlotDTO().stream().map(GameSkillSlotDTO::getSkill).filter(java.util.Objects::nonNull)
+        return status.getSkillSlotDTO().stream().map(GameSkillSlotDTO::getSkill).filter(Objects::nonNull)
                 .map(BotRunner::toInfo).toList();
     }
 
-    private static SkillInfoDTO toInfo(com.renovandelve.catalog.dto.SkillDTO sk) {
+    private static SkillInfoDTO toInfo(SkillDTO sk) {
         return new SkillInfoDTO(null, sk.name(), sk.target(), sk.attackCount(), sk.coefficient(), sk.cost(),
                 sk.cooldown(), sk.statusEffect(), sk.effectStack(), sk.description(), sk.basic(), sk.rarity());
     }
@@ -366,7 +371,7 @@ class BotRunner {
     private void trackSynergies() {
         if (status == null || status.getSkillSynergies() == null || status.getSkillSynergies().isEmpty()) return;
         List<String> names = status.getSkillSynergies().stream().map(s -> s.split(" — ")[0]).toList();
-        java.util.Set<String> seen = new java.util.LinkedHashSet<>(result.skillSynergies);
+        Set<String> seen = new LinkedHashSet<>(result.skillSynergies);
         seen.addAll(names);
         result.skillSynergies = List.copyOf(seen);
         if (names.contains("빈틈 찌르기") && names.contains("재앙의 조율")) result.heavyAndAfflictedTogether = true;

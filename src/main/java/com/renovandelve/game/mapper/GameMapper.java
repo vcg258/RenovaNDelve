@@ -50,7 +50,7 @@ import java.util.stream.IntStream;
  * 장비·스킬·유물·소모품 자체는 {@link CatalogMapper}가 옮긴다.
  * DTO의 역참조 필드(gameState, member)는 순환을 막기 위해 비운다.
  */
-@Mapper(config = MapStructConfig.class, uses = CatalogMapper.class)
+@Mapper(config = MapStructConfig.class, uses = CatalogMapper.class, imports = MonsterIntent.class)
 public interface GameMapper {
 
     /**
@@ -111,7 +111,7 @@ public interface GameMapper {
      * @return 화면용 몬스터 (예고가 비어 있으면 공격)
      */
     @Mapping(target = "intent", defaultValue = MonsterIntent.ATTACK)
-    @Mapping(target = "intentAtk", expression = "java(com.renovandelve.game.engine.MonsterIntent.expectedAttack(monster.getIntent(), monster.getAtk()))")
+    @Mapping(target = "intentAtk", expression = "java(MonsterIntent.expectedAttack(monster.getIntent(), monster.getAtk()))")
     BattleMonsterDTO toBattleMonsterDTO(SessionMonster monster);
 
     /**

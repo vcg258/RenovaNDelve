@@ -33,6 +33,22 @@ import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import com.renovandelve.catalog.mapper.CatalogMapper;
+import com.renovandelve.catalog.repository.ArmorRepository;
+import com.renovandelve.catalog.repository.HelmetRepository;
+import com.renovandelve.catalog.repository.RelicRepository;
+import com.renovandelve.catalog.repository.SkillRepository;
+import com.renovandelve.catalog.repository.WeaponRepository;
+import com.renovandelve.collection.domain.CollectionArmorEntity;
+import com.renovandelve.collection.domain.CollectionHelmetEntity;
+import com.renovandelve.collection.domain.CollectionRelicEntity;
+import com.renovandelve.collection.domain.CollectionSkillEntity;
+import com.renovandelve.collection.domain.CollectionWeaponEntity;
+import com.renovandelve.collection.repository.CollectionArmorRepository;
+import com.renovandelve.collection.repository.CollectionHelmetRepository;
+import com.renovandelve.collection.repository.CollectionRelicRepository;
+import com.renovandelve.collection.repository.CollectionSkillRepository;
+import com.renovandelve.collection.repository.CollectionWeaponRepository;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -79,7 +95,7 @@ class BalanceSimulation {
     @Autowired private GameStateService gameStateService;
     @Autowired private MemberRepository memberRepository;
     @Autowired private GameStateRepository gameStateRepository;
-    @Autowired private com.renovandelve.catalog.mapper.CatalogMapper catalogMapper;
+    @Autowired private CatalogMapper catalogMapper;
 
     @Test
     void simulate() throws Exception {
@@ -166,16 +182,16 @@ class BalanceSimulation {
         System.out.println(report);
     }
 
-    @Autowired private com.renovandelve.catalog.repository.WeaponRepository weaponRepository;
-    @Autowired private com.renovandelve.catalog.repository.ArmorRepository armorRepository;
-    @Autowired private com.renovandelve.catalog.repository.HelmetRepository helmetRepository;
-    @Autowired private com.renovandelve.catalog.repository.SkillRepository skillRepository;
-    @Autowired private com.renovandelve.catalog.repository.RelicRepository relicRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionWeaponRepository collectionWeaponRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionArmorRepository collectionArmorRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionHelmetRepository collectionHelmetRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionSkillRepository collectionSkillRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionRelicRepository collectionRelicRepository;
+    @Autowired private WeaponRepository weaponRepository;
+    @Autowired private ArmorRepository armorRepository;
+    @Autowired private HelmetRepository helmetRepository;
+    @Autowired private SkillRepository skillRepository;
+    @Autowired private RelicRepository relicRepository;
+    @Autowired private CollectionWeaponRepository collectionWeaponRepository;
+    @Autowired private CollectionArmorRepository collectionArmorRepository;
+    @Autowired private CollectionHelmetRepository collectionHelmetRepository;
+    @Autowired private CollectionSkillRepository collectionSkillRepository;
+    @Autowired private CollectionRelicRepository collectionRelicRepository;
 
     /** 회원의 도감에 장비·스킬·유물을 모두 올린다 (원정 준비 해금 + 예산 최대) */
     /** 그 출신을 여는 결말을 본 것처럼, 성향을 맞춘 클리어 기록 하나를 남긴다 */
@@ -190,10 +206,10 @@ class BalanceSimulation {
     }
 
     private void unlockAll(MemberEntity member) {
-        weaponRepository.findAll().forEach(w -> collectionWeaponRepository.save(com.renovandelve.collection.domain.CollectionWeaponEntity.of(member, w)));
-        armorRepository.findAll().forEach(a -> collectionArmorRepository.save(com.renovandelve.collection.domain.CollectionArmorEntity.of(member, a)));
-        helmetRepository.findAll().forEach(h -> collectionHelmetRepository.save(com.renovandelve.collection.domain.CollectionHelmetEntity.of(member, h)));
-        skillRepository.findAll().forEach(s -> collectionSkillRepository.save(com.renovandelve.collection.domain.CollectionSkillEntity.of(member, s)));
-        relicRepository.findAll().forEach(r -> collectionRelicRepository.save(com.renovandelve.collection.domain.CollectionRelicEntity.of(member, r)));
+        weaponRepository.findAll().forEach(w -> collectionWeaponRepository.save(CollectionWeaponEntity.of(member, w)));
+        armorRepository.findAll().forEach(a -> collectionArmorRepository.save(CollectionArmorEntity.of(member, a)));
+        helmetRepository.findAll().forEach(h -> collectionHelmetRepository.save(CollectionHelmetEntity.of(member, h)));
+        skillRepository.findAll().forEach(s -> collectionSkillRepository.save(CollectionSkillEntity.of(member, s)));
+        relicRepository.findAll().forEach(r -> collectionRelicRepository.save(CollectionRelicEntity.of(member, r)));
     }
 }

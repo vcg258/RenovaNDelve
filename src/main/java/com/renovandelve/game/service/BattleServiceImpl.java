@@ -425,6 +425,6 @@ public class BattleServiceImpl implements BattleService {
 
     /** 0.004 -> "0.4" */
     private static String percent(double ratio) {
-        return java.math.BigDecimal.valueOf(ratio * 100).stripTrailingZeros().toPlainString();
+        return BigDecimal.valueOf(ratio * 100).stripTrailingZeros().toPlainString();
     }
 }

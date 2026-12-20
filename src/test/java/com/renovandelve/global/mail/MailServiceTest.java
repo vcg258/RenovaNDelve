@@ -9,6 +9,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import jakarta.mail.Multipart;
+import jakarta.mail.Part;
+import jakarta.mail.Session;
+import java.util.Properties;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSender;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -62,9 +70,9 @@ class MailServiceTest {
     }
 
     /** 여러 겹의 multipart 안에서 처음 나오는 해당 형식의 본문 */
-    private static String partOf(jakarta.mail.Part part, String type) throws Exception {
+    private static String partOf(Part part, String type) throws Exception {
         if (part.isMimeType(type)) return part.getContent().toString();
-        if (part.getContent() instanceof jakarta.mail.Multipart multipart) {
+        if (part.getContent() instanceof Multipart multipart) {
             for (int i = 0; i < multipart.getCount(); i++) {
                 String found = partOf(multipart.getBodyPart(i), type);
                 if (found != null) return found;
@@ -96,19 +104,19 @@ class MailServiceTest {
     @Test
     @DisplayName("일시적인 SMTP 오류는 다시 시도해 결국 보낸다")
     void retriesTransientFailure() {
-        org.springframework.mail.javamail.JavaMailSender sender = org.mockito.Mockito.mock(org.springframework.mail.javamail.JavaMailSender.class);
-        org.mockito.Mockito.when(sender.createMimeMessage())
-                .thenReturn(new MimeMessage(jakarta.mail.Session.getInstance(new java.util.Properties())));
-        org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("일시 오류"))
+        JavaMailSender sender = Mockito.mock(JavaMailSender.class);
+        Mockito.when(sender.createMimeMessage())
+                .thenReturn(new MimeMessage(Session.getInstance(new Properties())));
+        Mockito.doThrow(new MailSendException("일시 오류"))
                 .doNothing()
-                .when(sender).send(org.mockito.ArgumentMatchers.any(MimeMessage.class));
+                .when(sender).send(ArgumentMatchers.any(MimeMessage.class));
         MailService mailService = new MailService(sender, "sender", "smtp.example.com", "sender@example.com");
         mailService.RETRY_DELAYS_MS = new long[]{1, 1};
 
         mailService.send("hero@example.com", new MailContent("제목", "본문", "<p>본문</p>"));
 
-        org.mockito.Mockito.verify(sender, org.mockito.Mockito.times(2))
-                .send(org.mockito.ArgumentMatchers.any(MimeMessage.class));
+        Mockito.verify(sender, Mockito.times(2))
+                .send(ArgumentMatchers.any(MimeMessage.class));
     }
 
     @Test

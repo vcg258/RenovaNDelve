@@ -10,13 +10,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.renovandelve.game.engine.Alignment;
+import com.renovandelve.game.engine.FactionForm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 상태 응답에 붙는, 엔진이 계산한 값 */
 class StatusAssemblerTest {
 
-    private static final int FORM = com.renovandelve.game.engine.Alignment.TIER_THRESHOLDS[com.renovandelve.game.engine.FactionForm.FORM_TIER - 1];
+    private static final int FORM = Alignment.TIER_THRESHOLDS[FactionForm.FORM_TIER - 1];
 
     private final StatusAssembler assembler = new StatusAssembler(new GameMapperImpl(new CatalogMapperImpl()));
 
