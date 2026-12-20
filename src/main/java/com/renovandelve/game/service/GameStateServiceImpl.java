@@ -13,6 +13,7 @@ import com.renovandelve.game.engine.Alignment;
 import com.renovandelve.game.engine.Origin;
 import com.renovandelve.global.exception.BusinessException;
 import com.renovandelve.global.exception.ErrorCode;
+import com.renovandelve.global.util.Josa;
 import com.renovandelve.catalog.mapper.CatalogMapper;
 import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
@@ -312,7 +313,7 @@ public class GameStateServiceImpl implements GameStateService {
     }
 
     private static BusinessException locked(String name) {
-        return new BusinessException(ErrorCode.SETUP_ITEM_LOCKED, name);
+        return new BusinessException(ErrorCode.SETUP_ITEM_LOCKED, name, Josa.eunNeun(name));
     }
 
     /** 도감 수집 수에 비례한 스타팅 포인트 보너스 */
