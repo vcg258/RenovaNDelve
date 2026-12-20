@@ -2,6 +2,7 @@ package com.renovandelve.game.service;
 
 import com.renovandelve.global.exception.BusinessException;
 import com.renovandelve.global.exception.ErrorCode;
+import com.renovandelve.global.util.Josa;
 import java.util.Optional;
 import com.renovandelve.ai.service.AiCallRunner;
 import com.renovandelve.ai.service.AiDailyBudget;
@@ -237,7 +238,6 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         gameState.moveToNextNode();
         session.setContractNote(tickDebt(gameState));
-        gameStateRepository.save(gameState);
 
         int stage = gameState.getCurrentStage();
         int node = gameState.getCurrentNodeId() == null ? 1 : gameState.getCurrentNodeId().intValue();
@@ -536,9 +536,9 @@ public class GameEngineServiceImpl implements GameEngineService {
             session.setWraithId(null);
         }
         stats(session).recordFlee(session.getMonsters());
-        remember(gameState, "[플레이어의 선택] 스테이지 %d에서 %s을(를) 상대하다 싸움을 포기하고 달아났다."
-                .formatted(gameState.getCurrentStage(), session.getMonsters().stream()
-                        .map(SessionMonster::getName).findFirst().orElse("적")));
+        String foe = session.getMonsters().stream().map(SessionMonster::getName).findFirst().orElse("적");
+        remember(gameState, "[플레이어의 선택] 스테이지 %d에서 %s%s 상대하다 싸움을 포기하고 달아났다."
+                .formatted(gameState.getCurrentStage(), foe, Josa.eulReul(foe)));
 
         gameState.resetSkillCooldowns();
         session.setTempAtkBonus(0);
@@ -546,7 +546,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setMonsters(new ArrayList<>());
         session.setPhase(GameSession.PHASE_EXPLORE);
         gameSessionService.save(session);
-        gameStateRepository.save(gameState);
 
         return fledResult(log, statusAssembler.toStatusDTO(gameState), session.getPhase());
     }
@@ -651,7 +650,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         invalidatePrefetchedNode(gameState);
 
         gameState.gainScore(10 * gameState.getCurrentStage());
-        gameStateRepository.save(gameState);
 
         // 플레이어가 인카운터 피해로 사망할 수도 있다
         if (character.getCurrentHp() <= 0 && !tryRevive(gameState, character, new ArrayList<>())) {
@@ -778,7 +776,6 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         // 비용은 서버가 계산한다. 골드가 부족하면 deductGold가 예외를 던지고 재고는 그대로 남는다.
         gameState.deductGold(rerollCost(gameState, session));
-        gameStateRepository.save(gameState);
 
         session.setShop(shopService.generateStock(gameState));
         session.setShopRerolls(session.getShopRerolls() + 1);
@@ -899,7 +896,6 @@ public class GameEngineServiceImpl implements GameEngineService {
             default -> throw new BusinessException(ErrorCode.INVALID_REQUEST, "알 수 없는 선택입니다: " + choiceValue);
         }
 
-        gameStateRepository.save(gameState);
         session.setStory(story);
         session.setPhase(GameSession.PHASE_EXPLORE);
         gameSessionService.save(session);
@@ -1452,7 +1448,6 @@ public class GameEngineServiceImpl implements GameEngineService {
     private boolean tryRevive(GameStateEntity gameState, GameCharacterEntity character, List<String> log) {
         if (Boolean.TRUE.equals(gameState.getHasPhoenix())) {
             gameState.consumePhoenix();
-            gameStateRepository.save(gameState);
             character.revive();
             log.add("불사조의 깃털이 타오르며 되살아났다! (HP 50% 회복)");
             return true;
@@ -1539,8 +1534,8 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (node >= NODES_PER_STAGE) {
             String bossName = session.getMonsters().stream()
                     .filter(m -> m.getMonsterType() == 2).map(SessionMonster::getName).findFirst().orElse("구역의 지배자");
-            remember(gameState, "[플레이어의 선택] 스테이지 %d의 보스 '%s'을(를) 쓰러뜨리고 더 깊은 곳으로 내려간다."
-                    .formatted(stage, bossName));
+            remember(gameState, "[플레이어의 선택] 스테이지 %d의 보스 '%s'%s 쓰러뜨리고 더 깊은 곳으로 내려간다."
+                    .formatted(stage, bossName, Josa.eulReul(bossName)));
         }
 
         // 망령을 쓰러뜨렸으면 그 원정에서 가졌던 유물 하나가 보상 후보로 돌아온다
@@ -1568,7 +1563,6 @@ public class GameEngineServiceImpl implements GameEngineService {
             log.add(endingLine(gameState.alignment()));
             remember(gameState, "[모험의 결말] 악마화된 왕을 쓰러뜨렸다. " + endingLine(gameState.alignment()));
             gameSessionService.save(session);
-            gameStateRepository.save(gameState);
             return clearedResult(log, toBattleMonsterDTOs(session.getMonsters()),
                     statusAssembler.toStatusDTO(gameState), session.getPhase());
         }
@@ -1594,7 +1588,6 @@ public class GameEngineServiceImpl implements GameEngineService {
             session.setShop(shopService.generateStock(gameState));
             session.setShopRerolls(0);
             gameSessionService.save(session);
-            gameStateRepository.save(gameState);
             return wonResult(log, toBattleMonsterDTOs(session.getMonsters()),
                     statusAssembler.toStatusDTO(gameState), null, session.getPhase());
         }
@@ -1615,7 +1608,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setPathNote(null);
         session.setPhase(GameSession.PHASE_REWARD);
         gameSessionService.save(session);
-        gameStateRepository.save(gameState);
 
         return wonResult(log, toBattleMonsterDTOs(session.getMonsters()),
                 statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward()), session.getPhase());
@@ -1696,8 +1688,8 @@ public class GameEngineServiceImpl implements GameEngineService {
             }
             case RESURRECTION -> {
                 gameState.obtainPhoenix();
-                gameStateRepository.save(gameState);
-                log.add("%s이(가) 은은하게 빛난다. 죽음이 찾아와도 한 번은 되살아난다.".formatted(consumable.getName()));
+                log.add("%s%s 은은하게 빛난다. 죽음이 찾아와도 한 번은 되살아난다."
+                        .formatted(consumable.getName(), Josa.iGa(consumable.getName())));
             }
         }
     }
@@ -1809,12 +1801,12 @@ public class GameEngineServiceImpl implements GameEngineService {
             case "CONSUMABLE" -> {
                 addConsumable(gameState, choice.getRefId());
                 String name = consumableRepository.findById(choice.getRefId()).map(ConsumableEntity::getName).orElse("무언가");
-                return "잔해를 뒤져 [%s]을(를) 찾아냈다.".formatted(name);
+                return "잔해를 뒤져 [%s]%s 찾아냈다.".formatted(name, Josa.eulReul(name));
             }
             case "RELIC" -> {
                 addRelic(gameState, choice.getRefId());
                 String name = relicRepository.findById(choice.getRefId()).map(RelicEntity::getName).orElse("무언가");
-                return "계약이 성립했다. 유물 [%s]이(가) 손안에서 맥박친다.".formatted(name);
+                return "계약이 성립했다. 유물 [%s]%s 손안에서 맥박친다.".formatted(name, Josa.iGa(name));
             }
             case "CONTRACT_SIGN" -> {
                 return signContract(gameState, character, choice);
@@ -1838,7 +1830,8 @@ public class GameEngineServiceImpl implements GameEngineService {
                 }
                 addRelic(gameState, choice.getRefId());
                 String name = relicRepository.findById(choice.getRefId()).map(RelicEntity::getName).orElse("무언가");
-                return "피가 잔을 채우자 주사위가 멈췄다. HP -%d. 딜러가 [%s]을(를) 내민다.".formatted(choice.getValue(), name);
+                return "피가 잔을 채우자 주사위가 멈췄다. HP -%d. 딜러가 [%s]%s 내민다."
+                        .formatted(choice.getValue(), name, Josa.eulReul(name));
             }
             case "ALTAR_GOLD" -> {
                 int paid = Math.min(gameState.getGold(), choice.getValue());
@@ -1854,8 +1847,8 @@ public class GameEngineServiceImpl implements GameEngineService {
                 character.applyMaxHpDelta(SpecialNode.ALTAR_MAX_HP);
                 character.heal(character.getMaxHp());
                 gameState.gainAffinity(Faction.HEAVEN); // 바친 만큼 하늘이 기억한다 (선택으로 오르는 1에 더해)
-                return "[%s]이(가) 빛 속으로 사라졌다. 최대 HP +%d, 상처가 모두 아물었다. 하늘이 이 헌물을 기억한다."
-                        .formatted(offered.getName(), SpecialNode.ALTAR_MAX_HP);
+                return "[%s]%s 빛 속으로 사라졌다. 최대 HP +%d, 상처가 모두 아물었다. 하늘이 이 헌물을 기억한다."
+                        .formatted(offered.getName(), Josa.iGa(offered.getName()), SpecialNode.ALTAR_MAX_HP);
             }
             default -> {
                 return "아무 일도 일어나지 않았다. 다만 무언가가 당신을 지켜보고 있다.";
@@ -1972,7 +1965,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         GameSession session = gameSessionService.getOrCreate(gameState.getGameStateId());
         requirePhase(session, GameSession.PHASE_EXPLORE, "탐험 중에만 계약을 파기할 수 있습니다.");
         gameState.breakContract();
-        gameStateRepository.save(gameState);
         remember(gameState, "[플레이어의 선택] 천상의 빛에 금화를 바쳐 마계와 맺은 계약을 불살랐다.");
         session.setStory("흰 불꽃이 계약서를 삼킨다. 작은 글씨는 끝내 읽히지 않은 채 재가 되었다.");
         gameSessionService.save(session);
@@ -2025,7 +2017,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         int bet = SpecialNode.gambleBet(gameState.getCurrentStage(), gameState.getGold());
         if (gameState.getGold() >= SpecialNode.MIN_GOLD_BET) {
             boolean win = random.nextDouble() < SpecialNode.GAMBLE_WIN_CHANCE;
-            choices.add(choice(Faction.ABYSS, "금화 %d을(를) 걸고 주사위를 던진다".formatted(bet),
+            choices.add(choice(Faction.ABYSS, "금화 %d%s 걸고 주사위를 던진다".formatted(bet, Josa.eulReul(String.valueOf(bet))),
                     "GAMBLE_GOLD", win ? bet : -bet, null));
         }
         GameCharacterEntity character = character(gameState);
@@ -2033,7 +2025,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (!relicPool.isEmpty() && character.getCurrentHp() > blood) {
             Long prize = random.nextDouble() < SpecialNode.GAMBLE_WIN_CHANCE
                     ? relicPool.get(random.nextInt(relicPool.size())).getRelicId() : null;
-            choices.add(choice(Faction.ABYSS, "피 %d을(를) 잔에 채우고 유물을 노린다".formatted(blood),
+            choices.add(choice(Faction.ABYSS, "피 %d%s 잔에 채우고 유물을 노린다".formatted(blood, Josa.eulReul(String.valueOf(blood))),
                     "GAMBLE_BLOOD", blood, prize));
         }
         choices.add(choice(Faction.HUMAN, "구경만 하고 떠난다", "NOTHING", 0, null));
@@ -2050,12 +2042,12 @@ public class GameEngineServiceImpl implements GameEngineService {
         List<EncounterChoice> choices = new ArrayList<>();
         int cost = SpecialNode.altarCost(gameState.getCurrentStage());
         if (gameState.getGold() >= cost) {
-            choices.add(choice(Faction.HEAVEN, "금화 %d을(를) 바치고 상처를 맡긴다".formatted(cost), "ALTAR_GOLD", cost, null));
+            choices.add(choice(Faction.HEAVEN, "금화 %d%s 바치고 상처를 맡긴다".formatted(cost, Josa.eulReul(String.valueOf(cost))), "ALTAR_GOLD", cost, null));
         }
         List<GameRelicInventoryEntity> owned = gameState.getGameRelicInventory();
         if (!owned.isEmpty()) {
             RelicEntity relic = owned.get(random.nextInt(owned.size())).getRelic();
-            choices.add(choice(Faction.HEAVEN, "[%s]을(를) 제단에 올린다".formatted(relic.getName()),
+            choices.add(choice(Faction.HEAVEN, "[%s]%s 제단에 올린다".formatted(relic.getName(), Josa.eulReul(relic.getName())),
                     "ALTAR_RELIC", 0, relic.getRelicId()));
         }
         choices.add(choice(Faction.HUMAN, "고개만 숙이고 지나간다", "NOTHING", 0, null));

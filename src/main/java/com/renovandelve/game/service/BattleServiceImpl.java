@@ -7,6 +7,7 @@ import com.renovandelve.game.domain.GameSkillSlotEntity;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.game.engine.SessionMonster;
 import com.renovandelve.game.engine.SkillSynergies;
+import com.renovandelve.global.util.Josa;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -223,12 +224,12 @@ public class BattleServiceImpl implements BattleService {
             if (stun != null && stun > 0) {
                 if (stun - 1 <= 0) monster.getBuffs().remove(BUFF_STUN);
                 else monster.getBuffs().put(BUFF_STUN, stun - 1);
-                log.add("%s은(는) 기절해서 움직이지 못한다".formatted(monster.getName()));
+                log.add("%s%s 기절해서 움직이지 못한다".formatted(monster.getName(), Josa.eunNeun(monster.getName())));
                 continue;
             }
 
             if (INTENT_GUARD.equals(monster.getIntent())) {
-                log.add("%s은(는) 방어 태세를 유지한다".formatted(monster.getName()));
+                log.add("%s%s 방어 태세를 유지한다".formatted(monster.getName(), Josa.eunNeun(monster.getName())));
                 continue;
             }
 
@@ -328,7 +329,7 @@ public class BattleServiceImpl implements BattleService {
             if (monster.getCurrentHp() * 2 <= monster.getMaxHp()) {
                 monster.setEnraged(true);
                 monster.setAtk((int) Math.round(monster.getAtk() * ENRAGE_ATK_MULTIPLIER));
-                log.add("%s이(가) 격노한다! 공격력이 크게 상승했다".formatted(monster.getName()));
+                log.add("%s%s 격노한다! 공격력이 크게 상승했다".formatted(monster.getName(), Josa.iGa(monster.getName())));
             }
         }
     }
