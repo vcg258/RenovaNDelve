@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.Map;
 
 @Tag(name = "도감", description = "회원이 획득한 장비 / 스킬 / 유물 / 소모품 도감")
 @RestController
@@ -39,7 +40,7 @@ public class CollectionController {
      */
     @Operation(summary = "도감 전체 항목 수", description = "분류별 전체 개수. 수집률과 미발견 칸 표시에 씁니다.")
     @GetMapping("/totals")
-    public ResponseEntity<java.util.Map<String, Long>> getTotals() {
+    public ResponseEntity<Map<String, Long>> getTotals() {
         return ResponseEntity.ok(catalogService.getTotals());
     }
 }

@@ -20,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
 import java.util.Optional;
+import com.renovandelve.auth.handler.LoginAttemptService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -51,7 +52,7 @@ class AccountRecoveryServiceTest {
     private SecurityTokenService securityTokenService;
     private TokenRevocationService tokenRevocationService;
     private RateLimitService rateLimitService;
-    private com.renovandelve.auth.handler.LoginAttemptService loginAttemptService;
+    private LoginAttemptService loginAttemptService;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private AccountRecoveryService service;
 
@@ -65,7 +66,7 @@ class AccountRecoveryServiceTest {
         securityTokenService = mock(SecurityTokenService.class);
         tokenRevocationService = mock(TokenRevocationService.class);
         rateLimitService = mock(RateLimitService.class);
-        loginAttemptService = mock(com.renovandelve.auth.handler.LoginAttemptService.class);
+        loginAttemptService = mock(LoginAttemptService.class);
         service = new AccountRecoveryService(memberRepository, mailService, tokenStore, passwordEncoder,
                 securityTokenService, tokenRevocationService, rateLimitService, loginAttemptService, BASE_URL + "/");
 

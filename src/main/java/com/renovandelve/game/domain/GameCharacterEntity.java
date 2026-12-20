@@ -1,5 +1,6 @@
 package com.renovandelve.game.domain;
 
+import com.renovandelve.game.engine.Origin;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -61,19 +62,20 @@ public class GameCharacterEntity { //제외
     private GameStateEntity gameState; // 게임 세션 ID (FK)
 
     /**
-     * 원정을 시작할 때의 캐릭터. 기본 능력치에 장비 보너스를 더하고 HP는 가득 찬 상태로 시작한다.
+     * 원정을 시작할 때의 캐릭터. 기본 능력치에 장비 보너스와 출신의 변화를 더하고 HP는 가득 찬 상태로 시작한다.
      *
      * @param gameState 게임
      * @param equipment 시작 장비
+     * @param origin    출신
      * @return 레벨 1 캐릭터
      */
-    public static GameCharacterEntity start(GameStateEntity gameState, GameEquipmentEntity equipment) {
-        int maxHp = BASE_MAX_HP + equipment.helmetBonus();
+    public static GameCharacterEntity start(GameStateEntity gameState, GameEquipmentEntity equipment, Origin origin) {
+        int maxHp = BASE_MAX_HP + equipment.helmetBonus() + origin.maxHpDelta();
         return GameCharacterEntity.builder()
                 .gameState(gameState)
                 .maxHp(maxHp)
                 .currentHp(maxHp)
-                .attack(BASE_ATTACK + equipment.weaponBonus())
+                .attack(BASE_ATTACK + equipment.weaponBonus() + origin.attackDelta())
                 .defense(BASE_DEFENSE + equipment.armorBonus())
                 .build();
     }

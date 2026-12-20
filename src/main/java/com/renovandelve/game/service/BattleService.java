@@ -53,6 +53,21 @@ public interface BattleService {
     void applyDotDamage(List<SessionMonster> monsters, List<String> log);
 
     /**
+     * 천상화 반사: 이번 턴에 공격해 올 적(살아 있고, 기절하지 않았고, 방어 예고가 아닌 적)에게
+     * 방어 전 피해의 일정 비율을 되돌린다. 공격 단계({@link #monsterAttackDamage}) 전에 부른다.
+     * 반사로 쓰러진 적은 공격하지 못한다.
+     *
+     * @param monsters      몬스터
+     * @param defense       플레이어 방어력
+     * @param flatReduction 유물로 줄어드는 고정 피해
+     * @param ratio         되돌리는 비율
+     * @param log           전투 기록
+     * @return 되돌린 피해 합
+     */
+    int reflectGuardedAttacks(List<SessionMonster> monsters, int defense, int flatReduction, double ratio,
+                              List<String> log);
+
+    /**
      * 몬스터 일제 행동 -> 플레이어가 받는 총 피해량.
      * 각 몬스터는 예고된 행동(intent)대로 움직인다: 공격 / 강공(피해 1.6배) / 방어 태세(공격하지 않음)
      * @param defense 플레이어 총 방어력

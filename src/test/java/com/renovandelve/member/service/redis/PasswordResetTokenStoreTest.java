@@ -9,6 +9,8 @@ import org.springframework.data.redis.core.ValueOperations;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,7 +40,7 @@ class PasswordResetTokenStoreTest {
         when(values.getAndDelete(anyString())).thenAnswer(call -> redis.remove(call.<String>getArgument(0)));
         when(redisTemplate.delete(anyString())).thenAnswer(call -> redis.remove(call.<String>getArgument(0)) != null);
         when(redisTemplate.hasKey(anyString())).thenAnswer(call -> redis.containsKey(call.<String>getArgument(0)));
-        org.mockito.Mockito.doAnswer(call -> redis.put(call.getArgument(0), call.getArgument(1)))
+        Mockito.doAnswer(call -> redis.put(call.getArgument(0), call.getArgument(1)))
                 .when(values).set(anyString(), anyString(), any(Duration.class));
         store = new PasswordResetTokenStore(redisTemplate);
     }
@@ -94,7 +96,7 @@ class PasswordResetTokenStoreTest {
         assertThat(token).hasSizeGreaterThanOrEqualTo(43); // 256비트 Base64URL
         assertThat(redis.keySet()).noneMatch(key -> key.contains(token));
         assertThat(redis.values()).noneMatch(value -> value.contains(token));
-        verify(values).set(anyString(), org.mockito.ArgumentMatchers.eq("42"), org.mockito.ArgumentMatchers.eq(Duration.ofMinutes(30)));
+        verify(values).set(anyString(), ArgumentMatchers.eq("42"), ArgumentMatchers.eq(Duration.ofMinutes(30)));
     }
 
     @Test

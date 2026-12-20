@@ -245,6 +245,32 @@ public class BattleServiceImpl implements BattleService {
     }
 
     /**
+     * 천상화 반사. 공격해 올 적을 고르는 기준은 {@link #monsterAttackDamage}와 같고, 기절 스택은 줄이지 않는다.
+     */
+    @Override
+    public int reflectGuardedAttacks(List<SessionMonster> monsters, int defense, int flatReduction, double ratio,
+                                     List<String> log) {
+        int total = 0;
+        for (SessionMonster monster : monsters) {
+            if (!monster.isAlive() || INTENT_GUARD.equals(monster.getIntent())) continue;
+            Integer stun = monster.getBuffs().get(BUFF_STUN);
+            if (stun != null && stun > 0) continue;
+
+            boolean heavy = INTENT_HEAVY.equals(monster.getIntent());
+            int power = heavy ? (int) Math.round(monster.getAtk() * MonsterIntent.HEAVY_MULTIPLIER) : monster.getAtk();
+            int floor = Math.max(1, (int) Math.ceil(power * MIN_DAMAGE_RATIO));
+            int base = Math.max(floor, power - defense - flatReduction);
+            int reflected = Math.max(1, (int) Math.round(base * ratio));
+
+            monster.damage(reflected);
+            total += reflected;
+            log.add("천상의 방패가 %s의 공격을 되돌린다! %d의 피해%s".formatted(monster.getName(), reflected,
+                    monster.isAlive() ? "" : " - 쓰러졌다"));
+        }
+        return total;
+    }
+
+    /**
      * 공격 기록에 쓸 이름. 기술 이름이 있는 적(망령)은 그 기술을 외치고, 강공이면 뒤에 "강공"이 붙는다.
      *
      * @param monster 공격하는 적
@@ -399,6 +425,6 @@ public class BattleServiceImpl implements BattleService {
 
     /** 0.004 -> "0.4" */
     private static String percent(double ratio) {
-        return java.math.BigDecimal.valueOf(ratio * 100).stripTrailingZeros().toPlainString();
+        return BigDecimal.valueOf(ratio * 100).stripTrailingZeros().toPlainString();
     }
 }

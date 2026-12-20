@@ -1,5 +1,16 @@
 package com.renovandelve.game.service;
 
+import org.springframework.data.domain.Pageable;
+import java.util.Set;
+import java.util.List;
+import java.util.Arrays;
+import java.util.EnumSet;
+import com.renovandelve.game.repository.ClearedAffinityRow;
+import com.renovandelve.game.dto.response.LastRunDTO;
+import com.renovandelve.game.dto.response.OriginDTO;
+import com.renovandelve.game.engine.Faction;
+import com.renovandelve.game.engine.Alignment;
+import com.renovandelve.game.engine.Origin;
 import com.renovandelve.global.exception.BusinessException;
 import com.renovandelve.global.exception.ErrorCode;
 import com.renovandelve.catalog.mapper.CatalogMapper;
@@ -107,7 +118,8 @@ public class GameStateServiceImpl implements GameStateService {
                 BUDGET_PER_COLLECTION,
                 MAX_BONUS_BUDGET,
                 gameStateRepository.findClearedDifficulties(member.getMemberId()).stream()
-                        .max(Comparator.naturalOrder()).orElse(null)
+                        .max(Comparator.naturalOrder()).orElse(null),
+                originOptions(member)
         );
     }
 
@@ -153,6 +165,10 @@ public class GameStateServiceImpl implements GameStateService {
         // 서약 (알 수 없는 코드는 400)
         Set<Pact> pacts = Pact.fromCodes(request.pacts());
 
+        // 출신 (잠긴 출신은 거부)
+        Origin origin = Origin.from(request.origin());
+        requireUnlocked(member, origin);
+
         // 해금 검증 (희귀·영웅은 도감에 등록한 것만)
         requireUnlocked(unlocks(member), weapon, armor, helmet, skills, relics);
 
@@ -160,14 +176,14 @@ public class GameStateServiceImpl implements GameStateService {
         int cost = weapon.getScoreCost() + armor.getScoreCost() + helmet.getScoreCost()
                 + skills.stream().mapToInt(SkillEntity::getCost).sum()
                 + relics.stream().mapToInt(RelicEntity::getScoreCost).sum();
-        int budget = STARTING_BUDGET + bonusBudget(member);
+        int budget = STARTING_BUDGET + bonusBudget(member) + origin.budgetBonus();
         if (cost > budget) {
             throw new BusinessException(ErrorCode.BUDGET_EXCEEDED, cost, budget);
         }
 
         // 게임 하나만 저장하면 장비·캐릭터·스킬 슬롯·유물은 cascade로 함께 저장된다
         GameStateEntity gameState = gameStateRepository.save(GameStateEntity.start(
-                member, difficulty, cost, pacts, kingdomService.currentState(),
+                member, difficulty, cost, pacts, kingdomService.currentState(), origin,
                 weapon, armor, helmet, skills, relics));
 
         // 노드 세션 초기화 (EXPLORE)
@@ -196,7 +212,76 @@ public class GameStateServiceImpl implements GameStateService {
                 });
     }
 
+    /**
+     * 메인 화면 배경: 마지막으로 끝난(클리어·패배) 원정에서 단독 1위였던 세력. 포기한 원정은 세지 않는다.
+     *
+     * @param member 회원
+     * @return 세력 (끝난 원정이 없거나 기울지 않았으면 세력이 null)
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public LastRunDTO lastRun(MemberEntity member) {
+        Faction faction = gameStateRepository.findLastFinishedAffinity(member.getMemberId(), Pageable.ofSize(1)).stream()
+                .findFirst()
+                .map(row -> new Alignment(row.getHeaven(), row.getAbyss(), row.getHuman()).dominant())
+                .orElse(null);
+        return gameMapper.toLastRunDTO(faction);
+    }
+
     /* HELPER METHODS */
+
+    /**
+     * 출신 목록과 열림 여부. 클리어한 원정마다 그때 단독 1위였던 세력(없으면 중립)의 결말을 본 것으로 친다.
+     *
+     * @param member 회원
+     * @return 출신 목록 (정의 순서)
+     */
+    private List<OriginDTO> originOptions(MemberEntity member) {
+        Endings endings = endings(member);
+        return Arrays.stream(Origin.values())
+                .map(origin -> gameMapper.toOriginDTO(origin, origin.unlocked(endings.factions(), endings.neutral())))
+                .toList();
+    }
+
+    /**
+     * 잠긴 출신으로 시작하려 하면 거부한다. 방랑자는 확인하지 않는다(기록 조회를 아낀다).
+     *
+     * @param member 회원
+     * @param origin 고른 출신
+     * @throws BusinessException 잠긴 출신
+     */
+    private void requireUnlocked(MemberEntity member, Origin origin) {
+        if (origin == Origin.WANDERER) {
+            return;
+        }
+        Endings endings = endings(member);
+        if (!origin.unlocked(endings.factions(), endings.neutral())) {
+            throw new BusinessException(ErrorCode.ORIGIN_LOCKED, origin.label(), origin.condition());
+        }
+    }
+
+    /**
+     * 이 회원이 본 결말: 클리어할 때 단독 1위였던 세력들과, 어느 쪽에도 기울지 않은 결말이 있었는지.
+     *
+     * @param member 회원
+     * @return 본 결말
+     */
+    private Endings endings(MemberEntity member) {
+        Set<Faction> factions = EnumSet.noneOf(Faction.class);
+        boolean neutral = false;
+        for (ClearedAffinityRow row : gameStateRepository.findClearedAffinities(member.getMemberId())) {
+            Faction dominant = new Alignment(row.getHeaven(), row.getAbyss(), row.getHuman()).dominant();
+            if (dominant == null) {
+                neutral = true;
+            } else {
+                factions.add(dominant);
+            }
+        }
+        return new Endings(factions, neutral);
+    }
+
+    private record Endings(Set<Faction> factions, boolean neutral) {
+    }
 
     /** 이 회원의 도감으로 정해지는 원정 준비 해금 상태 */
     private SetupUnlocks unlocks(MemberEntity member) {

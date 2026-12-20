@@ -49,9 +49,11 @@ public enum ErrorCode {
     /** 지금 단계에서는 할 수 없는 행동. 첫 값은 안내 문구, 둘째 값은 현재 단계 */
     INVALID_PHASE(HttpStatus.CONFLICT, "%s (현재 단계: %s)"),
     UNKNOWN_DIFFICULTY(HttpStatus.BAD_REQUEST, "알 수 없는 난이도: %s"),
+    UNKNOWN_ORIGIN(HttpStatus.BAD_REQUEST, "알 수 없는 출신: %s"),
     UNKNOWN_PACT(HttpStatus.BAD_REQUEST, "알 수 없는 서약: %s"),
     BUDGET_EXCEEDED(HttpStatus.BAD_REQUEST, "스타팅 포인트 예산 초과: 사용 %d / 예산 %d"),
     /** 원정 준비에서 아직 해금하지 않은 희귀·영웅 항목을 골랐다 */
+    ORIGIN_LOCKED(HttpStatus.BAD_REQUEST, "%s 출신은 아직 열리지 않았습니다. %s."),
     SETUP_ITEM_LOCKED(HttpStatus.BAD_REQUEST, "%s은(는) 아직 해금되지 않았습니다. 원정에서 한 번 손에 넣으면 도감에 등록되어 고를 수 있습니다."),
     NOT_ENOUGH_GOLD(HttpStatus.BAD_REQUEST, "골드가 부족합니다. 보유: %d, 필요: %d"),
     /** 상점·보상에서 고른 품목이 카탈로그에 없다. 문구는 품목 종류마다 다르다 */
@@ -66,8 +68,10 @@ public enum ErrorCode {
     SKILL_ALREADY_OWNED(HttpStatus.CONFLICT, "이미 보유 중인 스킬입니다."),
     SKILL_SLOT_NOT_OWNED(HttpStatus.BAD_REQUEST, "보유하지 않은 스킬 슬롯입니다. slotId=%s"),
     SKILL_ON_COOLDOWN(HttpStatus.CONFLICT, "쿨타임이 남아 있습니다. (%d턴)"),
+    BLOOD_PRICE_HP_SHORT(HttpStatus.CONFLICT, "HP가 피의 대가(%d)보다 많아야 쿨타임이 남은 스킬을 쓸 수 있습니다."),
     SKILL_DISCARD_NOT_ALLOWED(HttpStatus.CONFLICT, "지금은 스킬을 버릴 수 없습니다. (현재 단계: %s)"),
     RELIC_ALREADY_OWNED(HttpStatus.CONFLICT, "이미 보유 중인 유물입니다."),
+    RELIC_NOT_OWNED(HttpStatus.BAD_REQUEST, "보유하지 않은 유물입니다."),
     CONSUMABLE_NOT_OWNED(HttpStatus.BAD_REQUEST, "보유하지 않은 소모품입니다."),
     CONSUMABLE_NOT_ALLOWED(HttpStatus.CONFLICT, "지금은 소모품을 사용할 수 없습니다."),
 

@@ -19,6 +19,7 @@ import com.renovandelve.game.engine.Faction;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
 import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
+import com.renovandelve.game.engine.Origin;
 import com.renovandelve.game.engine.Pact;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -29,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import com.renovandelve.catalog.domain.consumableentity.Type;
 
 @Getter
 @Entity
@@ -116,6 +118,9 @@ public class GameStateEntity { //제외
     private String contract; // 걸린 악마의 계약 ("혜택:조항:남은횟수"). 조항은 서버 전용. 없으면 NULL
 
     @Column(length = 20)
+    private String origin; // 출신 (Origin 이름). 방랑자와 예전 원정은 NULL
+
+    @Column(length = 20)
     private String kingdom; // 원정을 시작할 때 고정한 왕국 정세 (KingdomState 이름). 예전 원정은 NULL
 
     @Column(length = 20)
@@ -173,6 +178,7 @@ public class GameStateEntity { //제외
      * @param startingPoints 사용한 스타팅 포인트
      * @param pacts          건 서약 (없으면 빈 집합)
      * @param kingdom        시작 시점의 왕국 정세 (이 원정 동안 바뀌지 않는다)
+     * @param origin         출신 (해금 여부는 서비스가 먼저 확인한다)
      * @param weapon         시작 무기
      * @param armor          시작 갑옷
      * @param helmet         시작 투구
@@ -181,7 +187,7 @@ public class GameStateEntity { //제외
      * @return 스테이지 1, 노드 0에서 시작하는 게임
      */
     public static GameStateEntity start(MemberEntity member, Difficulty difficulty, int startingPoints,
-                                        Set<Pact> pacts, KingdomState kingdom,
+                                        Set<Pact> pacts, KingdomState kingdom, Origin origin,
                                         WeaponEntity weapon, ArmorEntity armor, HelmetEntity helmet,
                                         List<SkillEntity> skills, List<RelicEntity> relics) {
         GameStateEntity game = GameStateEntity.builder()
@@ -189,13 +195,17 @@ public class GameStateEntity { //제외
                 .difficulty(difficulty)
                 .currentStage(1)
                 .currentNodeId(0L)
-                .gold(STARTING_GOLD)
+                .gold(STARTING_GOLD + origin.goldBonus())
                 .startingPoints(startingPoints)
                 .pacts(pacts.isEmpty() ? null : Pact.serialize(pacts))
                 .kingdom(kingdom.name())
+                .origin(origin == Origin.WANDERER ? null : origin.name())
                 .build();
+        for (int i = 0; i < Origin.STARTING_AFFINITY && origin.affinityFaction() != null; i++) {
+            game.gainAffinity(origin.affinityFaction());
+        }
         game.gameEquipment = GameEquipmentEntity.of(game, weapon, armor, helmet);
-        game.gameCharacter = new ArrayList<>(List.of(GameCharacterEntity.start(game, game.gameEquipment)));
+        game.gameCharacter = new ArrayList<>(List.of(GameCharacterEntity.start(game, game.gameEquipment, origin)));
         skills.forEach(game::learnSkill);
         relics.forEach(game::addRelic);
         return game;
@@ -558,6 +568,22 @@ public class GameStateEntity { //제외
         return inventory;
     }
 
+    /**
+     * 유물을 잃는다 (천상의 제단에 바칠 때). 목록에서 빠지면 orphanRemoval로 DB에서도 지워진다.
+     *
+     * @param relicId 잃을 유물 ID
+     * @return 잃은 유물
+     * @throws BusinessException 가지고 있지 않은 유물이면
+     */
+    public RelicEntity removeRelic(Long relicId) {
+        GameRelicInventoryEntity inventory = gameRelicInventory.stream()
+                .filter(slot -> slot.getRelic().getRelicId().equals(relicId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.RELIC_NOT_OWNED));
+        gameRelicInventory.remove(inventory);
+        return inventory.getRelic();
+    }
+
     /* ==================== 소모품 ==================== */
 
     /**
@@ -593,7 +619,7 @@ public class GameStateEntity { //제외
      * @return 가장 먼저 얻은 해당 소모품, 없으면 빈 값
      */
     public Optional<GameConsumableInventoryEntity> findConsumableByEffect(
-            com.renovandelve.catalog.domain.consumableentity.Type effectType) {
+            Type effectType) {
         return gameConsumableInventory.stream()
                 .filter(inventory -> inventory.getConsumable().getEffectType() == effectType)
                 .findFirst();

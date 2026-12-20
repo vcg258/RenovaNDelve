@@ -1,5 +1,9 @@
 package com.renovandelve.sim;
 
+import com.renovandelve.game.engine.Alignment;
+import com.renovandelve.game.engine.Origin;
+import com.renovandelve.game.dto.request.NewGameRequest;
+import com.renovandelve.game.repository.GameStateRepository;
 import com.renovandelve.ai.service.AsyncPrefetchService;
 import com.renovandelve.ai.service.GameDataEtlService;
 import com.renovandelve.ai.service.MonsterRagService;
@@ -29,6 +33,22 @@ import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import com.renovandelve.catalog.mapper.CatalogMapper;
+import com.renovandelve.catalog.repository.ArmorRepository;
+import com.renovandelve.catalog.repository.HelmetRepository;
+import com.renovandelve.catalog.repository.RelicRepository;
+import com.renovandelve.catalog.repository.SkillRepository;
+import com.renovandelve.catalog.repository.WeaponRepository;
+import com.renovandelve.collection.domain.CollectionArmorEntity;
+import com.renovandelve.collection.domain.CollectionHelmetEntity;
+import com.renovandelve.collection.domain.CollectionRelicEntity;
+import com.renovandelve.collection.domain.CollectionSkillEntity;
+import com.renovandelve.collection.domain.CollectionWeaponEntity;
+import com.renovandelve.collection.repository.CollectionArmorRepository;
+import com.renovandelve.collection.repository.CollectionHelmetRepository;
+import com.renovandelve.collection.repository.CollectionRelicRepository;
+import com.renovandelve.collection.repository.CollectionSkillRepository;
+import com.renovandelve.collection.repository.CollectionWeaponRepository;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -55,6 +75,7 @@ import static org.mockito.Mockito.when;
         "spring.datasource.password=${RD_SIM_DB_PASSWORD}",
         "spring.data.redis.port=${RD_SIM_REDIS_PORT:6380}",
         "spring.datasource.hikari.maximum-pool-size=16",
+        "renovaNDelve.game.special-node-chance=${RD_SIM_SPECIAL_CHANCE:0.30}", // 0이면 특수 노드 없이 비교
         "logging.level.root=WARN",
         "logging.level.com.renovandelve=ERROR",
         "logging.level.org.hibernate.SQL=OFF",
@@ -73,7 +94,8 @@ class BalanceSimulation {
     @Autowired private GameEngineService engine;
     @Autowired private GameStateService gameStateService;
     @Autowired private MemberRepository memberRepository;
-    @Autowired private com.renovandelve.catalog.mapper.CatalogMapper catalogMapper;
+    @Autowired private GameStateRepository gameStateRepository;
+    @Autowired private CatalogMapper catalogMapper;
 
     @Test
     void simulate() throws Exception {
@@ -94,6 +116,14 @@ class BalanceSimulation {
         }
         // 도감을 모두 채운 회원으로 돌린다 (해금이 끝난 후반 플레이어: 희귀·영웅을 원정 준비에서 고르고 예산도 최대)
         boolean unlockAll = "true".equals(System.getenv("RD_SIM_UNLOCK_ALL"));
+        // 출신 (결말로 여는 시작 캐릭터). 방랑자가 아니면 그 결말을 본 회원으로 만든다
+        Origin origin = Origin.from(System.getenv("RD_SIM_ORIGIN"));
+        // 가호 단계 기준을 바꿔서 잰다 (예: RD_SIM_TIERS=4,9,16). 이 JVM 안에서만 바뀌고 코드의 값은 그대로다
+        String tiers = System.getenv("RD_SIM_TIERS");
+        if (tiers != null && !tiers.isBlank()) {
+            String[] parts = tiers.split(",");
+            for (int i = 0; i < Alignment.MAX_TIER; i++) Alignment.TIER_THRESHOLDS[i] = Integer.parseInt(parts[i].trim());
+        }
         String tag = String.valueOf(System.currentTimeMillis() % 100000);
 
         ExecutorService pool = Executors.newFixedThreadPool(threads);
@@ -111,12 +141,13 @@ class BalanceSimulation {
                             .loginId("sim_%s_%s_%s_%s_%d".formatted(tag, difficulty, policy, build, m).toLowerCase())
                             .passwordHash("x").nickname("sim").build());
                     if (unlockAll) unlockAll(member);
+                    if (origin != Origin.WANDERER) unlockOrigin(member, origin);
                     int count = runs / members + (m < runs % members ? 1 : 0);
                     list.add(pool.submit(() -> {
                         List<RunResult> results = new ArrayList<>();
                         for (int i = 0; i < count; i++) {
                             results.add(new BotRunner(engine, gameStateService, member, policy, difficulty, i + 1, build)
-                                    .withSkillCatalog(skillCatalog).play());
+                                    .withSkillCatalog(skillCatalog).withOrigin(origin).play());
                         }
                         return results;
                     }));
@@ -129,9 +160,11 @@ class BalanceSimulation {
         StringBuilder report = new StringBuilder();
         StringBuilder extra = new StringBuilder();
         StringBuilder growth = new StringBuilder();
+        StringBuilder pace = new StringBuilder();
         report.append(Summary.HEADER);
         extra.append(System.lineSeparator()).append(Summary.EXTRA_HEADER);
         growth.append(System.lineSeparator()).append(Summary.GROWTH_HEADER);
+        pace.append(System.lineSeparator()).append(Summary.PACE_HEADER);
         for (var entry : futures.entrySet()) {
             List<RunResult> results = new ArrayList<>();
             for (Future<List<RunResult>> f : entry.getValue()) results.addAll(f.get());
@@ -139,8 +172,9 @@ class BalanceSimulation {
             report.append(summary.row()).append(System.lineSeparator());
             extra.append(summary.extraRow()).append(System.lineSeparator());
             growth.append(summary.growthRow()).append(System.lineSeparator());
+            pace.append(summary.paceRow()).append(System.lineSeparator());
         }
-        report.append(extra).append(growth);
+        report.append(extra).append(growth).append(pace);
         pool.shutdown();
 
         String out = System.getenv().getOrDefault("RD_SIM_OUT", "build/balance-report.md");
@@ -148,23 +182,34 @@ class BalanceSimulation {
         System.out.println(report);
     }
 
-    @Autowired private com.renovandelve.catalog.repository.WeaponRepository weaponRepository;
-    @Autowired private com.renovandelve.catalog.repository.ArmorRepository armorRepository;
-    @Autowired private com.renovandelve.catalog.repository.HelmetRepository helmetRepository;
-    @Autowired private com.renovandelve.catalog.repository.SkillRepository skillRepository;
-    @Autowired private com.renovandelve.catalog.repository.RelicRepository relicRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionWeaponRepository collectionWeaponRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionArmorRepository collectionArmorRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionHelmetRepository collectionHelmetRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionSkillRepository collectionSkillRepository;
-    @Autowired private com.renovandelve.collection.repository.CollectionRelicRepository collectionRelicRepository;
+    @Autowired private WeaponRepository weaponRepository;
+    @Autowired private ArmorRepository armorRepository;
+    @Autowired private HelmetRepository helmetRepository;
+    @Autowired private SkillRepository skillRepository;
+    @Autowired private RelicRepository relicRepository;
+    @Autowired private CollectionWeaponRepository collectionWeaponRepository;
+    @Autowired private CollectionArmorRepository collectionArmorRepository;
+    @Autowired private CollectionHelmetRepository collectionHelmetRepository;
+    @Autowired private CollectionSkillRepository collectionSkillRepository;
+    @Autowired private CollectionRelicRepository collectionRelicRepository;
 
     /** 회원의 도감에 장비·스킬·유물을 모두 올린다 (원정 준비 해금 + 예산 최대) */
+    /** 그 출신을 여는 결말을 본 것처럼, 성향을 맞춘 클리어 기록 하나를 남긴다 */
+    private void unlockOrigin(MemberEntity member, Origin origin) {
+        var game = gameStateService.createNewGame(new NewGameRequest("EASY", null, null, null, List.of(), List.of(), List.of(), null), member);
+        if (origin.affinityFaction() != null) {
+            // 결말 세력은 단독 1위이면서 성향 3 이상이어야 한다(Alignment.dominant). 한 번만 올리면 중립 결말로 잡힌다
+            for (int i = 0; i < 3; i++) game.gainAffinity(origin.affinityFaction());
+        }
+        game.finish(true);
+        gameStateRepository.save(game);
+    }
+
     private void unlockAll(MemberEntity member) {
-        weaponRepository.findAll().forEach(w -> collectionWeaponRepository.save(com.renovandelve.collection.domain.CollectionWeaponEntity.of(member, w)));
-        armorRepository.findAll().forEach(a -> collectionArmorRepository.save(com.renovandelve.collection.domain.CollectionArmorEntity.of(member, a)));
-        helmetRepository.findAll().forEach(h -> collectionHelmetRepository.save(com.renovandelve.collection.domain.CollectionHelmetEntity.of(member, h)));
-        skillRepository.findAll().forEach(s -> collectionSkillRepository.save(com.renovandelve.collection.domain.CollectionSkillEntity.of(member, s)));
-        relicRepository.findAll().forEach(r -> collectionRelicRepository.save(com.renovandelve.collection.domain.CollectionRelicEntity.of(member, r)));
+        weaponRepository.findAll().forEach(w -> collectionWeaponRepository.save(CollectionWeaponEntity.of(member, w)));
+        armorRepository.findAll().forEach(a -> collectionArmorRepository.save(CollectionArmorEntity.of(member, a)));
+        helmetRepository.findAll().forEach(h -> collectionHelmetRepository.save(CollectionHelmetEntity.of(member, h)));
+        skillRepository.findAll().forEach(s -> collectionSkillRepository.save(CollectionSkillEntity.of(member, s)));
+        relicRepository.findAll().forEach(r -> collectionRelicRepository.save(CollectionRelicEntity.of(member, r)));
     }
 }

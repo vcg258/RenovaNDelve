@@ -1,5 +1,6 @@
 package com.renovandelve.sim;
 
+import com.renovandelve.game.engine.Origin;
 import com.renovandelve.catalog.domain.Rarity;
 
 import com.renovandelve.catalog.domain.consumableentity.Type;
@@ -17,6 +18,7 @@ import com.renovandelve.game.dto.request.NewGameRequest;
 import com.renovandelve.game.dto.request.PurchaseRequest;
 import com.renovandelve.game.dto.request.RewardSelectRequest;
 import com.renovandelve.game.dto.request.SkillUseRequest;
+import com.renovandelve.game.dto.response.TurnResultDTO;
 import com.renovandelve.game.dto.response.BattleMonsterDTO;
 import com.renovandelve.game.dto.response.GameSummaryDTO;
 import com.renovandelve.game.dto.response.GameViewDTO;
@@ -33,11 +35,18 @@ import com.renovandelve.member.domain.MemberEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import com.renovandelve.catalog.dto.SkillDTO;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.ToIntFunction;
 
 /**
  * 봇 한 판. 게임 엔진의 공개 서비스만 부른다(사람이 화면에서 누르는 것과 같은 행동).
  */
 class BotRunner {
+
+    private static final boolean VOW = "true".equals(System.getenv("RD_SIM_VOW"));
     private static final int MAX_ACTIONS = 4000; // 무한 루프 방지
 
     private final GameEngineService engine;
@@ -48,6 +57,7 @@ class BotRunner {
     private final BotBuild build;
 
     private final RunResult result = new RunResult();
+    private Origin origin = Origin.WANDERER;
     private List<BattleMonsterDTO> monsters = List.of();
     private StatusDTO status;
     private boolean guardedLastTurn;
@@ -85,7 +95,8 @@ class BotRunner {
                     case "ENCOUNTER" -> encounter(view.node());
                     case "REWARD" -> reward(view.reward());
                     case "SHOP" -> shop();
-                    case "REST" -> engine.chooseRest(member, hpRatio() < policy.restHealBelow ? "HEAL" : "TRAIN");
+                    // RD_SIM_VOW=true면 회복이 필요 없을 때 단련 대신 자기 세력에 서원한다 (성향을 한쪽으로 모으는 플레이어)
+                    case "REST" -> engine.chooseRest(member, hpRatio() < policy.restHealBelow ? "HEAL" : VOW ? policy.faction : "TRAIN");
                     case "GAMEOVER", "CLEAR", "NONE" -> { return finish(); }
                     default -> throw new IllegalStateException("알 수 없는 단계 " + view.phase());
                 }
@@ -120,7 +131,7 @@ class BotRunner {
     /** 예산 안에서 무기 → 갑옷 → 투구 → 스킬 순으로 가장 비싼 것을 산다 (비싼 것이 좋다고 본다) */
     private NewGameRequest setup(SetupOptionsDTO options) {
         if (build != BotBuild.NONE) return buildSetup(options);
-        int budget = options.budget();
+        int budget = options.budget() + origin.budgetBonus();
         var locked = options.locked();
         WeaponDTO weapon = best(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(),
                 WeaponDTO::scoreCost, (int) (budget * 0.35));
@@ -147,7 +158,7 @@ class BotRunner {
         }
         return new NewGameRequest(difficulty, weapon == null ? null : weapon.weaponId(),
                 armor == null ? null : armor.armorId(), helmet == null ? null : helmet.helmetId(),
-                skills, List.of(), List.of());
+                skills, List.of(), List.of(), origin.name());
     }
 
     /**
@@ -156,7 +167,7 @@ class BotRunner {
      */
     private NewGameRequest buildSetup(SetupOptionsDTO options) {
         var locked = options.locked();
-        int budget = options.budget();
+        int budget = options.budget() + origin.budgetBonus();
         int skillBudget = (int) (budget * 0.6);
         List<SkillInfoDTO> chosen = new ArrayList<>();
         List<Long> skills = new ArrayList<>();
@@ -182,10 +193,10 @@ class BotRunner {
                 HelmetDTO::scoreCost, budget);
         return new NewGameRequest(difficulty, weapon == null ? null : weapon.weaponId(),
                 armor == null ? null : armor.armorId(), helmet == null ? null : helmet.helmetId(),
-                skills, List.of(), List.of());
+                skills, List.of(), List.of(), origin.name());
     }
 
-    private static <T> T best(List<T> items, java.util.function.ToIntFunction<T> cost, int limit) {
+    private static <T> T best(List<T> items, ToIntFunction<T> cost, int limit) {
         return items.stream().filter(i -> cost.applyAsInt(i) <= limit)
                 .max(Comparator.comparingInt(cost)).orElse(null);
     }
@@ -229,12 +240,16 @@ class BotRunner {
         boolean danger = incoming >= hp * policy.guardIfIncomingOver && !guardedLastTurn;
         GameSkillSlotDTO skill = bestReadySkill(alive.size());
 
+        // 마계화: 체력이 넉넉하면 쿨타임이 남은 더 센 스킬을 피의 대가로 쓴다
+        GameSkillSlotDTO bloodSkill = danger ? null : bloodPriceSkill(alive.size(), skill);
+        if (bloodSkill != null) skill = bloodSkill;
+
         if (danger || skill == null) {
             if (skill == null && allCooling()) {
-                engine.passTurn(member);
+                countForm(engine.passTurn(member));
                 guardedLastTurn = false;
             } else {
-                engine.guard(member);
+                countForm(engine.guard(member));
                 guardedLastTurn = true;
             }
             return;
@@ -244,7 +259,33 @@ class BotRunner {
                 .filter(m -> !"GUARD".equals(m.intent()))
                 .min(Comparator.comparingInt(BattleMonsterDTO::currentHp))
                 .orElse(alive.get(0));
-        engine.useSkill(member, new SkillUseRequest(skill.getSlotId(), List.of(target.key())));
+        countForm(engine.useSkill(member, new SkillUseRequest(skill.getSlotId(), List.of(target.key()))));
+    }
+
+    /**
+     * 마계화일 때 피의 대가로 쓸 스킬. 대가를 치르고도 HP가 절반 넘게 남고,
+     * 쿨타임 스킬이 지금 쓸 수 있는 스킬보다 1.5배 이상 셀 때만 쓴다.
+     */
+    private GameSkillSlotDTO bloodPriceSkill(int aliveCount, GameSkillSlotDTO ready) {
+        Integer price = status.getBloodPrice();
+        if (price == null) return null;
+        int hp = status.getCharacterDTO().getCurrentHp();
+        if (hp - price <= status.getCharacterDTO().getMaxHp() * 0.5) return null;
+        GameSkillSlotDTO cooling = status.getSkillSlotDTO().stream()
+                .filter(s -> s.getSkill() != null && s.getCoolTime() > 0)
+                .max(Comparator.comparingDouble(s -> slotPower(s, aliveCount)))
+                .orElse(null);
+        if (cooling == null) return null;
+        if (ready != null && slotPower(cooling, aliveCount) < slotPower(ready, aliveCount) * 1.5) return null;
+        return cooling;
+    }
+
+    /** 변신 규칙이 발동한 횟수를 전투 기록에서 센다 */
+    private void countForm(TurnResultDTO turn) {
+        if (turn == null || turn.log() == null) return;
+        for (String line : turn.log()) {
+            if (line.startsWith("천상의 방패") || line.startsWith("피의 대가") || line.startsWith("각성!")) result.formActions++;
+        }
     }
 
     /** 이번 턴 예상 피해 (방어 무시, 강공 1.6배, 기절·방어 태세 제외) */
@@ -315,11 +356,11 @@ class BotRunner {
     }
 
     private List<SkillInfoDTO> ownedSkills() {
-        return status.getSkillSlotDTO().stream().map(GameSkillSlotDTO::getSkill).filter(java.util.Objects::nonNull)
+        return status.getSkillSlotDTO().stream().map(GameSkillSlotDTO::getSkill).filter(Objects::nonNull)
                 .map(BotRunner::toInfo).toList();
     }
 
-    private static SkillInfoDTO toInfo(com.renovandelve.catalog.dto.SkillDTO sk) {
+    private static SkillInfoDTO toInfo(SkillDTO sk) {
         return new SkillInfoDTO(null, sk.name(), sk.target(), sk.attackCount(), sk.coefficient(), sk.cost(),
                 sk.cooldown(), sk.statusEffect(), sk.effectStack(), sk.description(), sk.basic(), sk.rarity());
     }
@@ -330,15 +371,16 @@ class BotRunner {
     private void trackSynergies() {
         if (status == null || status.getSkillSynergies() == null || status.getSkillSynergies().isEmpty()) return;
         List<String> names = status.getSkillSynergies().stream().map(s -> s.split(" — ")[0]).toList();
-        java.util.Set<String> seen = new java.util.LinkedHashSet<>(result.skillSynergies);
+        Set<String> seen = new LinkedHashSet<>(result.skillSynergies);
         seen.addAll(names);
         result.skillSynergies = List.copyOf(seen);
         if (names.contains("빈틈 찌르기") && names.contains("재앙의 조율")) result.heavyAndAfflictedTogether = true;
     }
 
     private void trackAlignment() {
-        if (result.tier3AtNode >= 0 || status == null || status.getAlignment() == null) return;
-        if (status.getAlignment().tier() >= 3) result.tier3AtNode = result.nodesVisited;
+        if (status == null || status.getAlignment() == null) return;
+        if (result.formAtNode < 0 && status.getAlignment().form() != null) result.formAtNode = result.nodesVisited;
+        if (result.tier3AtNode < 0 && status.getAlignment().tier() >= 3) result.tier3AtNode = result.nodesVisited;
     }
 
     /* ==================== 조우 ==================== */
@@ -351,7 +393,9 @@ class BotRunner {
             choice = sign ? 0 : 1;
             if (sign) result.contracts++;
         } else {
-            choice = Math.max(0, factions.indexOf(policy.faction));
+            // 자기 세력의 선택지가 없으면(특수 노드) 마지막 선택지(떠나기)를 고른다
+            int own = factions.indexOf(policy.faction);
+            choice = own >= 0 ? own : Math.max(0, factions.size() - 1);
             if (result.tier3AtNode >= 0) result.encountersAfterTier3++;
         }
         engine.chooseEncounter(member, new EncounterChoiceRequest(choice));
@@ -476,6 +520,17 @@ class BotRunner {
      */
     BotRunner withSkillCatalog(List<SkillInfoDTO> catalog) {
         this.skillCatalog = catalog;
+        return this;
+    }
+
+    /**
+     * 이 출신으로 원정을 시작한다 (회원에게 열려 있어야 한다).
+     *
+     * @param origin 출신
+     * @return 이 봇
+     */
+    BotRunner withOrigin(Origin origin) {
+        this.origin = origin;
         return this;
     }
 

@@ -54,6 +54,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.Comparator;
+import org.mockito.ArgumentMatchers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -81,6 +83,7 @@ import static org.mockito.Mockito.when;
         "spring.datasource.url=${RD_SIM_DB_URL}",
         "spring.datasource.password=${RD_SIM_DB_PASSWORD}",
         "spring.data.redis.port=${RD_SIM_REDIS_PORT:6380}",
+        "renovaNDelve.game.special-node-chance=0", // 특수 노드가 끼면 조우를 기대하는 시나리오가 흔들린다
         "logging.level.root=WARN",
         "logging.level.org.hibernate.SQL=OFF",
         "spring.jpa.show-sql=false",
@@ -447,7 +450,7 @@ class SingularityScenarioTest {
         dieInBattle(member);
         engine.getRunReview(member);
         verify(runReviewService).review(any(), any(), anyBoolean(),
-                org.mockito.ArgumentMatchers.argThat(previous -> previous != null && previous.stream()
+                ArgumentMatchers.argThat(previous -> previous != null && previous.stream()
                         .anyMatch(p -> p.contains("무너진 정문"))), anyList());
         assertThat(chronicleChapterRepository.findByMemberIdOrderByChapterNoAsc(member.getMemberId()))
                 .extracting(ChronicleChapterEntity::getChapterNo).containsExactly(1, 2);
@@ -525,7 +528,7 @@ class SingularityScenarioTest {
     }
 
     private GameStateEntity start(MemberEntity member, String difficulty, List<Long> relicIds) {
-        return gameStateService.createNewGame(new NewGameRequest(difficulty, null, null, null, List.of(), List.of(), relicIds), member);
+        return gameStateService.createNewGame(new NewGameRequest(difficulty, null, null, null, List.of(), List.of(), relicIds, null), member);
     }
 
     /** 다음 nextNode가 이 노드의 다음 칸으로 가도록 진행 위치를 옮긴다 */
@@ -561,7 +564,7 @@ class SingularityScenarioTest {
         var options = gameStateService.getSetupOptions(member);
         return options.relics().stream()
                 .filter(r -> !options.locked().relics().contains(r.relicId()))
-                .min(java.util.Comparator.comparingInt(r -> r.scoreCost())).orElseThrow().relicId();
+                .min(Comparator.comparingInt(r -> r.scoreCost())).orElseThrow().relicId();
     }
 
     private GameSession session(GameStateEntity game) {

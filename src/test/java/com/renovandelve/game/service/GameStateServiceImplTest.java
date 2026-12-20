@@ -1,5 +1,6 @@
 package com.renovandelve.game.service;
 
+import static org.mockito.ArgumentMatchers.eq;
 import com.renovandelve.catalog.domain.Rarity;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
@@ -28,6 +29,11 @@ import com.renovandelve.game.dto.request.NewGameRequest;
 import com.renovandelve.game.dto.response.SetupOptionsDTO;
 import com.renovandelve.game.engine.KingdomState;
 import com.renovandelve.game.mapper.GameMapper;
+import com.renovandelve.game.mapper.GameMapperImpl;
+import com.renovandelve.game.dto.response.LastRunDTO;
+import com.renovandelve.game.dto.response.OriginDTO;
+import com.renovandelve.game.engine.Origin;
+import com.renovandelve.game.repository.ClearedAffinityRow;
 import com.renovandelve.game.repository.GameStateRepository;
 import com.renovandelve.game.service.redis.GameSessionService;
 import com.renovandelve.global.exception.BusinessException;
@@ -76,7 +82,7 @@ class GameStateServiceImplTest {
     @Mock private CollectionRelicRepository collectionRelicRepository;
     @Mock private CollectionConsumableRepository collectionConsumableRepository;
     @Spy private CatalogMapper catalogMapper = new CatalogMapperImpl();
-    @Mock private GameMapper gameMapper;
+    @Spy private GameMapper gameMapper = new GameMapperImpl(new CatalogMapperImpl());
 
     @InjectMocks private GameStateServiceImpl service;
 
@@ -175,7 +181,77 @@ class GameStateServiceImplTest {
         assertThat(service.getSetupOptions(member).bestCleared()).isEqualTo(Difficulty.NORMAL);
     }
 
+    @Test
+    @DisplayName("출신: 방랑자만 열려 있다가, 클리어한 원정의 세력에 따라 열린다")
+    void originsUnlockByEnding() {
+        assertThat(service.getSetupOptions(member).origins())
+                .filteredOn(OriginDTO::unlocked).extracting(OriginDTO::code).containsExactly("WANDERER");
+
+        when(gameStateRepository.findClearedAffinities(1L)).thenReturn(List.of(cleared(7, 1, 0), cleared(1, 1, 1)));
+
+        List<OriginDTO> origins = service.getSetupOptions(member).origins();
+        assertThat(origins).filteredOn(OriginDTO::unlocked).extracting(OriginDTO::code)
+                .containsExactly("WANDERER", "PALADIN", "PILGRIM");
+        assertThat(origins).filteredOn(o -> o.code().equals("WARLOCK")).singleElement().satisfies(o -> {
+            assertThat(o.unlocked()).isFalse();
+            assertThat(o.condition()).contains("마계");
+            assertThat(o.effect()).isNotBlank();
+            assertThat(o.faction()).isEqualTo("ABYSS");
+        });
+        assertThat(origins).filteredOn(o -> o.code().equals("PILGRIM")).singleElement()
+                .satisfies(o -> assertThat(o.budgetBonus()).isEqualTo(Origin.PILGRIM.budgetBonus()));
+    }
+
+    @Test
+    @DisplayName("잠긴 출신으로 시작하려 하면 거부하고, 열린 출신은 효과와 함께 시작한다")
+    void startWithOrigin() {
+        assertThatThrownBy(() -> service.createNewGame(request("WARLOCK"), member))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.ORIGIN_LOCKED));
+
+        when(gameStateRepository.findClearedAffinities(1L)).thenReturn(List.of(cleared(0, 0, 0)));
+        GameStateEntity game = service.createNewGame(request("PILGRIM"), member);
+        assertThat(game.getOrigin()).isEqualTo("PILGRIM");
+    }
+
+    @Test
+    @DisplayName("새벽의 순례자는 원정 준비 예산이 늘어난다 (서버가 검증)")
+    void pilgrimRaisesBudget() {
+        when(gameStateRepository.findClearedAffinities(1L)).thenReturn(List.of(cleared(0, 0, 0)));
+        when(collectionWeaponRepository.findWeaponIdsByMember(member)).thenReturn(Set.of(2L, 3L));
+        when(collectionSkillRepository.findSkillIdsByMember(member)).thenReturn(Set.of(2L));
+        // 희귀 검 250 + 처형 300 = 550: 기본 예산 500 + 도감 10 으로는 모자라고, 순례자 +150이면 된다
+        assertThatThrownBy(() -> service.createNewGame(new NewGameRequest("EASY", 2L, null, null, List.of(2L), List.of(), List.of(), null), member))
+                .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.BUDGET_EXCEEDED));
+        GameStateEntity game = service.createNewGame(new NewGameRequest("EASY", 2L, null, null, List.of(2L), List.of(), List.of(), "PILGRIM"), member);
+        assertThat(game.getStartingPoints()).isEqualTo(550);
+    }
+
+    @Test
+    @DisplayName("메인 화면 배경: 마지막으로 끝난 원정에서 단독 1위였던 세력, 없거나 기울지 않았으면 null")
+    void lastRun() {
+        assertThat(service.lastRun(member)).isEqualTo(new LastRunDTO(null));
+
+        when(gameStateRepository.findLastFinishedAffinity(eq(1L), any())).thenReturn(List.of(cleared(1, 6, 2)));
+        assertThat(service.lastRun(member)).isEqualTo(new LastRunDTO("ABYSS"));
+
+        when(gameStateRepository.findLastFinishedAffinity(eq(1L), any())).thenReturn(List.of(cleared(3, 3, 0)));
+        assertThat(service.lastRun(member)).isEqualTo(new LastRunDTO(null));
+    }
+
+    private static ClearedAffinityRow cleared(int heaven, int abyss, int human) {
+        return new ClearedAffinityRow() {
+            @Override public int getHeaven() { return heaven; }
+            @Override public int getAbyss() { return abyss; }
+            @Override public int getHuman() { return human; }
+        };
+    }
+
+    private static NewGameRequest request(String origin) {
+        return new NewGameRequest("EASY", null, null, null, List.of(), List.of(), List.of(), origin);
+    }
+
     private static NewGameRequest request(Long weaponId, List<Long> skillIds, List<Long> relicIds) {
-        return new NewGameRequest("EASY", weaponId, null, null, skillIds, List.of(), relicIds);
+        return new NewGameRequest("EASY", weaponId, null, null, skillIds, List.of(), relicIds, null);
     }
 }

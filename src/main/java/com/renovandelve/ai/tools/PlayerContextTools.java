@@ -24,6 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import com.renovandelve.game.domain.gamestateentity.Difficulty;
+import com.renovandelve.game.engine.Pact;
+import com.renovandelve.game.engine.SkillSynergies;
+import java.util.Objects;
 
 /**
  * "지금 내 상황"을 답하기 위한 Tools.
@@ -64,7 +68,7 @@ public class PlayerContextTools {
                 .formatted(game.getGold(), game.getScore(),
                         Boolean.TRUE.equals(game.getHasPhoenix()) ? "보유" : "없음"));
 
-        List<String> pactTitles = com.renovandelve.game.engine.Pact.titles(com.renovandelve.game.engine.Pact.parse(game.getPacts()));
+        List<String> pactTitles = Pact.titles(Pact.parse(game.getPacts()));
         sb.append("[서약] ").append(pactTitles.isEmpty() ? "없음" : String.join(", ", pactTitles)).append("\n");
         sb.append("[성향] %s%s\n".formatted(game.alignment().describe(),
                 game.alignment().blessing() == null ? "" : " / 발동 중인 가호: " + game.alignment().blessing()));
@@ -98,8 +102,8 @@ public class PlayerContextTools {
         List<String> synergies = RelicEffects.of(relicNames).getActiveSynergies();
         sb.append("[유물 조합 시너지] ").append(synergies.isEmpty() ? "발동 중인 조합 없음" : String.join(" / ", synergies)).append("\n");
 
-        List<String> skillSynergies = com.renovandelve.game.engine.SkillSynergies.of(game.getGameSkillSlot().stream()
-                .map(s -> s.getSkill()).filter(java.util.Objects::nonNull).toList()).getActiveSynergies();
+        List<String> skillSynergies = SkillSynergies.of(game.getGameSkillSlot().stream()
+                .map(s -> s.getSkill()).filter(Objects::nonNull).toList()).getActiveSynergies();
         sb.append("[스킬 조합 시너지] ").append(skillSynergies.isEmpty() ? "발동 중인 조합 없음" : String.join(" / ", skillSynergies)).append("\n");
 
         String consumables = game.getGameConsumableInventory().stream()
@@ -231,7 +235,7 @@ public class PlayerContextTools {
 
         StringBuilder sb = new StringBuilder("[%s님의 기록]\n".formatted(member.displayName()));
         boolean any = false;
-        for (var difficulty : com.renovandelve.game.domain.gamestateentity.Difficulty.values()) {
+        for (var difficulty : Difficulty.values()) {
             var record = rankingRepository.findByMemberAndDifficulty(member, difficulty);
             if (record.isEmpty()) continue;
             any = true;

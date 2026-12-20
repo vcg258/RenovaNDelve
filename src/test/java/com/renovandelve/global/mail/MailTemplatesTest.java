@@ -2,6 +2,7 @@ package com.renovandelve.global.mail;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,7 +37,7 @@ class MailTemplatesTest {
         MailContent mail = MailTemplates.passwordReset(link, 30);
 
         assertThat(mail.html()).contains("새 비밀번호 정하기").contains("30분");
-        assertThat(mail.html().split(java.util.regex.Pattern.quote("href=\"" + link + "\""), -1)).hasSize(3);
+        assertThat(mail.html().split(Pattern.quote("href=\"" + link + "\""), -1)).hasSize(3);
         assertThat(mail.text()).contains(link).contains("30분");
     }
 }

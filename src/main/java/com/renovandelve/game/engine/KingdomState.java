@@ -1,5 +1,9 @@
 package com.renovandelve.game.engine;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
+
 /**
  * 왕국의 저울: 모든 플레이어의 선택이 쌓여 정해지는 왕국의 정세.
  *
@@ -66,8 +70,8 @@ public enum KingdomState {
     public double expMultiplier() { return expMultiplier; }
 
     /** @return 효과 설명 목록 (없으면 비어 있음) */
-    public java.util.List<String> effects() {
-        return java.util.stream.Stream.of(effect1, effect2).filter(java.util.Objects::nonNull).toList();
+    public List<String> effects() {
+        return Stream.of(effect1, effect2).filter(Objects::nonNull).toList();
     }
 
     /**

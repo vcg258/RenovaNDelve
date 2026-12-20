@@ -11,6 +11,7 @@ import com.renovandelve.catalog.service.MonsterService;
 import com.renovandelve.game.domain.GameCharacterEntity;
 import com.renovandelve.game.domain.GameConsumableInventoryEntity;
 import com.renovandelve.game.domain.GameEquipmentEntity;
+import com.renovandelve.game.domain.GameRelicInventoryEntity;
 import com.renovandelve.game.domain.GameSkillSlotEntity;
 import com.renovandelve.game.domain.WraithEntity;
 import com.renovandelve.member.domain.MemberEntity;
@@ -48,6 +49,7 @@ import com.renovandelve.game.dto.response.TurnResultDTO;
 import com.renovandelve.game.mapper.GameMapper;
 import com.renovandelve.game.engine.Alignment;
 import com.renovandelve.game.engine.DemonContract;
+import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.game.engine.KingdomState;
 import com.renovandelve.game.engine.EncounterChoice;
 import com.renovandelve.game.engine.Faction;
@@ -61,6 +63,7 @@ import com.renovandelve.game.engine.RunStats;
 import com.renovandelve.game.engine.SessionMonster;
 import com.renovandelve.game.engine.ShopStockItem;
 import com.renovandelve.game.engine.SkillSynergies;
+import com.renovandelve.game.engine.SpecialNode;
 import com.renovandelve.game.engine.StatusEffect;
 import com.renovandelve.catalog.repository.ConsumableRepository;
 import com.renovandelve.game.repository.GameConsumableInventoryRepository;
@@ -151,6 +154,10 @@ public class GameEngineServiceImpl implements GameEngineService {
     /** 조우에서 계약서를 내밀 확률 (설정 renovaNDelve.game.contract-offer-chance, 기본 0.25). 테스트에서 0 / 1로 고정한다 */
     @Value("${renovaNDelve.game.contract-offer-chance:" + DemonContract.OFFER_CHANCE + "}")
     double contractOfferChance = DemonContract.OFFER_CHANCE;
+
+    /** 조우에서 특수 노드가 나올 확률 (설정 renovaNDelve.game.special-node-chance, 기본 0.30). 테스트에서 0 / 1로 고정한다 */
+    @Value("${renovaNDelve.game.special-node-chance:" + SpecialNode.OFFER_CHANCE + "}")
+    double specialNodeChance = SpecialNode.OFFER_CHANCE;
     /** 망령 기록에 옮겨 둘 선택 줄 수 */
     private static final int WRAITH_MEMORY_LINES = 3;
     private static final String CHOICE_PREFIX = "[플레이어의 선택]";
@@ -278,6 +285,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             session.setStory(ai.story());
             session.setWraithId(null);
             session.setMonsters(monsters);
+            session.setExtraActionUsed(false); // 새 전투: 각성의 "한 번 더"가 다시 열린다
             session.setChoices(new ArrayList<>());
             gameSessionService.save(session);
 
@@ -289,10 +297,20 @@ public class GameEngineServiceImpl implements GameEngineService {
                 : new Encounter("빛과 그림자가 동시에 당신을 부른다.", List.of());
         List<EncounterChoice> choices = buildEncounterChoices(encounter, gameState);
         String encounterType = "ENCOUNTER";
+        String encounterText = encounter.text();
         // 걸린 계약이 없으면 가끔 마계가 계약서를 내민다 (조항은 숨기고 작은 글씨만 보여 준다)
         if (gameState.demonContract() == null && random.nextDouble() < contractOfferChance) {
             choices = buildContractChoices(gameState);
             encounterType = "CONTRACT";
+            encounterText = "어둠 속에서 붉은 인장이 찍힌 계약서가 펼쳐진다. 서명란 아래, 작은 글씨가 희미하게 빛난다.";
+        } else if (random.nextDouble() < specialNodeChance) {
+            // 계약서가 나오지 않으면 가끔 세력의 특수 노드가 열린다 (걸거나 바칠 것이 없으면 평범한 조우)
+            SpecialOffer special = buildSpecialNode(gameState, session);
+            if (special != null) {
+                choices = special.choices();
+                encounterType = special.node().name();
+                encounterText = special.node().scene();
+            }
         }
 
         session.setPhase(GameSession.PHASE_ENCOUNTER);
@@ -306,9 +324,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setChoices(choices);
         gameSessionService.save(session);
 
-        return encounterNode(session, "CONTRACT".equals(encounterType)
-                ? "어둠 속에서 붉은 인장이 찍힌 계약서가 펼쳐진다. 서명란 아래, 작은 글씨가 희미하게 빛난다."
-                : encounter.text());
+        return encounterNode(session, encounterText);
     }
 
     /* ==================== 전투 ==================== */
@@ -336,14 +352,15 @@ public class GameEngineServiceImpl implements GameEngineService {
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.SKILL_SLOT_NOT_OWNED, request.slotId()));
 
+        FactionForm form = gameState.alignment().form();
+        List<String> log = new ArrayList<>();
         if (!slot.isReady()) {
-            throw new BusinessException(ErrorCode.SKILL_ON_COOLDOWN, slot.getCoolTime());
+            payBloodPrice(form, character, slot, log);
         }
 
         SkillEntity skill = slot.getSkill();
         RelicEffects effects = relicEffects(gameState);
         SkillSynergies synergies = skillSynergies(gameState);
-        List<String> log = new ArrayList<>();
         log.add("[%s] 사용!".formatted(skill.getName()));
 
         int attack = (int) Math.round((character.getAttack() + session.getTempAtkBonus())
@@ -352,6 +369,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         double critChance = BASE_CRIT_CHANCE + effects.getCritBonus() + daggerCritBonus(gameState);
 
         List<SessionMonster> targets = resolveTargets(session, skill, request.targetKeys());
+        long aliveBefore = aliveCount(session);
 
         // 1) 플레이어 공격
         battleService.applyPlayerAttack(skill, attack, critChance,
@@ -373,8 +391,46 @@ public class GameEngineServiceImpl implements GameEngineService {
             return processVictory(gameState, session, character, effects, log);
         }
 
+        // 각성: HP가 절반 이하일 때 적을 쓰러뜨렸으면 반격 전에 한 번 더 (전투마다 한 번)
+        if (form == FactionForm.AWAKENED && !session.isExtraActionUsed() && aliveCount(session) < aliveBefore
+                && character.getCurrentHp() * 2 <= character.getMaxHp()) {
+            session.setExtraActionUsed(true);
+            log.add("각성! 적을 쓰러뜨린 기세로 한 번 더 움직인다");
+            gameSessionService.save(session);
+            return ongoingResult(log, toBattleMonsterDTOs(session.getMonsters()),
+                    statusAssembler.toStatusDTO(gameState), session.getPhase());
+        }
+
         // 3) 몬스터 반격
         return processMonsterCounterattack(gameState, session, character, effects, 1.0, log);
+    }
+
+    /**
+     * 마계화의 피의 대가: 쿨타임이 남은 스킬을 HP를 치르고 쓴다. 마계화가 아니면 예전처럼 거부한다.
+     * HP가 대가보다 적거나 같으면 쓸 수 없다(스스로 쓰러지지 않게).
+     *
+     * @param form      지금 모습
+     * @param character 캐릭터
+     * @param slot      쿨타임이 남은 슬롯
+     * @param log       전투 기록
+     * @throws BusinessException 마계화가 아니거나 HP가 모자라면
+     */
+    private void payBloodPrice(FactionForm form, GameCharacterEntity character, GameSkillSlotEntity slot,
+                               List<String> log) {
+        if (form != FactionForm.FIEND) {
+            throw new BusinessException(ErrorCode.SKILL_ON_COOLDOWN, slot.getCoolTime());
+        }
+        int price = FactionForm.bloodPrice(character.getMaxHp());
+        if (character.getCurrentHp() <= price) {
+            throw new BusinessException(ErrorCode.BLOOD_PRICE_HP_SHORT, price);
+        }
+        character.takeDamage(price);
+        log.add("피의 대가! HP %d만큼 피를 흘려 쿨타임을 무시한다".formatted(price));
+    }
+
+    /** 살아 있는 적의 수 */
+    private static long aliveCount(GameSession session) {
+        return session.getMonsters().stream().filter(SessionMonster::isAlive).count();
     }
 
     /**
@@ -401,6 +457,16 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         if (battleService.isAllMonsterDead(session.getMonsters())) {
             return processVictory(gameState, session, character, effects, log);
+        }
+
+        // 천상화: 공격해 오는 적에게 막아 낸 공격을 되돌린다
+        if (gameState.alignment().form() == FactionForm.SERAPH) {
+            int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus();
+            battleService.reflectGuardedAttacks(session.getMonsters(), defense, effects.getFlatDamageReduction(),
+                    FactionForm.SERAPH_REFLECT_RATIO, log);
+            if (battleService.isAllMonsterDead(session.getMonsters())) {
+                return processVictory(gameState, session, character, effects, log);
+            }
         }
         return processMonsterCounterattack(gameState, session, character, effects, PLAYER_GUARD_MULTIPLIER, log);
     }
@@ -1391,6 +1457,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             log.add("불사조의 깃털이 타오르며 되살아났다! (HP 50% 회복)");
             return true;
         }
+        // 무기 종류 Type을 이미 import했으므로 이름이 같은 소모품 효과 Type은 경로를 붙여 쓴다
         Optional<GameConsumableInventoryEntity> phoenix =
                 gameState.findConsumableByEffect(com.renovandelve.catalog.domain.consumableentity.Type.RESURRECTION);
         if (phoenix.isPresent()) {
@@ -1694,7 +1761,7 @@ public class GameEngineServiceImpl implements GameEngineService {
     /**
      * 조우 선택지 하나를 만든다. 결과(effect, value, refId)는 서버만 알고 화면에는 문구만 보낸다.
      *
-     * @param faction 세력
+     * @param faction 세력 (null이면 어느 세력의 성향도 오르지 않는 선택지)
      * @param label   선택지 문구 (AI가 쓴 것)
      * @param effect  결과 종류
      * @param value   결과 수치
@@ -1703,7 +1770,7 @@ public class GameEngineServiceImpl implements GameEngineService {
      */
     private EncounterChoice choice(Faction faction, String label, String effect, int value, Long refId) {
         EncounterChoice choice = new EncounterChoice();
-        choice.setFaction(faction.name());
+        choice.setFaction(faction == null ? null : faction.name());
         choice.setLabel(label);
         choice.setEffect(effect);
         choice.setValue(value);
@@ -1754,6 +1821,41 @@ public class GameEngineServiceImpl implements GameEngineService {
             }
             case "CONTRACT_REFUSE" -> {
                 return "계약서를 찢지도, 서명하지도 않고 돌아섰다. 붉은 인장이 아쉬운 듯 식어 간다.";
+            }
+            case "GAMBLE_GOLD" -> {
+                int stake = Math.min(gameState.getGold(), Math.abs(choice.getValue()));
+                if (choice.getValue() > 0) {
+                    gameState.gainGold(stake);
+                    return "주사위가 당신 편으로 멈췄다. 딜러가 혀를 차며 금화를 밀어 준다. 골드 +%d.".formatted(stake);
+                }
+                gameState.gainGold(-stake);
+                return "주사위가 등을 돌렸다. 딜러가 판돈을 쓸어 담으며 웃는다. 골드 -%d.".formatted(stake);
+            }
+            case "GAMBLE_BLOOD" -> {
+                character.takeDamage(choice.getValue());
+                if (choice.getRefId() == null || gameState.ownsRelic(choice.getRefId())) {
+                    return "피가 잔을 채웠지만 주사위는 등을 돌렸다. HP -%d.".formatted(choice.getValue());
+                }
+                addRelic(gameState, choice.getRefId());
+                String name = relicRepository.findById(choice.getRefId()).map(RelicEntity::getName).orElse("무언가");
+                return "피가 잔을 채우자 주사위가 멈췄다. HP -%d. 딜러가 [%s]을(를) 내민다.".formatted(choice.getValue(), name);
+            }
+            case "ALTAR_GOLD" -> {
+                int paid = Math.min(gameState.getGold(), choice.getValue());
+                gameState.gainGold(-paid);
+                character.heal(character.getMaxHp());
+                return "금화가 접시 위에서 녹아 빛이 된다. 골드 -%d. 상처가 모두 아물었다.".formatted(paid);
+            }
+            case "ALTAR_RELIC" -> {
+                if (choice.getRefId() == null || !gameState.ownsRelic(choice.getRefId())) {
+                    return "바치려던 유물이 손에 없다. 제단의 빛이 조용히 가라앉는다.";
+                }
+                RelicEntity offered = gameState.removeRelic(choice.getRefId());
+                character.applyMaxHpDelta(SpecialNode.ALTAR_MAX_HP);
+                character.heal(character.getMaxHp());
+                gameState.gainAffinity(Faction.HEAVEN); // 바친 만큼 하늘이 기억한다 (선택으로 오르는 1에 더해)
+                return "[%s]이(가) 빛 속으로 사라졌다. 최대 HP +%d, 상처가 모두 아물었다. 하늘이 이 헌물을 기억한다."
+                        .formatted(offered.getName(), SpecialNode.ALTAR_MAX_HP);
             }
             default -> {
                 return "아무 일도 일어나지 않았다. 다만 무언가가 당신을 지켜보고 있다.";
@@ -1875,6 +1977,109 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setStory("흰 불꽃이 계약서를 삼킨다. 작은 글씨는 끝내 읽히지 않은 채 재가 되었다.");
         gameSessionService.save(session);
         return getView(member);
+    }
+
+    /**
+     * 특수 노드 하나와 그 선택지.
+     *
+     * @param node    특수 노드
+     * @param choices 선택지 (결과는 미리 굴려 숨겨 둔다)
+     */
+    private record SpecialOffer(SpecialNode node, List<EncounterChoice> choices) {
+    }
+
+    /**
+     * 특수 노드를 고른다. 변신한 상태면 숨겨진 방이 먼저 열리고(스테이지마다 한 번), 아니면 도박장과 제단 중 열 수 있는 것 하나.
+     * 걸 것도 바칠 것도 없어 떠나는 선택지만 남으면 열지 않는다.
+     *
+     * @param gameState 게임
+     * @param session   게임 세션
+     * @return 특수 노드, 열 수 있는 것이 없으면 null
+     */
+    private SpecialOffer buildSpecialNode(GameStateEntity gameState, GameSession session) {
+        int stage = gameState.getCurrentStage();
+        List<RelicEntity> relicPool = relicRepository.findByRelicNotOwner(gameState.getGameStateId());
+        FactionForm form = gameState.alignment().form();
+        if (form != null && relicPool.size() >= SpecialNode.HIDDEN_ROOM_RELICS
+                && !Integer.valueOf(stage).equals(session.getHiddenRoomStage())) {
+            session.setHiddenRoomStage(stage);
+            return new SpecialOffer(SpecialNode.HIDDEN_ROOM, buildHiddenRoomChoices(form.faction(), relicPool));
+        }
+        List<SpecialOffer> offers = new ArrayList<>();
+        List<EncounterChoice> gamble = buildGambleChoices(gameState, relicPool);
+        if (gamble.size() > 1) offers.add(new SpecialOffer(SpecialNode.GAMBLE, gamble));
+        List<EncounterChoice> altar = buildAltarChoices(gameState);
+        if (altar.size() > 1) offers.add(new SpecialOffer(SpecialNode.ALTAR, altar));
+        return offers.isEmpty() ? null : offers.get(random.nextInt(offers.size()));
+    }
+
+    /**
+     * 마계의 도박장: 금화 걸기와 피 걸기(마계), 떠나기(인간). 이기고 지는 것은 지금 굴려 둔다.
+     *
+     * @param gameState 게임
+     * @param relicPool 아직 없는 유물
+     * @return 선택지 (걸 것이 없으면 떠나기만)
+     */
+    private List<EncounterChoice> buildGambleChoices(GameStateEntity gameState, List<RelicEntity> relicPool) {
+        List<EncounterChoice> choices = new ArrayList<>();
+        int bet = SpecialNode.gambleBet(gameState.getCurrentStage(), gameState.getGold());
+        if (gameState.getGold() >= SpecialNode.MIN_GOLD_BET) {
+            boolean win = random.nextDouble() < SpecialNode.GAMBLE_WIN_CHANCE;
+            choices.add(choice(Faction.ABYSS, "금화 %d을(를) 걸고 주사위를 던진다".formatted(bet),
+                    "GAMBLE_GOLD", win ? bet : -bet, null));
+        }
+        GameCharacterEntity character = character(gameState);
+        int blood = SpecialNode.bloodBet(character.getMaxHp());
+        if (!relicPool.isEmpty() && character.getCurrentHp() > blood) {
+            Long prize = random.nextDouble() < SpecialNode.GAMBLE_WIN_CHANCE
+                    ? relicPool.get(random.nextInt(relicPool.size())).getRelicId() : null;
+            choices.add(choice(Faction.ABYSS, "피 %d을(를) 잔에 채우고 유물을 노린다".formatted(blood),
+                    "GAMBLE_BLOOD", blood, prize));
+        }
+        choices.add(choice(Faction.HUMAN, "구경만 하고 떠난다", "NOTHING", 0, null));
+        return choices;
+    }
+
+    /**
+     * 천상의 제단: 금화 바치기와 유물 바치기(천상), 지나가기(인간).
+     *
+     * @param gameState 게임
+     * @return 선택지 (바칠 것이 없으면 지나가기만)
+     */
+    private List<EncounterChoice> buildAltarChoices(GameStateEntity gameState) {
+        List<EncounterChoice> choices = new ArrayList<>();
+        int cost = SpecialNode.altarCost(gameState.getCurrentStage());
+        if (gameState.getGold() >= cost) {
+            choices.add(choice(Faction.HEAVEN, "금화 %d을(를) 바치고 상처를 맡긴다".formatted(cost), "ALTAR_GOLD", cost, null));
+        }
+        List<GameRelicInventoryEntity> owned = gameState.getGameRelicInventory();
+        if (!owned.isEmpty()) {
+            RelicEntity relic = owned.get(random.nextInt(owned.size())).getRelic();
+            choices.add(choice(Faction.HEAVEN, "[%s]을(를) 제단에 올린다".formatted(relic.getName()),
+                    "ALTAR_RELIC", 0, relic.getRelicId()));
+        }
+        choices.add(choice(Faction.HUMAN, "고개만 숙이고 지나간다", "NOTHING", 0, null));
+        return choices;
+    }
+
+    /**
+     * 숨겨진 방: 아직 없는 유물 두 점 중 하나(변신한 세력의 방식), 또는 손대지 않고 나오기(인간).
+     *
+     * @param faction   변신한 세력
+     * @param relicPool 아직 없는 유물 (두 점 이상)
+     * @return 선택지
+     */
+    private List<EncounterChoice> buildHiddenRoomChoices(Faction faction, List<RelicEntity> relicPool) {
+        List<RelicEntity> pool = new ArrayList<>(relicPool);
+        Collections.shuffle(pool, random);
+        List<EncounterChoice> choices = new ArrayList<>();
+        for (RelicEntity relic : pool.subList(0, SpecialNode.HIDDEN_ROOM_RELICS)) {
+            choices.add(choice(faction, "[%s]을(를) 집어 든다. %s".formatted(relic.getName(), relic.getEffectDesc()),
+                    "RELIC", 0, relic.getRelicId()));
+        }
+        // 변신한 자의 방에서 떠나는 것은 어느 쪽의 방식도 아니다. 성향이 오르지 않는다
+        choices.add(choice(null, "아무것도 손대지 않고 나온다", "NOTHING", 0, null));
+        return choices;
     }
 
     /**
@@ -2047,6 +2252,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setStory(story);
         session.setWraithId(wraith.getWraithId());
         session.setMonsters(monsters);
+        session.setExtraActionUsed(false); // 새 전투: 각성의 "한 번 더"가 다시 열린다
         session.setChoices(new ArrayList<>());
         gameSessionService.save(session);
         log.info("망령 출현 gameStateId={} wraithId={} stage={} node={}",
@@ -2164,9 +2370,12 @@ public class GameEngineServiceImpl implements GameEngineService {
 
     /** 조우에는 길 효과가 없으므로 path는 비운다. 고른 길이 무시됐다면 그 안내만 싣는다 */
     private NodeDTO encounterNode(GameSession session, String encounterText) {
-        String type = "CONTRACT".equals(session.getNodeType()) ? "CONTRACT" : "ENCOUNTER";
+        String type = session.getNodeType() == null ? "ENCOUNTER" : session.getNodeType(); // 계약서·특수 노드는 그 종류로
+        // 특수 노드의 장면 문구는 서버 템플릿이라, 다시 불러올 때(새로고침) 서사 대신 그 문구를 보낸다
+        SpecialNode special = SpecialNode.find(type);
+        String text = special != null ? special.scene() : encounterText;
         return new NodeDTO(type, session.getStory(), null,
-                new EncounterDTO(encounterText, choiceLabels(session), choiceFactions(session)),
+                new EncounterDTO(text, choiceLabels(session), choiceFactions(session)),
                 null, session.getPathNote(), session.getContractNote());
     }
 

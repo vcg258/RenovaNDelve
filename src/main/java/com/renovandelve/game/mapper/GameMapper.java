@@ -22,12 +22,16 @@ import com.renovandelve.game.dto.response.AlignmentDTO;
 import com.renovandelve.game.dto.response.ContractDTO;
 import com.renovandelve.game.dto.response.GameHistoryDTO;
 import com.renovandelve.game.dto.response.GameSummaryDTO;
+import com.renovandelve.game.dto.response.LastRunDTO;
+import com.renovandelve.game.dto.response.OriginDTO;
 import com.renovandelve.game.dto.response.PactDTO;
 import com.renovandelve.game.dto.response.RunStatsDTO;
 import com.renovandelve.game.dto.response.WraithDTO;
 import com.renovandelve.game.engine.Alignment;
+import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.game.engine.DemonContract;
 import com.renovandelve.game.engine.Faction;
+import com.renovandelve.game.engine.Origin;
 import com.renovandelve.game.engine.Pact;
 import com.renovandelve.game.engine.RunStats;
 import com.renovandelve.game.engine.MonsterIntent;
@@ -46,7 +50,7 @@ import java.util.stream.IntStream;
  * 장비·스킬·유물·소모품 자체는 {@link CatalogMapper}가 옮긴다.
  * DTO의 역참조 필드(gameState, member)는 순환을 막기 위해 비운다.
  */
-@Mapper(config = MapStructConfig.class, uses = CatalogMapper.class)
+@Mapper(config = MapStructConfig.class, uses = CatalogMapper.class, imports = MonsterIntent.class)
 public interface GameMapper {
 
     /**
@@ -107,7 +111,7 @@ public interface GameMapper {
      * @return 화면용 몬스터 (예고가 비어 있으면 공격)
      */
     @Mapping(target = "intent", defaultValue = MonsterIntent.ATTACK)
-    @Mapping(target = "intentAtk", expression = "java(com.renovandelve.game.engine.MonsterIntent.expectedAttack(monster.getIntent(), monster.getAtk()))")
+    @Mapping(target = "intentAtk", expression = "java(MonsterIntent.expectedAttack(monster.getIntent(), monster.getAtk()))")
     BattleMonsterDTO toBattleMonsterDTO(SessionMonster monster);
 
     /**
@@ -184,6 +188,28 @@ public interface GameMapper {
     ContractDTO toContractDTO(DemonContract contract, boolean breakable, int breakCost);
 
     /**
+     * 메인 화면 배경용 마지막 원정의 세력.
+     *
+     * @param faction 마지막으로 끝난 원정에서 기운 세력, 없으면 null
+     * @return 화면용 세력
+     */
+    default LastRunDTO toLastRunDTO(Faction faction) {
+        return new LastRunDTO(faction == null ? null : faction.name());
+    }
+
+    /**
+     * 출신 하나. 잠겨 있어도 이름·효과·조건을 함께 보낸다(다음 목표로 보이게).
+     *
+     * @param origin   출신
+     * @param unlocked 고를 수 있는지
+     * @return 화면용 출신
+     */
+    default OriginDTO toOriginDTO(Origin origin, boolean unlocked) {
+        return new OriginDTO(origin.name(), origin.label(), origin.effect(), origin.condition(),
+                origin.affinityFaction() == null ? null : origin.affinityFaction().name(), origin.budgetBonus(), unlocked);
+    }
+
+    /**
      * 서약 하나. 점수 보너스는 백분율 정수로 보낸다.
      *
      * @param pact 서약
@@ -203,7 +229,17 @@ public interface GameMapper {
         Faction dominant = alignment.dominant();
         return new AlignmentDTO(alignment.heaven(), alignment.abyss(), alignment.human(),
                 dominant == null ? null : dominant.name(), alignment.blessing(),
-                alignment.tier(), alignment.nextTierAt(), factionTable());
+                alignment.tier(), alignment.nextTierAt(), factionTable(), toFormInfo(alignment.form()));
+    }
+
+    /**
+     * 지금 모습.
+     *
+     * @param form 모습, 없으면 null
+     * @return 화면용 모습, 없으면 null
+     */
+    default AlignmentDTO.FormInfo toFormInfo(FactionForm form) {
+        return form == null ? null : new AlignmentDTO.FormInfo(form.name(), form.label(), form.rule());
     }
 
     /** @return 세 세력의 경향, 단계별 가호, 헌신 보상 (규칙 상수에서 만든다) */
@@ -215,7 +251,9 @@ public interface GameMapper {
                                         Alignment.blessingText(faction, tier)))
                                 .toList(),
                         "성향 %d를 넘긴 뒤에는 고를 때마다 %s".formatted(Alignment.TIER_THRESHOLDS[Alignment.MAX_TIER - 1],
-                                Alignment.devotionText(faction))))
+                                Alignment.devotionText(faction)),
+                        "성향 %d에 닿으면 %s: %s".formatted(Alignment.TIER_THRESHOLDS[FactionForm.FORM_TIER - 1],
+                                FactionForm.of(faction).label(), FactionForm.of(faction).rule())))
                 .toList();
     }
 }
