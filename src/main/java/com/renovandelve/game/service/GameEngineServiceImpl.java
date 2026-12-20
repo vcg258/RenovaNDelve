@@ -238,7 +238,6 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         gameState.moveToNextNode();
         session.setContractNote(tickDebt(gameState));
-        gameStateRepository.save(gameState);
 
         int stage = gameState.getCurrentStage();
         int node = gameState.getCurrentNodeId() == null ? 1 : gameState.getCurrentNodeId().intValue();
@@ -547,7 +546,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setMonsters(new ArrayList<>());
         session.setPhase(GameSession.PHASE_EXPLORE);
         gameSessionService.save(session);
-        gameStateRepository.save(gameState);
 
         return fledResult(log, statusAssembler.toStatusDTO(gameState), session.getPhase());
     }
@@ -652,7 +650,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         invalidatePrefetchedNode(gameState);
 
         gameState.gainScore(10 * gameState.getCurrentStage());
-        gameStateRepository.save(gameState);
 
         // 플레이어가 인카운터 피해로 사망할 수도 있다
         if (character.getCurrentHp() <= 0 && !tryRevive(gameState, character, new ArrayList<>())) {
@@ -779,7 +776,6 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         // 비용은 서버가 계산한다. 골드가 부족하면 deductGold가 예외를 던지고 재고는 그대로 남는다.
         gameState.deductGold(rerollCost(gameState, session));
-        gameStateRepository.save(gameState);
 
         session.setShop(shopService.generateStock(gameState));
         session.setShopRerolls(session.getShopRerolls() + 1);
@@ -900,7 +896,6 @@ public class GameEngineServiceImpl implements GameEngineService {
             default -> throw new BusinessException(ErrorCode.INVALID_REQUEST, "알 수 없는 선택입니다: " + choiceValue);
         }
 
-        gameStateRepository.save(gameState);
         session.setStory(story);
         session.setPhase(GameSession.PHASE_EXPLORE);
         gameSessionService.save(session);
@@ -1453,7 +1448,6 @@ public class GameEngineServiceImpl implements GameEngineService {
     private boolean tryRevive(GameStateEntity gameState, GameCharacterEntity character, List<String> log) {
         if (Boolean.TRUE.equals(gameState.getHasPhoenix())) {
             gameState.consumePhoenix();
-            gameStateRepository.save(gameState);
             character.revive();
             log.add("불사조의 깃털이 타오르며 되살아났다! (HP 50% 회복)");
             return true;
@@ -1569,7 +1563,6 @@ public class GameEngineServiceImpl implements GameEngineService {
             log.add(endingLine(gameState.alignment()));
             remember(gameState, "[모험의 결말] 악마화된 왕을 쓰러뜨렸다. " + endingLine(gameState.alignment()));
             gameSessionService.save(session);
-            gameStateRepository.save(gameState);
             return clearedResult(log, toBattleMonsterDTOs(session.getMonsters()),
                     statusAssembler.toStatusDTO(gameState), session.getPhase());
         }
@@ -1595,7 +1588,6 @@ public class GameEngineServiceImpl implements GameEngineService {
             session.setShop(shopService.generateStock(gameState));
             session.setShopRerolls(0);
             gameSessionService.save(session);
-            gameStateRepository.save(gameState);
             return wonResult(log, toBattleMonsterDTOs(session.getMonsters()),
                     statusAssembler.toStatusDTO(gameState), null, session.getPhase());
         }
@@ -1616,7 +1608,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setPathNote(null);
         session.setPhase(GameSession.PHASE_REWARD);
         gameSessionService.save(session);
-        gameStateRepository.save(gameState);
 
         return wonResult(log, toBattleMonsterDTOs(session.getMonsters()),
                 statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward()), session.getPhase());
@@ -1697,7 +1688,6 @@ public class GameEngineServiceImpl implements GameEngineService {
             }
             case RESURRECTION -> {
                 gameState.obtainPhoenix();
-                gameStateRepository.save(gameState);
                 log.add("%s%s 은은하게 빛난다. 죽음이 찾아와도 한 번은 되살아난다."
                         .formatted(consumable.getName(), Josa.iGa(consumable.getName())));
             }
@@ -1975,7 +1965,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         GameSession session = gameSessionService.getOrCreate(gameState.getGameStateId());
         requirePhase(session, GameSession.PHASE_EXPLORE, "탐험 중에만 계약을 파기할 수 있습니다.");
         gameState.breakContract();
-        gameStateRepository.save(gameState);
         remember(gameState, "[플레이어의 선택] 천상의 빛에 금화를 바쳐 마계와 맺은 계약을 불살랐다.");
         session.setStory("흰 불꽃이 계약서를 삼킨다. 작은 글씨는 끝내 읽히지 않은 채 재가 되었다.");
         gameSessionService.save(session);
