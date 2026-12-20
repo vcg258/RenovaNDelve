@@ -1,5 +1,7 @@
 package com.renovandelve.sim;
 
+import java.util.List;
+
 /** 봇 한 판의 결과 */
 class RunResult {
     boolean cleared;
@@ -16,7 +18,7 @@ class RunResult {
     /** 빈틈 찌르기와 재앙의 조율이 동시에 켜진 적이 있음 (배율이 곱으로 겹치는 경우) */
     boolean heavyAndAfflictedTogether;
     /** 원정 중 한 번이라도 켜진 스킬 조합 시너지 이름 */
-    java.util.List<String> skillSynergies = java.util.List.of();
+    List<String> skillSynergies = List.of();
     /** 가호 3단계에 처음 닿은 노드 (지나온 노드 수, 닿지 못했으면 -1) */
     int tier3AtNode = -1;
     /** 변신(가호 2단계)에 닿은 노드, 못 닿았으면 -1 */

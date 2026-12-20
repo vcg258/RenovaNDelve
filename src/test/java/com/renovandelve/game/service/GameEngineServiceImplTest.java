@@ -68,6 +68,9 @@ import org.springframework.ai.chat.messages.Message;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import com.renovandelve.game.engine.Alignment;
+import com.renovandelve.game.engine.Faction;
+import org.mockito.Mockito;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -94,8 +97,8 @@ class GameEngineServiceImplTest {
     private static final long GAME_ID = 7L;
     private static final String CONVERSATION_ID = "game-7";
     /** 변신 기준(2단계)과 3단계 기준. 기준을 바꿔도 테스트가 따라가게 상수에서 읽는다 */
-    private static final int FORM = com.renovandelve.game.engine.Alignment.TIER_THRESHOLDS[com.renovandelve.game.engine.FactionForm.FORM_TIER - 1];
-    private static final int TIER3 = com.renovandelve.game.engine.Alignment.TIER_THRESHOLDS[2];
+    private static final int FORM = Alignment.TIER_THRESHOLDS[FactionForm.FORM_TIER - 1];
+    private static final int TIER3 = Alignment.TIER_THRESHOLDS[2];
 
     @Mock private GameStateRepository gameStateRepository;
     @Mock private MonsterBaseStatusRepository monsterBaseStatusRepository;
@@ -359,7 +362,7 @@ class GameEngineServiceImplTest {
     @DisplayName("3단계를 넘긴 세력을 또 고르면 헌신 보상을 받고, 결과 문구에 드러난다")
     void devotionBeyondThirdTier() {
         GameStateEntity gameState = activeGame(1, 2);
-        for (int i = 0; i < TIER3; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        for (int i = 0; i < TIER3; i++) gameState.gainAffinity(Faction.ABYSS);
         GameCharacterEntity character = gameState.getGameCharacter().get(0);
         session.setPhase(GameSession.PHASE_ENCOUNTER);
         session.setChoices(new ArrayList<>(List.of(choice("HEAVEN", "NOTHING"), choice("ABYSS", "NOTHING"))));
@@ -367,7 +370,7 @@ class GameEngineServiceImplTest {
         var outcome = engine.chooseEncounter(member, new EncounterChoiceRequest(1));
 
         assertThat(gameState.getAbyssAffinity()).isEqualTo(TIER3 + 1);
-        assertThat(character.getAttack()).isEqualTo(10 + com.renovandelve.game.engine.Alignment.DEVOTION_ATTACK);
+        assertThat(character.getAttack()).isEqualTo(10 + Alignment.DEVOTION_ATTACK);
         assertThat(outcome.text()).contains("마계").contains("헌신");
     }
 
@@ -375,7 +378,7 @@ class GameEngineServiceImplTest {
     @DisplayName("3단계에 막 닿는 선택이나 다른 세력을 고른 선택에는 헌신 보상이 없다")
     void noDevotionAtThresholdOrOtherFaction() {
         GameStateEntity gameState = activeGame(1, 2);
-        for (int i = 0; i < TIER3 - 1; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        for (int i = 0; i < TIER3 - 1; i++) gameState.gainAffinity(Faction.ABYSS);
         GameCharacterEntity character = gameState.getGameCharacter().get(0);
         session.setPhase(GameSession.PHASE_ENCOUNTER);
         session.setChoices(new ArrayList<>(List.of(choice("HEAVEN", "NOTHING"), choice("ABYSS", "NOTHING"))));
@@ -1036,7 +1039,7 @@ class GameEngineServiceImplTest {
 
         assertThatThrownBy(() -> engine.breakContract(member)).isInstanceOf(BusinessException.class);
 
-        for (int i = 0; i < 3; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.HEAVEN);
+        for (int i = 0; i < 3; i++) gameState.gainAffinity(Faction.HEAVEN);
         engine.breakContract(member);
 
         assertThat(gameState.demonContract()).isNull();
@@ -1106,7 +1109,7 @@ class GameEngineServiceImplTest {
         session.setPhase(GameSession.PHASE_BATTLE);
         session.setMonsters(new ArrayList<>(List.of(foe)));
         // 공격 대신 피해 100을 그대로 준다
-        org.mockito.Mockito.doAnswer(inv -> { foe.damage(100); return null; })
+        Mockito.doAnswer(inv -> { foe.damage(100); return null; })
                 .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any());
 
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
@@ -1202,7 +1205,7 @@ class GameEngineServiceImplTest {
         second.setCurrentHp(40);
         session.getMonsters().add(second);
         SessionMonster first = session.getMonsters().get(0);
-        org.mockito.Mockito.doAnswer(inv -> { first.setCurrentHp(0); return null; })
+        Mockito.doAnswer(inv -> { first.setCurrentHp(0); return null; })
                 .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any());
         return first;
     }
@@ -1441,7 +1444,7 @@ class GameEngineServiceImplTest {
     @DisplayName("숨겨진 방: 변신한 상태면 먼저 열리고, 안 가진 유물 두 개 중 하나를 변신한 세력으로 고른다")
     void hiddenRoomOpensForTheTransformed() {
         GameStateEntity gameState = activeGame(2, 1);
-        for (int i = 0; i < FORM; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        for (int i = 0; i < FORM; i++) gameState.gainAffinity(Faction.ABYSS);
         gameState.gainGold(200);
         when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b"), relic(3L, "c")));
         specialEncounterAhead();
@@ -1460,7 +1463,7 @@ class GameEngineServiceImplTest {
     @DisplayName("숨겨진 방에서 떠나면 어떤 세력의 성향도 오르지 않는다")
     void hiddenRoomLeaveGainsNoAffinity() {
         GameStateEntity gameState = activeGame(2, 1);
-        for (int i = 0; i < FORM; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        for (int i = 0; i < FORM; i++) gameState.gainAffinity(Faction.ABYSS);
         gameState.gainGold(200);
         when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b"), relic(3L, "c")));
         specialEncounterAhead();
@@ -1477,7 +1480,7 @@ class GameEngineServiceImplTest {
     @DisplayName("숨겨진 방은 스테이지마다 한 번만 열린다")
     void hiddenRoomOncePerStage() {
         GameStateEntity gameState = activeGame(2, 1);
-        for (int i = 0; i < FORM; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        for (int i = 0; i < FORM; i++) gameState.gainAffinity(Faction.ABYSS);
         gameState.gainGold(200);
         when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b")));
         session.setHiddenRoomStage(2);

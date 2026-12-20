@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.time.LocalDateTime;
 
 public interface GameStateRepository extends JpaRepository<GameStateEntity, Long> {
     // 진행 중인 게임 조회
@@ -34,7 +35,7 @@ public interface GameStateRepository extends JpaRepository<GameStateEntity, Long
     @Query("SELECT g.member.memberId AS memberId, SUM(g.heavenAffinity) AS heaven, SUM(g.abyssAffinity) AS abyss, "
             + "SUM(g.humanAffinity) AS human "
             + "FROM GameStateEntity g WHERE g.createdAt >= :since GROUP BY g.member.memberId")
-    List<AffinitySumRow> sumAffinityByMemberSince(@Param("since") java.time.LocalDateTime since);
+    List<AffinitySumRow> sumAffinityByMemberSince(@Param("since") LocalDateTime since);
 
     // 원정 준비의 목표: 이 회원이 클리어한 적 있는 난이도
     @Query("SELECT DISTINCT g.difficulty FROM GameStateEntity g WHERE g.member.memberId = :memberId AND g.result = 'CLEAR'")
@@ -56,7 +57,7 @@ public interface GameStateRepository extends JpaRepository<GameStateEntity, Long
             + "g.result AS result, g.isActive AS isActive, g.createdAt AS createdAt, g.updatedAt AS updatedAt, "
             + "g.score AS score, g.gold AS gold "
             + "FROM GameStateEntity g WHERE g.createdAt >= :since OR g.updatedAt >= :since")
-    List<GameStatRow> findStatRowsSince(@Param("since") java.time.LocalDateTime since);
+    List<GameStatRow> findStatRowsSince(@Param("since") LocalDateTime since);
 
     /** 결과별 원정 수 (CLEAR / DEFEAT / ABANDON) */
     long countByResult(String result);

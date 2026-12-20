@@ -1457,6 +1457,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             log.add("불사조의 깃털이 타오르며 되살아났다! (HP 50% 회복)");
             return true;
         }
+        // 무기 종류 Type을 이미 import했으므로 이름이 같은 소모품 효과 Type은 경로를 붙여 쓴다
         Optional<GameConsumableInventoryEntity> phoenix =
                 gameState.findConsumableByEffect(com.renovandelve.catalog.domain.consumableentity.Type.RESURRECTION);
         if (phoenix.isPresent()) {

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import com.renovandelve.game.engine.Pact;
 
 /**
  * 게임 종료 후 AI 런 회고.
@@ -113,7 +114,7 @@ public class RunReviewService {
                 gameState.getCurrentNodeId() == null ? 0 : gameState.getCurrentNodeId()));
         sb.append("- 최종 점수 %d, 남은 골드 %d\n".formatted(gameState.getScore(), gameState.getGold()));
         sb.append("- 스스로 건 서약: ").append(gameState.getPacts() == null ? "없음"
-                : String.join(", ", com.renovandelve.game.engine.Pact.titles(com.renovandelve.game.engine.Pact.parse(gameState.getPacts())))).append('\n');
+                : String.join(", ", Pact.titles(Pact.parse(gameState.getPacts())))).append('\n');
         sb.append("- 성향(조우에서 택한 방식의 횟수): ").append(gameState.alignment().describe()).append('\n');
 
         GameCharacterEntity character = gameState.getGameCharacter() == null ? null

@@ -124,4 +124,46 @@ class CodingConventionTest {
         }
         assertThat(violations).as("메서드 아래에 있는 필드").isEmpty();
     }
+
+    /** 테스트 소스 */
+    private static final Path TEST = Path.of("src/test/java/com/renovandelve");
+    /** 본문에서 패키지 경로를 붙여 쓴 타입 (예: java.util.List, com.renovandelve.game.engine.Faction) */
+    private static final Pattern QUALIFIED_TYPE = Pattern.compile("(?<![\\w.])(?:java|javax|jakarta|org|com)\\.(?:[a-z]\\w*\\.)+[A-Z]\\w*");
+    /** 문자열 리터럴. JPQL의 enum 상수처럼 경로를 꼭 써야 하는 곳이 문자열 안에 있다 */
+    private static final Pattern STRING_LITERAL = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"");
+
+    @Test
+    @DisplayName("타입은 import하고 본문에서는 이름만 쓴다 (이름이 같은 다른 타입을 이미 import한 경우만 경로를 쓴다)")
+    void typesAreImportedNotQualified() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Path root : List.of(MAIN, TEST)) {
+            try (Stream<Path> files = Files.walk(root)) {
+                for (Path file : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                    List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+                    List<String> imports = lines.stream().filter(l -> l.startsWith("import ") && !l.startsWith("import static "))
+                            .map(l -> l.substring("import ".length(), l.length() - 1).trim()).toList();
+                    for (int i = 0; i < lines.size(); i++) {
+                        String trimmed = lines.get(i).trim();
+                        if (trimmed.startsWith("import ") || trimmed.startsWith("package ")
+                                || trimmed.startsWith("*") || trimmed.startsWith("/")) continue;
+                        String code = STRING_LITERAL.matcher(trimmed).replaceAll("\"\"");
+                        int comment = code.indexOf("//");
+                        if (comment >= 0) code = code.substring(0, comment);
+                        boolean qualifiedWithoutReason = QUALIFIED_TYPE.matcher(code).results()
+                                .map(m -> m.group())
+                                .anyMatch(fq -> imports.stream().noneMatch(imp -> !imp.equals(fq) && simpleName(imp).equals(simpleName(fq))));
+                        if (qualifiedWithoutReason) {
+                            violations.add(root.relativize(file) + ":" + (i + 1) + "  " + trimmed);
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(violations).as("경로를 붙여 쓴 타입").isEmpty();
+    }
+
+    /** 패키지 경로를 뗀 타입 이름 */
+    private static String simpleName(String qualified) {
+        return qualified.substring(qualified.lastIndexOf('.') + 1);
+    }
 }

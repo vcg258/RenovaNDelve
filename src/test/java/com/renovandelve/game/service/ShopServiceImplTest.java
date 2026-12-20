@@ -25,6 +25,9 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.util.List;
+import com.renovandelve.catalog.domain.relicentity.RelicEntity;
+import com.renovandelve.game.domain.GameRelicInventoryEntity;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -101,7 +104,7 @@ class ShopServiceImplTest {
     @DisplayName("진열품은 등급을 싣고, 영웅 장비는 스테이지 1보다 스테이지 5에서 훨씬 자주 나온다")
     void rarityDependsOnStage() {
         WeaponEntity epic = WeaponEntity.builder().weaponId(10L).name("멸망").atkBonus(20).rarity(Rarity.EPIC).build();
-        List<WeaponEntity> weapons = new java.util.ArrayList<>(List.of(epic));
+        List<WeaponEntity> weapons = new ArrayList<>(List.of(epic));
         for (long id = 11; id < 14; id++) {
             weapons.add(WeaponEntity.builder().weaponId(id).name("흔한 검 " + id).atkBonus(3).rarity(Rarity.COMMON).build());
         }
@@ -122,9 +125,9 @@ class ShopServiceImplTest {
         int before = shopService.generateStock(gameState).stream()
                 .filter(i -> i.getItemType().equals("HELMET")).findFirst().orElseThrow().getPrice();
 
-        com.renovandelve.catalog.domain.relicentity.RelicEntity ring =
-                com.renovandelve.catalog.domain.relicentity.RelicEntity.builder().relicId(9L).name("상인의 반지").build();
-        com.renovandelve.game.domain.GameRelicInventoryEntity slot = mock(com.renovandelve.game.domain.GameRelicInventoryEntity.class);
+        RelicEntity ring =
+                RelicEntity.builder().relicId(9L).name("상인의 반지").build();
+        GameRelicInventoryEntity slot = mock(GameRelicInventoryEntity.class);
         when(slot.getRelic()).thenReturn(ring);
         when(gameState.getGameRelicInventory()).thenReturn(List.of(slot));
         int after = shopService.generateStock(gameState).stream()

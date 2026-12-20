@@ -2,6 +2,7 @@ package com.renovandelve.sim;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.ToIntFunction;
 
 /** 난이도·봇 조합 하나의 결과 요약 (보고서 한 줄) */
 record Summary(String key, List<RunResult> runs) {
@@ -91,12 +92,12 @@ record Summary(String key, List<RunResult> runs) {
                 percentile(ok, r -> r.formAtNode, 0.5));
     }
 
-    private static String percentiles(List<RunResult> runs, java.util.function.ToIntFunction<RunResult> node) {
+    private static String percentiles(List<RunResult> runs, ToIntFunction<RunResult> node) {
         return "%s / %s / %s".formatted(percentile(runs, node, 0.1), percentile(runs, node, 0.25), percentile(runs, node, 0.5));
     }
 
     /** 닿지 않은 판(-1)은 가장 늦은 쪽에 둔다. 그 자리에 걸리면 "-" */
-    private static String percentile(List<RunResult> runs, java.util.function.ToIntFunction<RunResult> node, double q) {
+    private static String percentile(List<RunResult> runs, ToIntFunction<RunResult> node, double q) {
         if (runs.isEmpty()) return "-";
         int[] sorted = runs.stream().mapToInt(node).map(v -> v < 0 ? Integer.MAX_VALUE : v).sorted().toArray();
         int v = sorted[(int) Math.min(sorted.length - 1, Math.floor(q * sorted.length))];

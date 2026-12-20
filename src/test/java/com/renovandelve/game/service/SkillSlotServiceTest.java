@@ -20,6 +20,9 @@ import org.mockito.quality.Strictness;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import com.renovandelve.collection.service.CollectionService;
+import com.renovandelve.member.domain.MemberEntity;
+import org.mockito.Mockito;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,7 +42,7 @@ class SkillSlotServiceTest {
 
     @Mock private GameSkillSlotRepository gameSkillSlotRepository;
     @Mock private SkillRepository skillRepository;
-    @Mock private com.renovandelve.collection.service.CollectionService collectionService;
+    @Mock private CollectionService collectionService;
     @InjectMocks private SkillSlotService skillSlotService;
 
     private SkillEntity newSkill;
@@ -209,7 +212,7 @@ class SkillSlotServiceTest {
     @Test
     @DisplayName("스킬을 배우는 순간 도감 등록을 맡긴다 (원정 도중 교체한 스킬도 남는다). 중복 판단은 CollectionService가 한다")
     void learningRegistersInCollection() {
-        com.renovandelve.member.domain.MemberEntity member = org.mockito.Mockito.mock(com.renovandelve.member.domain.MemberEntity.class);
+        MemberEntity member = Mockito.mock(MemberEntity.class);
         GameStateEntity game = GameStateEntity.builder().gameStateId(7L).member(member)
                 .gameSkillSlot(new ArrayList<>(gameWithSkills(2).getGameSkillSlot())).build();
 

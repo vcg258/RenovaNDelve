@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.data.redis.core.ScanOptions;
 
 /**
  * 로그인 시도 횟수 제한 (무차별 대입 공격 방어).
@@ -80,7 +81,7 @@ public class LoginAttemptService {
      */
     public void clearAccount(String loginId) {
         if (loginId == null || loginId.isBlank()) return;
-        var options = org.springframework.data.redis.core.ScanOptions.scanOptions()
+        var options = ScanOptions.scanOptions()
                 .match(KEY_PREFIX + loginId + "|*").count(100).build();
         List<String> keys = new ArrayList<>();
         try (var cursor = redisTemplate.scan(options)) {

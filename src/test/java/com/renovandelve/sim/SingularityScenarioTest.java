@@ -54,6 +54,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.Comparator;
+import org.mockito.ArgumentMatchers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -448,7 +450,7 @@ class SingularityScenarioTest {
         dieInBattle(member);
         engine.getRunReview(member);
         verify(runReviewService).review(any(), any(), anyBoolean(),
-                org.mockito.ArgumentMatchers.argThat(previous -> previous != null && previous.stream()
+                ArgumentMatchers.argThat(previous -> previous != null && previous.stream()
                         .anyMatch(p -> p.contains("무너진 정문"))), anyList());
         assertThat(chronicleChapterRepository.findByMemberIdOrderByChapterNoAsc(member.getMemberId()))
                 .extracting(ChronicleChapterEntity::getChapterNo).containsExactly(1, 2);
@@ -562,7 +564,7 @@ class SingularityScenarioTest {
         var options = gameStateService.getSetupOptions(member);
         return options.relics().stream()
                 .filter(r -> !options.locked().relics().contains(r.relicId()))
-                .min(java.util.Comparator.comparingInt(r -> r.scoreCost())).orElseThrow().relicId();
+                .min(Comparator.comparingInt(r -> r.scoreCost())).orElseThrow().relicId();
     }
 
     private GameSession session(GameStateEntity game) {

@@ -22,6 +22,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
+import org.assertj.core.api.Assertions;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -84,9 +86,9 @@ class MemberContactTest {
     @DisplayName("가입: 확인과 저장 사이에 같은 값으로 먼저 가입돼 DB 제약에 걸리면 400용 예외로 바꾼다")
     void signupRaceBecomesBadRequest() {
         when(memberRepository.save(any(MemberEntity.class)))
-                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_member_email"));
+                .thenThrow(new DataIntegrityViolationException("uk_member_email"));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> memberService.signup(signup("김용사", "hero@example.com")))
+        Assertions.assertThatThrownBy(() -> memberService.signup(signup("김용사", "hero@example.com")))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("이미 사용 중");
     }

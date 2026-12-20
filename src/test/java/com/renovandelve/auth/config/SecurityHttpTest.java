@@ -24,6 +24,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import com.renovandelve.game.service.GameAnalyticsService;
+import com.renovandelve.member.service.ActivityService;
+import java.util.Map;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -62,8 +66,8 @@ class SecurityHttpTest {
     @MockitoBean private RateLimitService rateLimitService;
     @MockitoBean private TokenRevocationService tokenRevocationService;
     @MockitoBean private LoginSessionService loginSessionService;
-    @MockitoBean private com.renovandelve.game.service.GameAnalyticsService gameAnalyticsService;
-    @MockitoBean private com.renovandelve.member.service.ActivityService activityService;
+    @MockitoBean private GameAnalyticsService gameAnalyticsService;
+    @MockitoBean private ActivityService activityService;
 
     @BeforeEach
     void currentSession() {
@@ -108,7 +112,7 @@ class SecurityHttpTest {
     @DisplayName("다른 키로 서명한 토큰은 거부한다 (403)")
     void foreignSignatureIsRejected() throws Exception {
         JwtUtil other = new JwtUtil();
-        org.springframework.test.util.ReflectionTestUtils.setField(other, "key", "another-secret-key-0123456789abcdef-another");
+        ReflectionTestUtils.setField(other, "key", "another-secret-key-0123456789abcdef-another");
         String forged = other.generateToken(TokenClaims.access(1L, "tester", "ADMIN", "sid-1"), 5);
         mockMvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + forged))
                 .andExpect(status().isForbidden());
@@ -117,7 +121,7 @@ class SecurityHttpTest {
     @Test
     @DisplayName("memberId 클레임이 없는 이전 토큰은 만료로 거부해 재발급을 거치게 한다 (403)")
     void tokenWithoutMemberIdIsRejected() throws Exception {
-        String legacy = jwtUtil.generateToken(java.util.Map.of(
+        String legacy = jwtUtil.generateToken(Map.of(
                 TokenClaims.LOGIN_ID, "tester", TokenClaims.ROLE, "ADMIN", TokenClaims.TYPE, TokenClaims.TYPE_ACCESS), 5);
         mockMvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + legacy))
                 .andExpect(status().isForbidden());

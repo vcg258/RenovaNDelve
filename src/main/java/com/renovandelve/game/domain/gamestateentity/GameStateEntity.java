@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import com.renovandelve.catalog.domain.consumableentity.Type;
 
 @Getter
 @Entity
@@ -618,7 +619,7 @@ public class GameStateEntity { //제외
      * @return 가장 먼저 얻은 해당 소모품, 없으면 빈 값
      */
     public Optional<GameConsumableInventoryEntity> findConsumableByEffect(
-            com.renovandelve.catalog.domain.consumableentity.Type effectType) {
+            Type effectType) {
         return gameConsumableInventory.stream()
                 .filter(inventory -> inventory.getConsumable().getEffectType() == effectType)
                 .findFirst();
