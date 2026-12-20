@@ -15,6 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ServerSideNumbersTest {
 
+    private static final int FORM = Alignment.TIER_THRESHOLDS[FactionForm.FORM_TIER - 1];
+
     private final GameMapper gameMapper = new GameMapperImpl(new CatalogMapperImpl());
 
     @Test
@@ -54,12 +56,12 @@ class ServerSideNumbersTest {
     @Test
     @DisplayName("변신: 성향 응답에 지금 모습과 규칙이 담기고, 아니면 비어 있다")
     void alignmentCarriesForm() {
-        var fiend = gameMapper.toAlignmentDTO(new Alignment(0, 7, 0)).form();
+        var fiend = gameMapper.toAlignmentDTO(new Alignment(0, FORM, 0)).form();
         assertThat(fiend.code()).isEqualTo("FIEND");
         assertThat(fiend.label()).isEqualTo("마계화");
         assertThat(fiend.rule()).isEqualTo(FactionForm.FIEND.rule());
 
-        assertThat(gameMapper.toAlignmentDTO(new Alignment(0, 6, 0)).form()).isNull();
+        assertThat(gameMapper.toAlignmentDTO(new Alignment(0, FORM - 1, 0)).form()).isNull();
     }
 
     @Test
@@ -67,6 +69,6 @@ class ServerSideNumbersTest {
     void factionTableCarriesForm() {
         var heaven = gameMapper.toAlignmentDTO(new Alignment(0, 0, 0)).factions().get(0);
 
-        assertThat(heaven.form()).contains("성향 7").contains("천상화").contains(FactionForm.SERAPH.rule());
+        assertThat(heaven.form()).contains("성향 " + FORM).contains("천상화").contains(FactionForm.SERAPH.rule());
     }
 }

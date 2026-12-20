@@ -93,6 +93,9 @@ class GameEngineServiceImplTest {
 
     private static final long GAME_ID = 7L;
     private static final String CONVERSATION_ID = "game-7";
+    /** 변신 기준(2단계)과 3단계 기준. 기준을 바꿔도 테스트가 따라가게 상수에서 읽는다 */
+    private static final int FORM = com.renovandelve.game.engine.Alignment.TIER_THRESHOLDS[com.renovandelve.game.engine.FactionForm.FORM_TIER - 1];
+    private static final int TIER3 = com.renovandelve.game.engine.Alignment.TIER_THRESHOLDS[2];
 
     @Mock private GameStateRepository gameStateRepository;
     @Mock private MonsterBaseStatusRepository monsterBaseStatusRepository;
@@ -356,14 +359,14 @@ class GameEngineServiceImplTest {
     @DisplayName("3단계를 넘긴 세력을 또 고르면 헌신 보상을 받고, 결과 문구에 드러난다")
     void devotionBeyondThirdTier() {
         GameStateEntity gameState = activeGame(1, 2);
-        for (int i = 0; i < 12; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        for (int i = 0; i < TIER3; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
         GameCharacterEntity character = gameState.getGameCharacter().get(0);
         session.setPhase(GameSession.PHASE_ENCOUNTER);
         session.setChoices(new ArrayList<>(List.of(choice("HEAVEN", "NOTHING"), choice("ABYSS", "NOTHING"))));
 
         var outcome = engine.chooseEncounter(member, new EncounterChoiceRequest(1));
 
-        assertThat(gameState.getAbyssAffinity()).isEqualTo(13);
+        assertThat(gameState.getAbyssAffinity()).isEqualTo(TIER3 + 1);
         assertThat(character.getAttack()).isEqualTo(10 + com.renovandelve.game.engine.Alignment.DEVOTION_ATTACK);
         assertThat(outcome.text()).contains("마계").contains("헌신");
     }
@@ -372,12 +375,12 @@ class GameEngineServiceImplTest {
     @DisplayName("3단계에 막 닿는 선택이나 다른 세력을 고른 선택에는 헌신 보상이 없다")
     void noDevotionAtThresholdOrOtherFaction() {
         GameStateEntity gameState = activeGame(1, 2);
-        for (int i = 0; i < 11; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        for (int i = 0; i < TIER3 - 1; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
         GameCharacterEntity character = gameState.getGameCharacter().get(0);
         session.setPhase(GameSession.PHASE_ENCOUNTER);
         session.setChoices(new ArrayList<>(List.of(choice("HEAVEN", "NOTHING"), choice("ABYSS", "NOTHING"))));
 
-        var reached = engine.chooseEncounter(member, new EncounterChoiceRequest(1)); // 11 → 12: 3단계 도달
+        var reached = engine.chooseEncounter(member, new EncounterChoiceRequest(1)); // 3단계에 막 닿는 선택
 
         assertThat(character.getAttack()).isEqualTo(10);
         assertThat(reached.text()).doesNotContain("헌신");
@@ -550,11 +553,11 @@ class GameEngineServiceImplTest {
         winBattleOn("SAFE");
         assertThat(session.getReward().getRelicIds()).hasSize(1);
 
-        // 같은 전투를 마계 성향 12(3단계)로 다시 치른다
+        // 같은 전투를 마계 3단계로 다시 치른다
         GameCharacterEntity character = GameCharacterEntity.builder().currentHp(50).maxHp(50).attack(10).defense(3).build();
         SkillEntity skill = SkillEntity.builder().skillId(1L).name("기본 공격").target(Target.EnemySingle).build();
         GameStateEntity abyss = GameStateEntity.builder()
-                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L).abyssAffinity(12)
+                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L).abyssAffinity(TIER3)
                 .gameCharacter(new ArrayList<>(List.of(character)))
                 .gameSkillSlot(new ArrayList<>(List.of(
                         GameSkillSlotEntity.builder().slotId(1L).slotIndex(0).skill(skill).build())))
@@ -1091,7 +1094,7 @@ class GameEngineServiceImplTest {
         GameCharacterEntity character = GameCharacterEntity.builder().currentHp(20).maxHp(50).attack(10).defense(3).build();
         SkillEntity skill = SkillEntity.builder().skillId(1L).name("기본 공격").target(Target.EnemySingle).build();
         GameStateEntity abyss = GameStateEntity.builder()
-                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L).abyssAffinity(12) // 3단계: 4%
+                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L).abyssAffinity(TIER3) // 3단계: 4%
                 .gameCharacter(new ArrayList<>(List.of(character)))
                 .gameSkillSlot(new ArrayList<>(List.of(GameSkillSlotEntity.builder().slotId(1L).slotIndex(0).skill(skill).build())))
                 .build();
@@ -1126,7 +1129,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("천상화: 방어 태세에서 공격해 오는 적에게 피해를 되돌린 뒤 공격을 받는다")
     void seraphGuardReflects() {
-        formBattle(7, 0, 0, 0);
+        formBattle(FORM, 0, 0, 0);
 
         engine.guard(member);
 
@@ -1137,7 +1140,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("천상화가 아니면 방어 태세는 되돌리지 않는다")
     void guardWithoutSeraphDoesNotReflect() {
-        formBattle(6, 0, 0, 0);
+        formBattle(FORM - 1, 0, 0, 0);
 
         engine.guard(member);
 
@@ -1147,7 +1150,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("천상화 반사로 적이 모두 쓰러지면 공격을 받지 않고 승리한다")
     void seraphReflectCanWin() {
-        formBattle(7, 0, 0, 0);
+        formBattle(FORM, 0, 0, 0);
         when(battleService.isAllMonsterDead(any())).thenReturn(false, true);
 
         TurnResultDTO result = engine.guard(member);
@@ -1159,7 +1162,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("마계화: 쿨타임이 남은 스킬도 최대 HP의 10%를 치르고 쓴다")
     void fiendPaysBloodPrice() {
-        GameStateEntity gameState = formBattle(0, 7, 0, 2);
+        GameStateEntity gameState = formBattle(0, FORM, 0, 2);
 
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
@@ -1172,7 +1175,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("마계화라도 HP가 대가보다 적거나 같으면 쿨타임 스킬을 쓸 수 없다")
     void fiendCannotPayWithLastBlood() {
-        GameStateEntity gameState = formBattle(0, 7, 0, 2);
+        GameStateEntity gameState = formBattle(0, FORM, 0, 2);
         gameState.getGameCharacter().get(0).takeDamage(47); // HP 3 = 대가 3
 
         assertThatThrownBy(() -> engine.useSkill(member, new SkillUseRequest(1L, List.of())))
@@ -1184,7 +1187,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("마계화가 아니면 쿨타임 스킬은 예전처럼 거부된다")
     void cooldownStillBlocksOthers() {
-        formBattle(0, 6, 0, 2);
+        formBattle(0, FORM - 1, 0, 2);
 
         assertThatThrownBy(() -> engine.useSkill(member, new SkillUseRequest(1L, List.of())))
                 .isInstanceOf(BusinessException.class)
@@ -1207,7 +1210,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("각성: HP가 절반 이하일 때 적을 쓰러뜨리면 적이 반격하기 전에 한 번 더 행동한다")
     void awakenedActsAgainAfterKill() {
-        GameStateEntity gameState = formBattle(0, 0, 7, 0);
+        GameStateEntity gameState = formBattle(0, 0, FORM, 0);
         gameState.getGameCharacter().get(0).takeDamage(25); // HP 25/50 = 절반
         killOnHit();
 
@@ -1223,7 +1226,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("각성이라도 HP가 절반보다 많으면 한 번 더는 없다 (2026-12-18: 어려움에서 클리어율이 16%p 올랐다)")
     void awakenedNeedsHalfHp() {
-        GameStateEntity gameState = formBattle(0, 0, 7, 0);
+        GameStateEntity gameState = formBattle(0, 0, FORM, 0);
         gameState.getGameCharacter().get(0).takeDamage(24); // HP 26/50
         killOnHit();
 
@@ -1236,7 +1239,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("각성의 한 번 더는 전투마다 한 번이다 (2026-12-18: 턴마다 한 번이면 클리어율이 10%p 넘게 올랐다)")
     void awakenedOncePerBattle() {
-        GameStateEntity gameState = formBattle(0, 0, 7, 0);
+        GameStateEntity gameState = formBattle(0, 0, FORM, 0);
         gameState.getGameCharacter().get(0).takeDamage(25);
         killOnHit();
         session.setExtraActionUsed(true);
@@ -1264,7 +1267,7 @@ class GameEngineServiceImplTest {
     @Test
     @DisplayName("각성이 아니면 적을 쓰러뜨려도 반격을 받는다")
     void killWithoutAwakeningIsCountered() {
-        formBattle(0, 0, 6, 0);
+        formBattle(0, 0, FORM - 1, 0);
         killOnHit();
 
         engine.useSkill(member, new SkillUseRequest(1L, List.of()));
@@ -1438,7 +1441,7 @@ class GameEngineServiceImplTest {
     @DisplayName("숨겨진 방: 변신한 상태면 먼저 열리고, 안 가진 유물 두 개 중 하나를 변신한 세력으로 고른다")
     void hiddenRoomOpensForTheTransformed() {
         GameStateEntity gameState = activeGame(2, 1);
-        for (int i = 0; i < 7; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        for (int i = 0; i < FORM; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
         gameState.gainGold(200);
         when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b"), relic(3L, "c")));
         specialEncounterAhead();
@@ -1447,17 +1450,34 @@ class GameEngineServiceImplTest {
 
         assertThat(node.nodeType()).isEqualTo("HIDDEN_ROOM");
         assertThat(session.getChoices()).extracting("effect").containsExactly("RELIC", "RELIC", "NOTHING");
-        assertThat(session.getChoices()).extracting("faction").containsExactly("ABYSS", "ABYSS", "HUMAN");
+        assertThat(session.getChoices()).extracting("faction").containsExactly("ABYSS", "ABYSS", null);
         assertThat(session.getChoices().get(0).getRefId()).isNotEqualTo(session.getChoices().get(1).getRefId());
         assertThat(node.encounter().choices().get(0)).contains("효과");
         assertThat(session.getHiddenRoomStage()).isEqualTo(2);
     }
 
     @Test
+    @DisplayName("숨겨진 방에서 떠나면 어떤 세력의 성향도 오르지 않는다")
+    void hiddenRoomLeaveGainsNoAffinity() {
+        GameStateEntity gameState = activeGame(2, 1);
+        for (int i = 0; i < FORM; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        gameState.gainGold(200);
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b"), relic(3L, "c")));
+        specialEncounterAhead();
+        engine.nextNode(member, "SAFE");
+
+        engine.chooseEncounter(member, new EncounterChoiceRequest(2));
+
+        assertThat(gameState.getAbyssAffinity()).isEqualTo(FORM);
+        assertThat(gameState.getHeavenAffinity()).isZero();
+        assertThat(gameState.getHumanAffinity()).isZero();
+    }
+
+    @Test
     @DisplayName("숨겨진 방은 스테이지마다 한 번만 열린다")
     void hiddenRoomOncePerStage() {
         GameStateEntity gameState = activeGame(2, 1);
-        for (int i = 0; i < 7; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
+        for (int i = 0; i < FORM; i++) gameState.gainAffinity(com.renovandelve.game.engine.Faction.ABYSS);
         gameState.gainGold(200);
         when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b")));
         session.setHiddenRoomStage(2);

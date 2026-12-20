@@ -73,6 +73,36 @@ record Summary(String key, List<RunResult> runs) {
                 formed.stream().mapToInt(r -> r.formActions).average().orElse(0));
     }
 
+    static final String PACE_HEADER = """
+            | 난이도/봇 | 판 | 3단계 도달 | 도달 노드 p10 / p25 / p50 (전체 판) | 같은 값 (스테이지 5까지 간 판) | 변신 노드 p50 |
+            |---|---|---|---|---|---|
+            """;
+
+    /**
+     * 가호 3단계에 닿는 노드의 분포. 닿지 못한 판(도중 사망 포함)은 끝없이 늦은 것으로 센다.
+     * 노드 1~10이 스테이지 1이므로 21~30이면 스테이지 3, 41~50이면 스테이지 5다.
+     */
+    String paceRow() {
+        List<RunResult> ok = runs.stream().filter(r -> r.error == null).toList();
+        List<RunResult> deep = ok.stream().filter(r -> r.nodesVisited > 40).toList();
+        long reached = ok.stream().filter(r -> r.tier3AtNode >= 0).count();
+        return "| %s | %d | %.0f%% | %s | %s (%d판) | %s |".formatted(key, ok.size(), 100.0 * reached / Math.max(1, ok.size()),
+                percentiles(ok, r -> r.tier3AtNode), percentiles(deep, r -> r.tier3AtNode), deep.size(),
+                percentile(ok, r -> r.formAtNode, 0.5));
+    }
+
+    private static String percentiles(List<RunResult> runs, java.util.function.ToIntFunction<RunResult> node) {
+        return "%s / %s / %s".formatted(percentile(runs, node, 0.1), percentile(runs, node, 0.25), percentile(runs, node, 0.5));
+    }
+
+    /** 닿지 않은 판(-1)은 가장 늦은 쪽에 둔다. 그 자리에 걸리면 "-" */
+    private static String percentile(List<RunResult> runs, java.util.function.ToIntFunction<RunResult> node, double q) {
+        if (runs.isEmpty()) return "-";
+        int[] sorted = runs.stream().mapToInt(node).map(v -> v < 0 ? Integer.MAX_VALUE : v).sorted().toArray();
+        int v = sorted[(int) Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+        return v == Integer.MAX_VALUE ? "-" : String.valueOf(v);
+    }
+
     static final String GROWTH_HEADER = """
             | 난이도/봇 | 판 | 보스 진입 HP | 전투 진입 HP | 판당 물약 | 1~3판 클리어 | 4~10판 | 11판~ | 보스 사망 중 보스 진입 HP 50% 미만 |
             |---|---|---|---|---|---|---|---|---|

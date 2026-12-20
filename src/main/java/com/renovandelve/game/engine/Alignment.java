@@ -10,18 +10,21 @@ package com.renovandelve.game.engine;
  * 가호는 "가장 높은 성향이 임계치 이상이고 단독 1위"일 때만 발동한다.
  * 모든 선택지를 골고루 누르면 아무 가호도 얻지 못하므로, 한 길을 고집할 이유가 생긴다.
  *
- * 가호는 3단계다. 단독 1위인 세력의 점수가 3 / 7 / 12에 닿을 때마다 한 단계씩 오르고,
+ * 가호는 3단계다. 단독 1위인 세력의 점수가 4 / 9 / 16에 닿을 때마다 한 단계씩 오르고,
  * 3단계에서는 전투 보상 후보가 하나 늘어난다. 1단계 수치는 단계가 없던 때와 같다.
  *
  * 3단계를 넘어서도 같은 세력을 고르면 한 번마다 그 세력의 헌신 보상을 받는다(최대 HP / 공격력 / 골드).
  * 3단계에 닿은 뒤 남은 조우에서도 성향 선택이 의미를 갖게 하려는 것이다.
  * (기준이 3 / 6 / 9였을 때 시뮬레이션에서 3단계 도달이 평균 31~37번째 노드였고,
  *  그 뒤 2~4번의 조우는 어느 쪽을 골라도 차이가 없었다)
+ * (2026-12-19: 3 / 7 / 12에서는 출신 보너스를 받고 한 세력만 고르는 플레이어가 노드 20~27, 스테이지 3에서
+ *  3단계에 닿았다. 4 / 9 / 16으로 올려 10%가 스테이지 3 끝, 절반이 스테이지 4 끝에 닿게 했다)
  */
 public record Alignment(int heaven, int abyss, int human) {
-    public static final int BLESSING_THRESHOLD = 3;
     /** 단계별 필요 점수 (1단계, 2단계, 3단계) */
-    public static final int[] TIER_THRESHOLDS = {3, 7, 12};
+    public static final int[] TIER_THRESHOLDS = {4, 9, 16};
+    /** 가호를 주는 세력이 생기는 점수 = 1단계 기준 */
+    public static final int BLESSING_THRESHOLD = TIER_THRESHOLDS[0];
     public static final int MAX_TIER = TIER_THRESHOLDS.length;
 
     // 인덱스 = 단계 (0은 가호 없음)

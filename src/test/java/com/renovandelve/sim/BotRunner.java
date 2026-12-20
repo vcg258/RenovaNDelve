@@ -40,6 +40,8 @@ import java.util.List;
  * 봇 한 판. 게임 엔진의 공개 서비스만 부른다(사람이 화면에서 누르는 것과 같은 행동).
  */
 class BotRunner {
+
+    private static final boolean VOW = "true".equals(System.getenv("RD_SIM_VOW"));
     private static final int MAX_ACTIONS = 4000; // 무한 루프 방지
 
     private final GameEngineService engine;
@@ -88,7 +90,8 @@ class BotRunner {
                     case "ENCOUNTER" -> encounter(view.node());
                     case "REWARD" -> reward(view.reward());
                     case "SHOP" -> shop();
-                    case "REST" -> engine.chooseRest(member, hpRatio() < policy.restHealBelow ? "HEAL" : "TRAIN");
+                    // RD_SIM_VOW=true면 회복이 필요 없을 때 단련 대신 자기 세력에 서원한다 (성향을 한쪽으로 모으는 플레이어)
+                    case "REST" -> engine.chooseRest(member, hpRatio() < policy.restHealBelow ? "HEAL" : VOW ? policy.faction : "TRAIN");
                     case "GAMEOVER", "CLEAR", "NONE" -> { return finish(); }
                     default -> throw new IllegalStateException("알 수 없는 단계 " + view.phase());
                 }
