@@ -18,6 +18,8 @@ import com.renovandelve.member.service.CurrentMemberService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -26,10 +28,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import com.renovandelve.game.service.GameAnalyticsService;
 import com.renovandelve.member.service.ActivityService;
+import java.net.URI;
 import java.util.Map;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -168,6 +172,33 @@ class SecurityHttpTest {
     void pagesOutsideApiArePublic() throws Exception {
         mockMvc.perform(get("/some-page"))
                 .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/game/keywords", "/%61pi/game/keywords", "/ap%69/rag", "/%61%70%69/ranking"})
+    @DisplayName("경로를 퍼센트 인코딩해도 /api 아래는 로그인이 필요하다")
+    void encodedApiPathNeedsLogin(String path) throws Exception {
+        mockMvc.perform(get(URI.create(path)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("경로를 퍼센트 인코딩해도 토큰 검사와 권한 검사는 원래 경로와 같다")
+    void encodedAdminPathFollowsSameRules() throws Exception {
+        URI encoded = URI.create("/%61pi/admin/stats");
+        mockMvc.perform(get(encoded)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(encoded).header("Authorization", bearer("USER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(encoded).header("Authorization", bearer("ADMIN"))).andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/auth/login", "/api/auth/l%6Fgin", "/%61pi/auth/login"})
+    @DisplayName("경로를 퍼센트 인코딩해도 로그인 요청 제한에 걸린다")
+    void encodedLoginPathIsRateLimited(String path) throws Exception {
+        when(rateLimitService.retryAfterSeconds(eq("login"), any(), anyInt(), any())).thenReturn(30L);
+        mockMvc.perform(post(URI.create(path)).contentType("application/json")
+                        .content("{\"loginId\":\"tester\",\"password\":\"x\"}"))
+                .andExpect(status().isTooManyRequests());
     }
 
     @Test
