@@ -1,5 +1,6 @@
 package com.renovandelve.architecture;
 
+import jakarta.servlet.http.HttpServletRequest;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -124,6 +125,13 @@ class CodingConventionTest {
         }
         assertThat(violations).as("메서드 아래에 있는 필드").isEmpty();
     }
+
+    /** 인코딩을 풀지 않은 경로로 판단하면 필터와 컨트롤러가 서로 다른 경로를 보게 된다. 경로는 RequestPath로 읽는다. */
+    @ArchTest
+    static final ArchRule requestPathIsDecoded = noClasses()
+            .should().callMethod(HttpServletRequest.class, "getRequestURI")
+            .orShould().callMethod(HttpServletRequest.class, "getRequestURL")
+            .because("경로 비교는 인코딩을 푼 RequestPath.of(request)로 한다");
 
     /** 테스트 소스 */
     private static final Path TEST = Path.of("src/test/java/com/renovandelve");
