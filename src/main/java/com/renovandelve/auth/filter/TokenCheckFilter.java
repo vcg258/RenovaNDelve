@@ -1,5 +1,6 @@
 package com.renovandelve.auth.filter;
 
+import com.renovandelve.global.util.RequestPath;
 import com.renovandelve.auth.exception.AccessTokenException;
 import com.renovandelve.auth.exception.enums.TokenError;
 import com.renovandelve.auth.service.redis.LoginSessionService;
@@ -40,7 +41,7 @@ public class TokenCheckFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        String path = request.getRequestURI();
+        String path = RequestPath.of(request);
 
         // 토큰을 보는 곳은 /api 아래뿐이다. 그 밖(Swagger, OAuth2, 함께 배포한 프론트 화면과 정적 파일)은 그냥 넘긴다
         if (!path.startsWith("/api/") || path.startsWith("/api/auth/")) {

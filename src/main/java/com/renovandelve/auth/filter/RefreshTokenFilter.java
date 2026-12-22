@@ -1,5 +1,6 @@
 package com.renovandelve.auth.filter;
 
+import com.renovandelve.global.util.RequestPath;
 import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 import com.renovandelve.auth.exception.RefreshTokenException;
@@ -69,7 +70,7 @@ public class RefreshTokenFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         // 요청경로 refreshPath 아니면 Pass
-        if (!refreshPath.equals(request.getRequestURI())) {
+        if (!refreshPath.equals(RequestPath.of(request))) {
             filterChain.doFilter(request, response);
             return;
         }

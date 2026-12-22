@@ -1,5 +1,6 @@
 package com.renovandelve.auth.filter;
 
+import com.renovandelve.global.util.RequestPath;
 import com.renovandelve.global.redis.RateLimitService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -34,7 +35,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        Rule rule = resolveRule(request.getRequestURI());
+        Rule rule = resolveRule(RequestPath.of(request));
         if (rule != null) {
             long retryAfter = rateLimitService.retryAfterSeconds(
                     rule.bucket(), request.getRemoteAddr(), rule.limit(), rule.window());
@@ -53,7 +54,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     /**
      * 요청 경로에 걸리는 제한 규칙을 고른다.
      *
-     * @param path 요청 URI
+     * @param path 요청 경로
      * @return 규칙, 제한 대상이 아니면 null
      */
     private Rule resolveRule(String path) {

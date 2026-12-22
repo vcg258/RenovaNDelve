@@ -84,4 +84,14 @@ class ApiRateLimitInterceptorTest {
 
         verify(rateLimitService, never()).retryAfterSeconds(eq("game:min"), anyString(), anyInt(), any(), anyBoolean());
     }
+
+    @Test
+    @DisplayName("경로를 퍼센트 인코딩해도 같은 한도로 센다")
+    void encodedPathCountsTheSame() throws Exception {
+        post("/api/%72ag", new MockHttpServletResponse());
+        post("/api/game/n%65xt", new MockHttpServletResponse());
+
+        verify(rateLimitService).retryAfterSeconds(eq("guide:min"), eq("hero01"), anyInt(), any(), anyBoolean());
+        verify(rateLimitService).retryAfterSeconds(eq("node:min"), eq("hero01"), anyInt(), any(), anyBoolean());
+    }
 }

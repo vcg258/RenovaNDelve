@@ -1,5 +1,6 @@
 package com.renovandelve.global.config;
 
+import com.renovandelve.global.util.RequestPath;
 import com.renovandelve.global.redis.RateLimitService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -55,7 +56,7 @@ public class ApiRateLimitInterceptor implements HandlerInterceptor {
         if (authentication == null || authentication.getName() == null) return true;
         String subject = authentication.getName();
 
-        for (Rule rule : resolveRules(request.getRequestURI())) {
+        for (Rule rule : resolveRules(RequestPath.of(request))) {
             long retryAfter = rateLimitService.retryAfterSeconds(
                     rule.bucket(), subject, rule.limit(), rule.window(), rule.failClosed());
             if (retryAfter > 0) {
