@@ -129,9 +129,9 @@ public class GuideService {
                 // 형식이 뚜렷한 개인정보(전화번호, 이메일 등)는 외부 LLM으로 보내기 전에 가린다
                 .user(PromptInputSanitizer.maskPersonalData(question))
                 .tools(gameTools, playerContextTools, knowledgeSearchTools)
-                .advisors(MessageChatMemoryAdvisor.builder(chatMemory)
-                        .conversationId(conversationId)
-                        .build())
+                .advisors(advisors -> advisors
+                        .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+                        .param(ChatMemory.CONVERSATION_ID, conversationId))
                 .call()
                 .content();
     }

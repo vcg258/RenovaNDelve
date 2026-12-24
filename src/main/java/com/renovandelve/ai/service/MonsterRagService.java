@@ -184,11 +184,9 @@ public class MonsterRagService {
 
                     각 선택지는 결과를 미리 알려주지 않습니다. 행동만 쓰세요.
                     """.formatted(storyText))
-                .advisors(
-                        MessageChatMemoryAdvisor.builder(chatMemory)
-                                .conversationId(conversationId)
-                                .build()
-                )
+                .advisors(advisors -> advisors
+                        .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+                        .param(ChatMemory.CONVERSATION_ID, conversationId))
                 .call()
                 .content();
         try {
@@ -274,10 +272,9 @@ public class MonsterRagService {
                             장면을 다 쓴 뒤, 줄을 바꿔 맨 마지막 줄에 아래 형식의 한 줄을 덧붙이세요.
                             %s 이 장면의 장소, 분위기, 사물, 환경을 나타내는 낱말을 쉼표로 구분해 4~8개
                         """.formatted(currentStage, currentNodeId, KEYWORD_MARKER))
-                .advisors(
-                        MessageChatMemoryAdvisor.builder(chatMemory)
-                                .conversationId(conversationId).build()
-                )
+                .advisors(advisors -> advisors
+                        .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+                        .param(ChatMemory.CONVERSATION_ID, conversationId))
                 .call()
                 .content();
     }
@@ -340,10 +337,9 @@ public class MonsterRagService {
                         - 기록에 없는 사건이나 선택은 지어내지 않습니다.
                         - '악마화된 왕'은 스테이지 5의 마지막 노드에서만 만납니다. 그 전의 보스를 왕이라 부르지 않습니다.
                         """)
-                .advisors(
-                        MessageChatMemoryAdvisor.builder(chatMemory)
-                                .conversationId(conversationId).build()
-                )
+                .advisors(advisors -> advisors
+                        .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+                        .param(ChatMemory.CONVERSATION_ID, conversationId))
                 .call()
                 .content()).story();
     }
