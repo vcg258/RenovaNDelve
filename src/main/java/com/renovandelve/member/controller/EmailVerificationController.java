@@ -25,7 +25,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 @RequestMapping("/api/auth/email-verification")
 public class EmailVerificationController {
-    static final String SENT_MESSAGE = "인증 코드를 보냈습니다. 메일이 오지 않으면 스팸함을 확인하거나 잠시 뒤 다시 받아주세요.";
+    private static final String SENT_MESSAGE = "인증 코드를 보냈습니다. 메일이 오지 않으면 스팸함을 확인하거나 잠시 뒤 다시 받아주세요.";
 
     private final EmailVerificationService emailVerificationService;
 

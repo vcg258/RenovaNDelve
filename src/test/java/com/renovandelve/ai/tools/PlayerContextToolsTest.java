@@ -1,5 +1,6 @@
 package com.renovandelve.ai.tools;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
 import com.renovandelve.game.domain.GameEquipmentEntity;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
@@ -75,11 +76,29 @@ class PlayerContextToolsTest {
     }
 
     @Test
+    @DisplayName("장비를 바꾸면 사라지는 특색도 알려 준다")
+    void shopStockTellsLostTraits() {
+        WeaponEntity held = game.getGameEquipment().getWeapon();
+        when(held.traits()).thenReturn(List.of(EquipmentTrait.AMPLIFY, EquipmentTrait.RUIN));
+        ShopStockItem mace = item("WEAPON", "전쟁 둔기", 280, 10);
+        mace.setTraits(List.of(EquipmentTrait.CRUSH));
+        session.setPhase(GameSession.PHASE_SHOP);
+        session.setShop(List.of(mace));
+
+        String result = tools.getShopStock();
+
+        assertThat(result).contains(EquipmentTrait.CRUSH.description());
+        assertThat(result).contains("바꾸면 사라지는 특성: 증폭, 멸망");
+    }
+
+    @Test
     @DisplayName("상점이 아니면 그 사실을 알린다")
     void notInShop() {
         session.setPhase(GameSession.PHASE_EXPLORE);
         assertThat(tools.getShopStock()).startsWith("지금은 상점에 있지 않습니다");
     }
+
+    // 헬퍼 메서드
 
     private static ShopStockItem item(String type, String name, int price, Integer bonus) {
         ShopStockItem item = new ShopStockItem();

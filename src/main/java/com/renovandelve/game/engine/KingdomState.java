@@ -1,5 +1,7 @@
 package com.renovandelve.game.engine;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -11,6 +13,8 @@ import java.util.stream.Stream;
  * 한 세력이 40% 이상이고 2위보다 10%p 이상 앞서면 그 세력의 정세, 아니면 균형이다.
  * 정세는 원정을 시작할 때 고정되고, 그 원정의 모든 전투·보상에 약하게 작용한다.
  */
+@Getter
+@RequiredArgsConstructor
 public enum KingdomState {
     HEAVEN_RISING("정화의 불길",
             "원정자들이 천상의 방식에 기울었다. 정화의 불이 왕국 곳곳에서 마계의 것들을 태우고, 대신 헌물을 요구한다.",
@@ -30,44 +34,20 @@ public enum KingdomState {
     /** 2위와 벌어져야 하는 차이 */
     public static final double LEAD_MARGIN = 0.10;
 
+    /** 정세 이름 */
     private final String title;
+    /** 정세 설명 */
     private final String description;
+    /** 적 HP 배율 */
     private final double enemyHpMultiplier;
+    /** 적 공격력 배율 */
     private final double enemyAttackMultiplier;
+    /** 전투 골드 배율 */
     private final double goldMultiplier;
+    /** 경험치 배율 */
     private final double expMultiplier;
     private final String effect1;
     private final String effect2;
-
-    KingdomState(String title, String description, double enemyHpMultiplier, double enemyAttackMultiplier,
-                 double goldMultiplier, double expMultiplier, String effect1, String effect2) {
-        this.title = title;
-        this.description = description;
-        this.enemyHpMultiplier = enemyHpMultiplier;
-        this.enemyAttackMultiplier = enemyAttackMultiplier;
-        this.goldMultiplier = goldMultiplier;
-        this.expMultiplier = expMultiplier;
-        this.effect1 = effect1;
-        this.effect2 = effect2;
-    }
-
-    /** @return 정세 이름 */
-    public String title() { return title; }
-
-    /** @return 정세 설명 */
-    public String description() { return description; }
-
-    /** @return 적 HP 배율 */
-    public double enemyHpMultiplier() { return enemyHpMultiplier; }
-
-    /** @return 적 공격력 배율 */
-    public double enemyAttackMultiplier() { return enemyAttackMultiplier; }
-
-    /** @return 전투 골드 배율 */
-    public double goldMultiplier() { return goldMultiplier; }
-
-    /** @return 경험치 배율 */
-    public double expMultiplier() { return expMultiplier; }
 
     /** @return 효과 설명 목록 (없으면 비어 있음) */
     public List<String> effects() {

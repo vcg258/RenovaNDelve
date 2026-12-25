@@ -52,46 +52,12 @@ class LoginSessionFlowTest {
     void setUp() {
         ReflectionTestUtils.setField(jwtUtil, "key", "login-session-test-secret-key-0123456789abcdef");
         MemberEntity member = MemberEntity.builder().memberId(7L).loginId("hero01").nickname("용사").build();
-        when(memberRepository.findByLoginId("hero01")).thenReturn(Optional.of(member));
+        when(memberRepository.findByLoginId("hero01")).thenReturn(Optional.of(member)); // 로그인
+        when(memberRepository.findById(7L)).thenReturn(Optional.of(member)); // 재발급
         refreshFilter = new RefreshTokenFilter("/api/auth/refresh", jwtUtil, securityTokenService,
                 memberRepository, cookieFactory, loginSessionService);
         loginSuccessHandler = new LoginSuccessHandler(jwtUtil, securityTokenService, memberRepository,
                 mock(LoginAttemptService.class), cookieFactory, loginSessionService);
-    }
-
-    private String refreshToken(String sessionId, boolean remember, long minutes) {
-        Map<String, Object> claims = sessionId == null
-                ? Map.of(TokenClaims.MEMBER_ID, 7L, TokenClaims.LOGIN_ID, "hero01", TokenClaims.ROLE, "USER",
-                        TokenClaims.TYPE, TokenClaims.TYPE_REFRESH)
-                : TokenClaims.refresh(7L, "hero01", "USER", sessionId, remember);
-        String token = jwtUtil.generateToken(claims, minutes);
-        when(securityTokenService.getRefreshToken("hero01")).thenReturn(token);
-        return token;
-    }
-
-    private MockHttpServletResponse refresh(String refreshToken) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/refresh");
-        request.setContent("{}".getBytes());
-        request.setCookies(new Cookie(RefreshCookieFactory.NAME, refreshToken));
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        refreshFilter.doFilter(request, response, mock(FilterChain.class));
-        return response;
-    }
-
-    private MockHttpServletResponse login(Object rememberMe) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
-        request.setAttribute(ApiLoginFilter.REMEMBER_ME_ATTRIBUTE, rememberMe);
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        Authentication authentication = mock(Authentication.class);
-        when(authentication.getName()).thenReturn("hero01");
-        loginSuccessHandler.onAuthenticationSuccess(request, response, authentication);
-        return response;
-    }
-
-    private String refreshCookieHeader(MockHttpServletResponse response) {
-        return response.getHeaders(HttpHeaders.SET_COOKIE).stream()
-                .filter(value -> value.startsWith(RefreshCookieFactory.NAME + "=") && value.contains("Path=/api/auth"))
-                .findFirst().orElse(null);
     }
 
     @Test
@@ -189,5 +155,54 @@ class LoginSessionFlowTest {
         assertThat(newRefresh).isNotNull();
         assertThat(TokenClaims.sessionId(jwtUtil.validateToken(
                 newRefresh.substring(newRefresh.indexOf('=') + 1, newRefresh.indexOf(';'))))).isEqualTo("sid-new");
+    }
+
+    @Test
+    @DisplayName("재발급은 토큰의 회원 PK로 회원을 찾는다")
+    void refreshFindsMemberById() throws Exception {
+        String token = refreshToken("sid-1", false, 60 * 24);
+        when(loginSessionService.check("hero01", "sid-1")).thenReturn(LoginSessionService.Check.CURRENT);
+
+        assertThat(refresh(token).getStatus()).isEqualTo(200);
+
+        verify(memberRepository).findById(7L);
+        verify(memberRepository, never()).findByLoginId(anyString());
+    }
+
+    // 헬퍼 메서드
+
+    private String refreshToken(String sessionId, boolean remember, long minutes) {
+        Map<String, Object> claims = sessionId == null
+                ? Map.of(TokenClaims.MEMBER_ID, 7L, TokenClaims.LOGIN_ID, "hero01", TokenClaims.ROLE, "USER",
+                        TokenClaims.TYPE, TokenClaims.TYPE_REFRESH)
+                : TokenClaims.refresh(7L, "hero01", "USER", sessionId, remember);
+        String token = jwtUtil.generateToken(claims, minutes);
+        when(securityTokenService.getRefreshToken("hero01")).thenReturn(token);
+        return token;
+    }
+
+    private MockHttpServletResponse refresh(String refreshToken) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/refresh");
+        request.setContent("{}".getBytes());
+        request.setCookies(new Cookie(RefreshCookieFactory.NAME, refreshToken));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        refreshFilter.doFilter(request, response, mock(FilterChain.class));
+        return response;
+    }
+
+    private MockHttpServletResponse login(Object rememberMe) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
+        request.setAttribute(ApiLoginFilter.REMEMBER_ME_ATTRIBUTE, rememberMe);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.getName()).thenReturn("hero01");
+        loginSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+        return response;
+    }
+
+    private String refreshCookieHeader(MockHttpServletResponse response) {
+        return response.getHeaders(HttpHeaders.SET_COOKIE).stream()
+                .filter(value -> value.startsWith(RefreshCookieFactory.NAME + "=") && value.contains("Path=/api/auth"))
+                .findFirst().orElse(null);
     }
 }

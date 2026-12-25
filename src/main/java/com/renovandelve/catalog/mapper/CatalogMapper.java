@@ -1,5 +1,6 @@
 package com.renovandelve.catalog.mapper;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.MonsterEntity;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.consumableentity.ConsumableEntity;
@@ -9,6 +10,7 @@ import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
 import com.renovandelve.catalog.dto.ArmorDTO;
 import com.renovandelve.catalog.dto.ConsumableDTO;
+import com.renovandelve.catalog.dto.EquipmentTraitDTO;
 import com.renovandelve.catalog.dto.HelmetDTO;
 import com.renovandelve.catalog.dto.MonsterDTO;
 import com.renovandelve.catalog.dto.RelicDTO;
@@ -32,9 +34,24 @@ public interface CatalogMapper {
     String LOCKED_NAME = "???";
 
     /**
+     * @param trait 장비 특색
+     * @return DTO (설명에는 실제 수치가 들어간다)
+     */
+    @Mapping(target = "description", expression = "java(trait.description())")
+    @Mapping(target = "unique", expression = "java(trait.unique())")
+    EquipmentTraitDTO toTraitDTO(EquipmentTrait trait);
+
+    /**
+     * @param traits 장비 특색 목록
+     * @return DTO 목록 (null이면 null)
+     */
+    List<EquipmentTraitDTO> toTraitDTOs(List<EquipmentTrait> traits);
+
+    /**
      * @param weapon 무기
      * @return DTO (무기가 null이면 null)
      */
+    @Mapping(target = "traits", expression = "java(toTraitDTOs(weapon.traits()))")
     WeaponDTO toWeaponDTO(WeaponEntity weapon);
 
     /**
@@ -52,7 +69,7 @@ public interface CatalogMapper {
     @Named("locked") // 일반 변환과 겹치지 않게, 이름을 지정해 부를 때만 쓴다
     @Mapping(target = "name", constant = LOCKED_NAME)
     @Mapping(target = "atkBonus", ignore = true)
-    @Mapping(target = "specialEffect", ignore = true)
+    @Mapping(target = "traits", ignore = true)
     @Mapping(target = "scoreCost", ignore = true)
     @Mapping(target = "description", ignore = true)
     WeaponDTO toLockedWeaponDTO(WeaponEntity weapon);
@@ -61,6 +78,7 @@ public interface CatalogMapper {
      * @param armor 갑옷
      * @return DTO (갑옷이 null이면 null)
      */
+    @Mapping(target = "traits", expression = "java(toTraitDTOs(armor.traits()))")
     ArmorDTO toArmorDTO(ArmorEntity armor);
 
     /**
@@ -78,7 +96,7 @@ public interface CatalogMapper {
     @Named("locked") // 일반 변환과 겹치지 않게, 이름을 지정해 부를 때만 쓴다
     @Mapping(target = "name", constant = LOCKED_NAME)
     @Mapping(target = "defBonus", ignore = true)
-    @Mapping(target = "specialEffect", ignore = true)
+    @Mapping(target = "traits", ignore = true)
     @Mapping(target = "scoreCost", ignore = true)
     @Mapping(target = "description", ignore = true)
     ArmorDTO toLockedArmorDTO(ArmorEntity armor);
@@ -87,6 +105,7 @@ public interface CatalogMapper {
      * @param helmet 투구
      * @return DTO (투구가 null이면 null)
      */
+    @Mapping(target = "traits", expression = "java(toTraitDTOs(helmet.traits()))")
     HelmetDTO toHelmetDTO(HelmetEntity helmet);
 
     /**
@@ -104,7 +123,7 @@ public interface CatalogMapper {
     @Named("locked") // 일반 변환과 겹치지 않게, 이름을 지정해 부를 때만 쓴다
     @Mapping(target = "name", constant = LOCKED_NAME)
     @Mapping(target = "hpBonus", ignore = true)
-    @Mapping(target = "specialEffect", ignore = true)
+    @Mapping(target = "traits", ignore = true)
     @Mapping(target = "scoreCost", ignore = true)
     @Mapping(target = "description", ignore = true)
     HelmetDTO toLockedHelmetDTO(HelmetEntity helmet);

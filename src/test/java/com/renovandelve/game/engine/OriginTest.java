@@ -16,11 +16,11 @@ class OriginTest {
     @DisplayName("방랑자는 처음부터 열려 있고 아무것도 바꾸지 않는다")
     void wandererIsFree() {
         assertThat(Origin.WANDERER.unlocked(Set.of(), false)).isTrue();
-        assertThat(Origin.WANDERER.maxHpDelta()).isZero();
-        assertThat(Origin.WANDERER.attackDelta()).isZero();
-        assertThat(Origin.WANDERER.goldBonus()).isZero();
-        assertThat(Origin.WANDERER.budgetBonus()).isZero();
-        assertThat(Origin.WANDERER.affinityFaction()).isNull();
+        assertThat(Origin.WANDERER.getMaxHpDelta()).isZero();
+        assertThat(Origin.WANDERER.getAttackDelta()).isZero();
+        assertThat(Origin.WANDERER.getGoldBonus()).isZero();
+        assertThat(Origin.WANDERER.getBudgetBonus()).isZero();
+        assertThat(Origin.WANDERER.getFaction()).isNull();
     }
 
     @Test
@@ -43,10 +43,10 @@ class OriginTest {
     @Test
     @DisplayName("세력 출신은 그 세력 성향을 안고 시작한다")
     void factionOriginsStartWithAffinity() {
-        assertThat(Origin.PALADIN.affinityFaction()).isEqualTo(Faction.HEAVEN);
-        assertThat(Origin.WARLOCK.affinityFaction()).isEqualTo(Faction.ABYSS);
-        assertThat(Origin.MERCENARY.affinityFaction()).isEqualTo(Faction.HUMAN);
-        assertThat(Origin.PILGRIM.affinityFaction()).isNull();
+        assertThat(Origin.PALADIN.getFaction()).isEqualTo(Faction.HEAVEN);
+        assertThat(Origin.WARLOCK.getFaction()).isEqualTo(Faction.ABYSS);
+        assertThat(Origin.MERCENARY.getFaction()).isEqualTo(Faction.HUMAN);
+        assertThat(Origin.PILGRIM.getFaction()).isNull();
         assertThat(Origin.STARTING_AFFINITY).isEqualTo(2);
     }
 

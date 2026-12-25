@@ -30,18 +30,18 @@ public class StatusAssembler {
 
     private final GameMapper gameMapper;
 
-    /**
-     * 게임 상태를 화면용으로 모은다: 진행 정보, 캐릭터, 장비, 스킬 슬롯, 유물, 소모품, 시너지, 성향, 서약.
-     *
-     * @param gameState 게임
-     * @return 화면용 상태
-     */
     /** 효과가 있는 정세만 (균형이거나 예전 원정이면 null) */
     private static KingdomState activeKingdom(GameStateEntity gameState) {
         KingdomState kingdom = gameState.kingdomState();
         return kingdom == null || kingdom == KingdomState.BALANCE ? null : kingdom;
     }
 
+    /**
+     * 게임 상태를 화면용으로 모은다: 진행 정보, 캐릭터, 장비, 스킬 슬롯, 유물, 소모품, 시너지, 성향, 서약.
+     *
+     * @param gameState 게임
+     * @return 화면용 상태
+     */
     public StatusDTO toStatusDTO(GameStateEntity gameState) {
         GameStateDTO stateDTO = gameMapper.toGameStateDTO(gameState);
 
@@ -105,7 +105,7 @@ public class StatusAssembler {
                 .contract(gameState.demonContract() == null ? null
                         : gameMapper.toContractDTO(gameState.demonContract(), gameState.canBreakContract(),
                                 gameState.contractBreakCost()))
-                .kingdom(activeKingdom(gameState) == null ? null : activeKingdom(gameState).title())
+                .kingdom(activeKingdom(gameState) == null ? null : activeKingdom(gameState).getTitle())
                 .kingdomEffects(activeKingdom(gameState) == null ? List.of() : activeKingdom(gameState).effects())
                 .build();
     }

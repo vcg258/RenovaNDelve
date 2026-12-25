@@ -1,5 +1,6 @@
 package com.renovandelve.ai.service;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.MonsterEntity;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.consumableentity.ConsumableEntity;
@@ -154,7 +155,7 @@ public class GameDataEtlService {
         return "VectorStore에서 RDB 기반 문서 %d건을 삭제했습니다.".formatted(deleted);
     }
 
-    /* ==================== 문서 구성 ==================== */
+    // 문서 구성
 
     /**
      * RDB의 게임 데이터 7종(몬스터·무기·갑옷·투구·스킬·유물·소모품)을 벡터 문서로 만든다.
@@ -213,7 +214,7 @@ public class GameDataEtlService {
         return documents;
     }
 
-    /* ---------- 카테고리별 임베딩 텍스트 ---------- */
+    // 카테고리별 임베딩 텍스트
     // RAG 검색이 '장소/분위기/전투 특성' 키워드로 이뤄지므로 설명 원문을 살려서 구성한다.
 
     /**
@@ -243,8 +244,10 @@ public class GameDataEtlService {
         return """
                 [무기] %s
                 종류: %s / 추가 공격력: %d / 스타팅 포인트 비용: %d
+                특성: %s
                 설명: %s
-                """.formatted(w.getName(), w.getType(), w.getAtkBonus(), w.getScoreCost(), nullSafe(w.getDescription()));
+                """.formatted(w.getName(), w.getType(), w.getAtkBonus(), w.getScoreCost(),
+                        EquipmentTrait.describe(w.traits()), nullSafe(w.getDescription()));
     }
 
     /**
@@ -257,8 +260,10 @@ public class GameDataEtlService {
         return """
                 [갑옷] %s
                 종류: %s / 추가 방어력: %d / 스타팅 포인트 비용: %d
+                특성: %s
                 설명: %s
-                """.formatted(a.getName(), a.getType(), a.getDefBonus(), a.getScoreCost(), nullSafe(a.getDescription()));
+                """.formatted(a.getName(), a.getType(), a.getDefBonus(), a.getScoreCost(),
+                        EquipmentTrait.describe(a.traits()), nullSafe(a.getDescription()));
     }
 
     /**
@@ -271,8 +276,10 @@ public class GameDataEtlService {
         return """
                 [투구] %s
                 종류: %s / 추가 체력: %d / 스타팅 포인트 비용: %d
+                특성: %s
                 설명: %s
-                """.formatted(h.getName(), h.getType(), h.getHpBonus(), h.getScoreCost(), nullSafe(h.getDescription()));
+                """.formatted(h.getName(), h.getType(), h.getHpBonus(), h.getScoreCost(),
+                        EquipmentTrait.describe(h.traits()), nullSafe(h.getDescription()));
     }
 
     /**
@@ -322,7 +329,7 @@ public class GameDataEtlService {
                 """.formatted(c.getName(), c.getEffectType(), c.getEffectValue(), c.getScoreCost(), nullSafe(c.getDescription()));
     }
 
-    /* ==================== HELPER METHODS ==================== */
+    // 헬퍼 메서드
 
     /**
      * 이미 적재된 RDB 문서의 (docKey -> hash) 맵.

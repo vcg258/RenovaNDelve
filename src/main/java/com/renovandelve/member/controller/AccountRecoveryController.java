@@ -29,8 +29,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 @RequestMapping("/api/auth")
 public class AccountRecoveryController {
-    static final String FIND_ID_MESSAGE = "입력하신 정보와 일치하는 계정이 있으면 해당 이메일로 아이디를 보내드렸습니다.";
-    static final String RESET_MESSAGE = "입력하신 정보와 일치하는 계정이 있으면 해당 이메일로 재설정 링크를 보내드렸습니다.";
+    private static final String FIND_ID_MESSAGE = "입력하신 정보와 일치하는 계정이 있으면 해당 이메일로 아이디를 보내드렸습니다.";
+    private static final String RESET_MESSAGE = "입력하신 정보와 일치하는 계정이 있으면 해당 이메일로 재설정 링크를 보내드렸습니다.";
 
     private final AccountRecoveryService accountRecoveryService;
 

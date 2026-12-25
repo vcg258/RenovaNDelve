@@ -79,7 +79,7 @@ class AccountRecoveryServiceTest {
         when(mailService.isConfigured()).thenReturn(true);
     }
 
-    /* ==================== 아이디 찾기 ==================== */
+    // 아이디 찾기
 
     @Test
     @DisplayName("아이디 찾기: 이름과 이메일이 맞으면 가입된 이메일로 아이디를 보낸다 (이메일 대소문자·공백 무시)")
@@ -147,7 +147,7 @@ class AccountRecoveryServiceTest {
         assertThat(subject.getValue()).doesNotContain("hero").doesNotContain("@");
     }
 
-    /* ==================== 비밀번호 재설정 요청 ==================== */
+    // 비밀번호 재설정 요청
 
     @Test
     @DisplayName("재설정 요청: 아이디와 이메일이 맞으면 설정된 주소로 만든 1회용 링크를 보낸다")
@@ -206,7 +206,7 @@ class AccountRecoveryServiceTest {
         verify(mailService, never()).send(anyString(), any(MailContent.class));
     }
 
-    /* ==================== 재설정 확정 ==================== */
+    // 재설정 확정
 
     @Test
     @DisplayName("재설정: 비밀번호가 바뀌고 RefreshToken 삭제와 AccessToken 폐기가 함께 일어난다")
@@ -217,7 +217,7 @@ class AccountRecoveryServiceTest {
 
         assertThat(passwordEncoder.matches("newPass456", member.getPasswordHash())).isTrue();
         assertThat(passwordEncoder.matches("oldPass123", member.getPasswordHash())).isFalse();
-        verify(memberRepository).save(member);
+        verify(memberRepository, never()).save(any()); // 관리 중인 엔티티라 변경 감지로 저장된다
         verify(securityTokenService).logout("hero01");
         verify(tokenRevocationService).revoke("hero01");
         verify(loginAttemptService).clearAccount("hero01"); // 잠긴 계정도 새 비밀번호로 바로 들어온다

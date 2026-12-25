@@ -39,11 +39,6 @@ class CurrentMemberServiceTest {
         SecurityContextHolder.clearContext();
     }
 
-    private void authenticate(Object principal) {
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(principal, null, List.of()));
-    }
-
     @Test
     @DisplayName("토큰의 회원 PK로 찾는다")
     void findsByPrimaryKey() {
@@ -61,5 +56,12 @@ class CurrentMemberServiceTest {
         authenticate("tester");
 
         assertThatThrownBy(service::getCurrentMember).isInstanceOf(BusinessException.class);
+    }
+
+    // 헬퍼 메서드
+
+    private void authenticate(Object principal) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, List.of()));
     }
 }

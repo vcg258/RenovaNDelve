@@ -2,6 +2,7 @@ package com.renovandelve.member.domain;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,7 +19,9 @@ import java.time.temporal.ChronoUnit;
 @Table(name = "member_activity",
         uniqueConstraints = @UniqueConstraint(name = "uk_member_activity_hour", columnNames = {"member_id", "active_hour"}),
         indexes = @Index(name = "idx_member_activity_hour", columnList = "active_hour"))
+@Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class MemberActivityEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -29,12 +32,6 @@ public class MemberActivityEntity {
 
     @Column(name = "active_hour", nullable = false)
     private LocalDateTime activeHour; // 정각으로 내린 시각
-
-    @Builder
-    private MemberActivityEntity(Long memberId, LocalDateTime activeHour) {
-        this.memberId = memberId;
-        this.activeHour = activeHour;
-    }
 
     /**
      * 이 시간대에 회원이 서비스를 썼다고 기록한다.

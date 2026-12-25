@@ -71,7 +71,7 @@ class RelicEffectsTest {
         assertThat(four.getCritBonus()).isCloseTo(0.20, within(1e-9));
     }
 
-    /* ==================== 추가된 조합 ==================== */
+    // 추가된 조합
 
     @Test
     @DisplayName("매의 호흡: 사냥꾼의 눈 + 고대의 부적 -> 치명타 +5% 추가")

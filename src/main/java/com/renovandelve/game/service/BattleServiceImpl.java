@@ -4,8 +4,10 @@ import com.renovandelve.game.dto.response.BattleKeywordDTO;
 import com.renovandelve.game.engine.MonsterIntent;
 import com.renovandelve.game.engine.StatusEffect;
 import com.renovandelve.game.domain.GameSkillSlotEntity;
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.game.engine.SessionMonster;
+import com.renovandelve.game.engine.EquipmentEffects;
 import com.renovandelve.game.engine.SkillSynergies;
 import com.renovandelve.global.util.Josa;
 import lombok.RequiredArgsConstructor;
@@ -59,7 +61,7 @@ public class BattleServiceImpl implements BattleService {
                                   double bleedMultiplier, int critBleedStacks,
                                   List<SessionMonster> targets, List<String> log) {
         applyPlayerAttack(skill, attack, critChance, damageMultiplier, bleedMultiplier, critBleedStacks,
-                SkillSynergies.NONE, targets, log);
+                SkillSynergies.NONE, EquipmentEffects.NONE, targets, log);
     }
 
     /**
@@ -73,13 +75,14 @@ public class BattleServiceImpl implements BattleService {
      * @param bleedMultiplier  출혈 피해 배율
      * @param critBleedStacks  치명타 시 추가 출혈 스택 (피의 사냥 시너지)
      * @param synergies        스킬 조합 시너지
+     * @param equipment        장비 효과 (둔기의 방어 무시, 멸망의 지팡이)
      * @param targets          대상
      * @param log              전투 기록
      */
     @Override
     public void applyPlayerAttack(SkillEntity skill, int attack, double critChance, double damageMultiplier,
                                   double bleedMultiplier, int critBleedStacks, SkillSynergies synergies,
-                                  List<SessionMonster> targets, List<String> log) {
+                                  EquipmentEffects equipment, List<SessionMonster> targets, List<String> log) {
         SkillSynergies combo = synergies == null ? SkillSynergies.NONE : synergies;
         BigDecimal coefficient = skill.getCoefficient() == null ? BigDecimal.ONE : skill.getCoefficient();
         int baseDamage = coefficient
@@ -98,7 +101,9 @@ public class BattleServiceImpl implements BattleService {
                 // [스킬 조합] 강공을 준비 중이거나 상태이상이 걸린 적에게는 더 깊이 들어간다
                 double comboMultiplier = combo.targetDamageMultiplier(target);
                 if (comboMultiplier != 1.0) raw = (int) (raw * comboMultiplier);
-                int damage = Math.max(1, raw - target.getDef());
+                raw = (int) (raw * equipment.afflictedMultiplier(target.getBuffs()));
+                int defense = (int) Math.round(target.getDef() * (1 - equipment.defenseIgnore()));
+                int damage = Math.max(1, raw - defense);
 
                 // 방어 태세인 적은 타격 피해를 절반만 받는다 (출혈·화상·독은 그대로 들어간다)
                 boolean guarding = INTENT_GUARD.equals(target.getIntent());
@@ -208,13 +213,14 @@ public class BattleServiceImpl implements BattleService {
      * @param monsters           몬스터
      * @param defense            플레이어 방어력
      * @param flatReduction      유물로 줄어드는 고정 피해
+     * @param equipment          장비 효과 (가죽의 회피, 판금의 완충)
      * @param incomingMultiplier 받는 피해 배율 (방어 태세 0.4, 가호 등)
      * @param log                전투 기록
      * @return 총 피해
      */
     @Override
     public int monsterAttackDamage(List<SessionMonster> monsters, int defense, int flatReduction,
-                                   double incomingMultiplier, List<String> log) {
+                                   EquipmentEffects equipment, double incomingMultiplier, List<String> log) {
         int totalDamage = 0;
         for (SessionMonster monster : monsters) {
             if (!monster.isAlive()) continue;
@@ -234,15 +240,38 @@ public class BattleServiceImpl implements BattleService {
             }
 
             boolean heavy = INTENT_HEAVY.equals(monster.getIntent());
+            if (random.nextDouble() < equipment.evadeChance()) {
+                log.add("%s의 %s! 몸을 틀어 피했다 (%s)".formatted(monster.getName(), attackName(monster, heavy),
+                        EquipmentTrait.EVASION.getTitle()));
+                continue;
+            }
+
             int power = heavy ? (int) Math.round(monster.getAtk() * MonsterIntent.HEAVY_MULTIPLIER) : monster.getAtk();
             int floor = Math.max(1, (int) Math.ceil(power * MIN_DAMAGE_RATIO));
             int damage = Math.max(floor, power - defense - flatReduction);
-            damage = Math.max(1, (int) Math.round(damage * incomingMultiplier));
+            double taken = incomingMultiplier * (heavy ? equipment.heavyDamageMultiplier() : 1.0);
+            damage = Math.max(1, (int) Math.round(damage * taken));
 
             totalDamage += damage;
             log.add("%s의 %s! %d의 피해".formatted(monster.getName(), attackName(monster, heavy), damage));
         }
         return totalDamage;
+    }
+
+    /**
+     * 심연의 철퇴의 여진. 직접 맞지 않은 살아 있는 적만 맞고, 방어력과 방어 태세를 무시한다.
+     */
+    @Override
+    public void applyAftershock(List<SessionMonster> targets, List<SessionMonster> monsters, int dealt, double ratio,
+                                List<String> log) {
+        if (dealt <= 0 || ratio <= 0) return;
+        int damage = Math.max(1, (int) Math.round(dealt * ratio));
+        for (SessionMonster monster : monsters) {
+            if (!monster.isAlive() || targets.stream().anyMatch(target -> target == monster)) continue;
+            monster.damage(damage);
+            log.add("%s이 %s에게 번진다! %d의 피해".formatted(EquipmentTrait.AFTERSHOCK.getTitle(), monster.getName(), damage));
+            if (!monster.isAlive()) log.add("%s 처치!".formatted(monster.getName()));
+        }
     }
 
     /**
@@ -368,16 +397,16 @@ public class BattleServiceImpl implements BattleService {
     @Override
     public List<BattleKeywordDTO> keywords() {
         return List.of(
-                new BattleKeywordDTO(BUFF_BLEED, StatusEffect.BLEED.label(),
+                new BattleKeywordDTO(BUFF_BLEED, StatusEffect.BLEED.getLabel(),
                         "공격을 받을 때마다 스택 × 최대 HP의 %s%%만큼 추가 피해(스택당 최소 1)."
                                 .formatted(percent(BLEED_HP_RATIO))),
-                new BattleKeywordDTO(BUFF_BURN, StatusEffect.BURN.label(),
+                new BattleKeywordDTO(BUFF_BURN, StatusEffect.BURN.getLabel(),
                         "턴이 끝날 때 최대 HP의 1%% × 스택만큼 피해(방어 무시). %d%% 확률로 1스택씩 꺼진다."
                                 .formatted(Math.round(BURN_AUTO_CLEAR_CHANCE * 100))),
-                new BattleKeywordDTO(BUFF_POISON, StatusEffect.POISON.label(),
+                new BattleKeywordDTO(BUFF_POISON, StatusEffect.POISON.getLabel(),
                         "턴이 끝날 때 스택 × 최대 HP의 %s%%만큼 피해(방어 무시, 스택당 최소 1). 사라지지 않는다."
                                 .formatted(percent(POISON_HP_RATIO))),
-                new BattleKeywordDTO(BUFF_STUN, StatusEffect.STUN.label(),
+                new BattleKeywordDTO(BUFF_STUN, StatusEffect.STUN.getLabel(),
                         "이번 턴 행동하지 못한다. 한 턴 쉴 때마다 1스택씩 줄어든다."),
                 new BattleKeywordDTO(KEYWORD_ENRAGED, "격노",
                         "보스의 HP가 절반 아래로 떨어져 공격력이 %d%% 올랐다."

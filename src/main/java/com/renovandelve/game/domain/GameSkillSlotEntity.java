@@ -13,9 +13,9 @@ import lombok.*;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Table(name = "game_skill_slot",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"game_state_id", "slot_index"}), // TODO 동일슬롯이 동일 슬롯을 못덮게 함 스킬이나 그런 것이 바뀐다면 INSERT X UPDATE O 의논
+        uniqueConstraints = @UniqueConstraint(columnNames = {"game_state_id", "slot_index"}),
         indexes = {
-        @Index(name = "idx_game_skill_slot_game_state_game_state_id", columnList = "game_state_id"), // TODO 복합 유니크는 어차피 인덱스 생성해줌 위 의논사항이 확정난다면 제거
+        @Index(name = "idx_game_skill_slot_game_state_game_state_id", columnList = "game_state_id"),
         @Index(name = "idx_game_skill_slot_skill_skill_id", columnList = "skill_id")
 })
 public class GameSkillSlotEntity { //제외

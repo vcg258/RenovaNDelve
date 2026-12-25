@@ -2,6 +2,7 @@ package com.renovandelve.catalog.domain.helmetentity;
 
 import com.renovandelve.collection.domain.CollectionHelmetEntity;
 import com.renovandelve.game.domain.GameEquipmentEntity;
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.Rarity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -34,7 +35,7 @@ public class HelmetEntity {
     private int hpBonus = 0; // 추가 체력
 
     @PositiveOrZero
-    private short specialEffect; // 투구 특수 효과 설명
+    private short specialEffect; // 고유 효과 번호 (EquipmentTrait.code, 없으면 0)
 
     @PositiveOrZero
     @Builder.Default
@@ -60,4 +61,19 @@ public class HelmetEntity {
     @ToString.Exclude
     @OneToMany(mappedBy = "helmet")
     private List<CollectionHelmetEntity> collectionHelmet;
+
+    /**
+     * 이 투구의 특색. 종류마다 특성이 하나 있고, 영웅 장비는 고유 효과(special_effect)가 더 붙는다.
+     *
+     * @return 특색 목록 (종류 특성, 고유 효과 순)
+     */
+    public List<EquipmentTrait> traits() {
+        EquipmentTrait typeTrait = type == null ? null : switch (type) {
+            case CLOTH -> EquipmentTrait.MEDITATION;
+            case LEATHER -> EquipmentTrait.SCAVENGE;
+            case METAL -> EquipmentTrait.BRACE;
+            case MASK -> EquipmentTrait.FRENZY;
+        };
+        return EquipmentTrait.listOf(typeTrait, specialEffect);
+    }
 }

@@ -59,7 +59,7 @@ class AlignmentTest {
         assertThat(alignment.damageTakenMultiplier()).isEqualTo(1.0);
     }
 
-    /* ==================== 단계별 가호 ==================== */
+    // 단계별 가호
 
     @Test
     @DisplayName("가호 단계는 단독 1위 세력의 점수가 4 / 9 / 16에 닿을 때마다 오른다 (2026-12-19: 3 / 7 / 12에서는 스테이지 3이면 3단계였다)")
@@ -132,7 +132,7 @@ class AlignmentTest {
         assertThat(new Alignment(0, 0, 16).blessing()).contains("3단계").contains("스킬 후보 +1");
     }
 
-    /* ==================== 헌신 보상 ==================== */
+    // 헌신 보상
 
     @Test
     @DisplayName("헌신 보상은 3단계 기준을 넘긴 단독 1위 세력을 고를 때만 붙는다")
@@ -182,7 +182,7 @@ class AlignmentTest {
     void formRuleTextUsesConstants() {
         assertThat(FactionForm.SERAPH.rule()).contains("40%");
         assertThat(FactionForm.FIEND.rule()).contains("6%");
-        assertThat(FactionForm.AWAKENED.faction()).isEqualTo(Faction.HUMAN);
+        assertThat(FactionForm.AWAKENED.getFaction()).isEqualTo(Faction.HUMAN);
         assertThat(FactionForm.AWAKENED.rule()).contains("전투마다 한 번");
         assertThat(FactionForm.AWAKENED.rule()).contains("HP가 절반 이하");
     }

@@ -1,5 +1,6 @@
 package com.renovandelve.ai.tools;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.game.engine.StatusEffect;
 import com.renovandelve.game.engine.MonsterIntent;
 import com.renovandelve.game.domain.GameCharacterEntity;
@@ -295,9 +296,9 @@ public class PlayerContextTools {
     private String describeEquipment(GameEquipmentEntity equipment) {
         if (equipment == null) return "없음";
         return "무기: %s / 갑옷: %s / 투구: %s".formatted(
-                equipment.getWeapon() == null ? "없음" : equipment.getWeapon().getName() + "(공격 +" + equipment.getWeapon().getAtkBonus() + ")",
-                equipment.getArmor() == null ? "없음" : equipment.getArmor().getName() + "(방어 +" + equipment.getArmor().getDefBonus() + ")",
-                equipment.getHelmet() == null ? "없음" : equipment.getHelmet().getName() + "(최대 HP +" + equipment.getHelmet().getHpBonus() + ")");
+                equipment.getWeapon() == null ? "없음" : equipment.getWeapon().getName() + "(공격 +" + equipment.getWeapon().getAtkBonus() + traitText(equipment.getWeapon().traits()) + ")",
+                equipment.getArmor() == null ? "없음" : equipment.getArmor().getName() + "(방어 +" + equipment.getArmor().getDefBonus() + traitText(equipment.getArmor().traits()) + ")",
+                equipment.getHelmet() == null ? "없음" : equipment.getHelmet().getName() + "(최대 HP +" + equipment.getHelmet().getHpBonus() + traitText(equipment.getHelmet().traits()) + ")");
     }
 
     /**
@@ -305,20 +306,54 @@ public class PlayerContextTools {
      *
      * @param item     진열품
      * @param equipped 장비 슬롯
-     * @return 예: ", 공격 +10 (지금 착용 중 +20, 사면 -10)"
+     * @return 예: ", 공격 +10, 파쇄: 적 방어력 30% 무시 (지금 착용 중 +20, 사면 -10, 바꾸면 사라지는 특성: 증폭)"
      */
-    String compareWithEquipped(ShopStockItem item, GameEquipmentEntity equipped) {
+    private String compareWithEquipped(ShopStockItem item, GameEquipmentEntity equipped) {
         if (item.getBonus() == null) return "";
         String stat;
-        int current;
+        int current = 0;
+        List<EquipmentTrait> currentTraits = List.of();
         switch (String.valueOf(item.getItemType())) {
-            case "WEAPON" -> { stat = "공격"; current = equipped == null || equipped.getWeapon() == null ? 0 : equipped.getWeapon().getAtkBonus(); }
-            case "ARMOR" -> { stat = "방어"; current = equipped == null || equipped.getArmor() == null ? 0 : equipped.getArmor().getDefBonus(); }
-            case "HELMET" -> { stat = "최대 HP"; current = equipped == null || equipped.getHelmet() == null ? 0 : equipped.getHelmet().getHpBonus(); }
+            case "WEAPON" -> {
+                stat = "공격";
+                if (equipped != null && equipped.getWeapon() != null) {
+                    current = equipped.getWeapon().getAtkBonus();
+                    currentTraits = equipped.getWeapon().traits();
+                }
+            }
+            case "ARMOR" -> {
+                stat = "방어";
+                if (equipped != null && equipped.getArmor() != null) {
+                    current = equipped.getArmor().getDefBonus();
+                    currentTraits = equipped.getArmor().traits();
+                }
+            }
+            case "HELMET" -> {
+                stat = "최대 HP";
+                if (equipped != null && equipped.getHelmet() != null) {
+                    current = equipped.getHelmet().getHpBonus();
+                    currentTraits = equipped.getHelmet().traits();
+                }
+            }
             default -> { return ""; }
         }
         int diff = item.getBonus() - current;
-        return ", %s +%d (지금 착용 중 +%d, 사면 %s%d)".formatted(stat, item.getBonus(), current, diff >= 0 ? "+" : "", diff);
+        List<EquipmentTrait> next = item.getTraits() == null ? List.of() : item.getTraits();
+        String lost = currentTraits.stream().filter(t -> !next.contains(t)).map(EquipmentTrait::getTitle)
+                .collect(Collectors.joining(", "));
+        return ", %s +%d%s (지금 착용 중 +%d, 사면 %s%d%s)".formatted(stat, item.getBonus(), traitText(next),
+                current, diff >= 0 ? "+" : "", diff, lost.isEmpty() ? "" : ", 바꾸면 사라지는 특성: " + lost);
+    }
+
+    /**
+     * 장비의 특색을 능력치 뒤에 붙일 문구로.
+     *
+     * @param traits 특색 (예전 세션의 진열품에는 없어 null일 수 있음)
+     * @return 예: ", 급소: 치명타 확률 +15%"
+     */
+    private static String traitText(List<EquipmentTrait> traits) {
+        if (traits == null) return "";
+        return traits.stream().map(t -> ", " + t.getTitle() + ": " + t.description()).collect(Collectors.joining());
     }
 
     /**

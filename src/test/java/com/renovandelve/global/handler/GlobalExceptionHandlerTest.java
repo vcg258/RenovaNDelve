@@ -41,7 +41,7 @@ class GlobalExceptionHandlerTest {
     @DisplayName("모든 ErrorCode는 4xx이고 문구가 비어 있지 않다")
     void errorCodesAreClientErrors() {
         for (ErrorCode code : ErrorCode.values()) {
-            assertThat(code.status().is4xxClientError()).as(code.name()).isTrue();
+            assertThat(code.getStatus().is4xxClientError()).as(code.name()).isTrue();
             assertThat(code.message()).as(code.name()).isNotBlank();
         }
     }

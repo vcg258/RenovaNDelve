@@ -23,7 +23,7 @@ import java.time.temporal.ChronoUnit;
 @Service
 public class ActivityService {
     /** 보관 기간. 처리방침의 접속 기록 보관 기간(3개월)에 맞춘다 */
-    static final int RETENTION_DAYS = 90;
+    private static final int RETENTION_DAYS = 90;
     private static final DateTimeFormatter HOUR_KEY = DateTimeFormatter.ofPattern("yyyyMMddHH");
 
     private final RedisTemplate<String, String> redisTemplate;

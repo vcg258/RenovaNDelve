@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class GameRelicInventoryDTO {
-    Long slotId; // 슬릇 고유 ID
-    GameStateDTO gameState; // 게임 세션 ID (FK)
-    RelicDTO relic; // 유물 ID (FK)
+    private Long slotId; // 슬릇 고유 ID
+    private GameStateDTO gameState; // 게임 세션 ID (FK)
+    private RelicDTO relic; // 유물 ID (FK)
 }

@@ -1,5 +1,7 @@
 package com.renovandelve.game.service;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -7,23 +9,16 @@ import java.time.temporal.ChronoUnit;
 /**
  * 운영 통계의 기간. 오늘은 시간 단위, 7일·30일은 하루 단위로 나눈다.
  */
+@Getter
+@RequiredArgsConstructor
 public enum StatsRange {
     TODAY(ChronoUnit.HOURS, 0),
     WEEK(ChronoUnit.DAYS, 7),
     MONTH(ChronoUnit.DAYS, 30);
 
+    /** 구간 단위 (시간 / 하루) */
     private final ChronoUnit bucket;
     private final int days;
-
-    StatsRange(ChronoUnit bucket, int days) {
-        this.bucket = bucket;
-        this.days = days;
-    }
-
-    /** @return 구간 단위 (시간 / 하루) */
-    public ChronoUnit bucket() {
-        return bucket;
-    }
 
     /**
      * 기간의 시작 시각. 오늘이면 오늘 0시, 7일이면 6일 전 0시(오늘 포함 7일).

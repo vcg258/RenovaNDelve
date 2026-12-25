@@ -199,7 +199,7 @@ class GameStateServiceImplTest {
             assertThat(o.faction()).isEqualTo("ABYSS");
         });
         assertThat(origins).filteredOn(o -> o.code().equals("PILGRIM")).singleElement()
-                .satisfies(o -> assertThat(o.budgetBonus()).isEqualTo(Origin.PILGRIM.budgetBonus()));
+                .satisfies(o -> assertThat(o.budgetBonus()).isEqualTo(Origin.PILGRIM.getBudgetBonus()));
     }
 
     @Test
@@ -238,6 +238,8 @@ class GameStateServiceImplTest {
         when(gameStateRepository.findLastFinishedAffinity(eq(1L), any())).thenReturn(List.of(cleared(3, 3, 0)));
         assertThat(service.lastRun(member)).isEqualTo(new LastRunDTO(null));
     }
+
+    // 헬퍼 메서드
 
     private static ClearedAffinityRow cleared(int heaven, int abyss, int human) {
         return new ClearedAffinityRow() {

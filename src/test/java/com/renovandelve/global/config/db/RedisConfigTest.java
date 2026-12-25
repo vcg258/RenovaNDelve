@@ -22,5 +22,4 @@ class RedisConfigTest {
         String value = operations.get(key);
         Assertions.assertEquals("test", value);
     }
-
 }

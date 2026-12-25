@@ -18,15 +18,6 @@ class RarityTableTest {
     private record Item(String name, Rarity rarity) {
     }
 
-    private static Map<Rarity, Double> shares(int tier, int rolls) {
-        Random random = new Random(42);
-        Map<Rarity, Integer> counts = new EnumMap<>(Rarity.class);
-        for (int i = 0; i < rolls; i++) counts.merge(RarityTable.roll(tier, random), 1, Integer::sum);
-        Map<Rarity, Double> shares = new EnumMap<>(Rarity.class);
-        counts.forEach((r, c) -> shares.put(r, c / (double) rolls));
-        return shares;
-    }
-
     @Test
     @DisplayName("굴린 등급의 비율이 표의 가중치를 따른다")
     void rollFollowsWeights() {
@@ -89,5 +80,16 @@ class RarityTableTest {
     void nullRarityCountsAsCommon() {
         List<Item> pool = List.of(new Item("a", null), new Item("b", null));
         assertThat(RarityTable.pick(pool, Item::rarity, 2, 5, new Random(9))).hasSize(2);
+    }
+
+    // 헬퍼 메서드
+
+    private static Map<Rarity, Double> shares(int tier, int rolls) {
+        Random random = new Random(42);
+        Map<Rarity, Integer> counts = new EnumMap<>(Rarity.class);
+        for (int i = 0; i < rolls; i++) counts.merge(RarityTable.roll(tier, random), 1, Integer::sum);
+        Map<Rarity, Double> shares = new EnumMap<>(Rarity.class);
+        counts.forEach((r, c) -> shares.put(r, c / (double) rolls));
+        return shares;
     }
 }

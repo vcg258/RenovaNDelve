@@ -4,6 +4,7 @@ import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import com.renovandelve.game.engine.Faction;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -19,7 +20,9 @@ import java.time.LocalDateTime;
 @Table(name = "chronicle_chapter",
         uniqueConstraints = @UniqueConstraint(name = "uk_chronicle_game_state", columnNames = "game_state_id"),
         indexes = @Index(name = "idx_chronicle_member", columnList = "member_id, chapter_no"))
+@Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class ChronicleChapterEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -58,21 +61,6 @@ public class ChronicleChapterEntity {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Builder
-    private ChronicleChapterEntity(Long memberId, Long gameStateId, int chapterNo, String title, String body,
-                                   boolean cleared, int stage, int node, String faction, String difficulty) {
-        this.memberId = memberId;
-        this.gameStateId = gameStateId;
-        this.chapterNo = chapterNo;
-        this.title = title;
-        this.body = body;
-        this.cleared = cleared;
-        this.stage = (short) stage;
-        this.node = (short) node;
-        this.faction = faction;
-        this.difficulty = difficulty;
-    }
-
     /**
      * 끝난 원정으로 연대기의 한 장을 쓴다. 스테이지·노드·세력·난이도는 원정에서 읽는다.
      *
@@ -93,8 +81,8 @@ public class ChronicleChapterEntity {
                 .title(title)
                 .body(body)
                 .cleared(cleared)
-                .stage(gameState.getCurrentStage())
-                .node(gameState.getCurrentNodeId() == null ? 0 : gameState.getCurrentNodeId().intValue())
+                .stage((short) gameState.getCurrentStage())
+                .node(gameState.getCurrentNodeId() == null ? 0 : gameState.getCurrentNodeId().shortValue())
                 .faction(faction == null ? null : faction.name())
                 .difficulty(gameState.getDifficulty().name())
                 .build();

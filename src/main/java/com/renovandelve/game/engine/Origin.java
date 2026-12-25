@@ -1,5 +1,7 @@
 package com.renovandelve.game.engine;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import com.renovandelve.global.exception.BusinessException;
 import com.renovandelve.global.exception.ErrorCode;
 
@@ -13,6 +15,8 @@ import java.util.Set;
  * 결말 4종이 다음 원정의 해금 목표가 되도록 한 장치다. 세력 출신은 그 세력 성향을 안고 시작해
  * 변신(가호 2단계)까지의 거리가 짧다. 해금은 저장하지 않고 클리어한 원정의 성향에서 계산한다.
  */
+@Getter
+@RequiredArgsConstructor
 public enum Origin {
     WANDERER("방랑자", null, false, 0, 0, 0, 0),
     PALADIN("성기사", Faction.HEAVEN, false, 15, -2, 0, 0),
@@ -23,24 +27,19 @@ public enum Origin {
     /** 세력 출신이 안고 시작하는 성향 */
     public static final int STARTING_AFFINITY = 2;
 
+    /** 이름 */
     private final String label;
+    /** 안고 시작하는 성향의 세력, 없으면 null */
     private final Faction faction;
     private final boolean neutralEnding;
+    /** 최대 HP 변화 */
     private final int maxHpDelta;
+    /** 공격력 변화 */
     private final int attackDelta;
+    /** 시작 골드 추가분 */
     private final int goldBonus;
+    /** 원정 준비 예산 추가분 */
     private final int budgetBonus;
-
-    Origin(String label, Faction faction, boolean neutralEnding,
-           int maxHpDelta, int attackDelta, int goldBonus, int budgetBonus) {
-        this.label = label;
-        this.faction = faction;
-        this.neutralEnding = neutralEnding;
-        this.maxHpDelta = maxHpDelta;
-        this.attackDelta = attackDelta;
-        this.goldBonus = goldBonus;
-        this.budgetBonus = budgetBonus;
-    }
 
     /**
      * 요청의 출신 코드를 읽는다. 비어 있으면 방랑자.
@@ -81,7 +80,7 @@ public enum Origin {
      */
     public String condition() {
         if (faction != null) {
-            return faction.label() + "에 기운 채 결말을 맞으면 열린다";
+            return faction.getLabel() + "에 기운 채 결말을 맞으면 열린다";
         }
         return neutralEnding ? "어느 쪽에도 기울지 않은 채 결말을 맞으면 열린다" : null;
     }
@@ -94,7 +93,7 @@ public enum Origin {
     public String effect() {
         List<String> parts = new ArrayList<>();
         if (faction != null) {
-            parts.add(faction.label() + " 성향 " + STARTING_AFFINITY);
+            parts.add(faction.getLabel() + " 성향 " + STARTING_AFFINITY);
         }
         if (maxHpDelta != 0) {
             parts.add("최대 HP " + signed(maxHpDelta));
@@ -113,35 +112,5 @@ public enum Origin {
 
     private static String signed(int value) {
         return value > 0 ? "+" + value : String.valueOf(value);
-    }
-
-    /** @return 이름 */
-    public String label() {
-        return label;
-    }
-
-    /** @return 안고 시작하는 성향의 세력, 없으면 null */
-    public Faction affinityFaction() {
-        return faction;
-    }
-
-    /** @return 최대 HP 변화 */
-    public int maxHpDelta() {
-        return maxHpDelta;
-    }
-
-    /** @return 공격력 변화 */
-    public int attackDelta() {
-        return attackDelta;
-    }
-
-    /** @return 시작 골드 추가분 */
-    public int goldBonus() {
-        return goldBonus;
-    }
-
-    /** @return 원정 준비 예산 추가분 */
-    public int budgetBonus() {
-        return budgetBonus;
     }
 }

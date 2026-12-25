@@ -135,7 +135,6 @@ public class AccountRecoveryService {
         }
 
         member.changePassword(passwordEncoder.encode(newPassword));
-        memberRepository.save(member);
 
         // 기존 세션 전부 차단: 재발급 수단(RefreshToken)과 이미 발급된 AccessToken
         securityTokenService.logout(member.getLoginId());

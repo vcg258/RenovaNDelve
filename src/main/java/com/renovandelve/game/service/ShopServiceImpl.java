@@ -4,6 +4,7 @@ import com.renovandelve.global.exception.BusinessException;
 import com.renovandelve.global.exception.ErrorCode;
 import com.renovandelve.game.domain.GameEquipmentEntity;
 import com.renovandelve.member.domain.MemberEntity;
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.consumableentity.ConsumableEntity;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
@@ -101,15 +102,15 @@ public class ShopServiceImpl implements ShopService {
         RarityTable.pick(weaponRepository.findAll().stream().filter(w -> !w.getWeaponId().equals(wornWeapon)).toList(),
                 WeaponEntity::getRarity, 1, stage, random).forEach(w ->
                 stock.add(withRarity(equipmentItem("WEAPON", w.getWeaponId(), w.getName(), w.getDescription(),
-                        scale(PRICE_WEAPON + w.getScoreCost() / 2, stageFactor), w.getAtkBonus()), w.getRarity())));
+                        scale(PRICE_WEAPON + w.getScoreCost() / 2, stageFactor), w.getAtkBonus(), w.traits()), w.getRarity())));
         RarityTable.pick(armorRepository.findAll().stream().filter(a -> !a.getArmorId().equals(wornArmor)).toList(),
                 ArmorEntity::getRarity, 1, stage, random).forEach(a ->
                 stock.add(withRarity(equipmentItem("ARMOR", a.getArmorId(), a.getName(), a.getDescription(),
-                        scale(PRICE_ARMOR + a.getScoreCost() / 2, stageFactor), a.getDefBonus()), a.getRarity())));
+                        scale(PRICE_ARMOR + a.getScoreCost() / 2, stageFactor), a.getDefBonus(), a.traits()), a.getRarity())));
         RarityTable.pick(helmetRepository.findAll().stream().filter(h -> !h.getHelmetId().equals(wornHelmet)).toList(),
                 HelmetEntity::getRarity, 1, stage, random).forEach(h ->
                 stock.add(withRarity(equipmentItem("HELMET", h.getHelmetId(), h.getName(), h.getDescription(),
-                        scale(PRICE_HELMET + h.getScoreCost() / 2, stageFactor), h.getHpBonus()), h.getRarity())));
+                        scale(PRICE_HELMET + h.getScoreCost() / 2, stageFactor), h.getHpBonus(), h.traits()), h.getRarity())));
 
         return stock;
     }
@@ -292,11 +293,14 @@ public class ShopServiceImpl implements ShopService {
      * @param description 설명
      * @param price       가격
      * @param bonus       능력치 보너스
+     * @param traits      특색
      * @return 진열품
      */
-    private ShopStockItem equipmentItem(String type, Long id, String name, String description, int price, int bonus) {
+    private ShopStockItem equipmentItem(String type, Long id, String name, String description, int price, int bonus,
+                                        List<EquipmentTrait> traits) {
         ShopStockItem item = stockItem(type, id, name, description, price);
         item.setBonus(bonus);
+        item.setTraits(traits);
         return item;
     }
 

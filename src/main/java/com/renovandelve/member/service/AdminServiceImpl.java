@@ -112,7 +112,6 @@ public class AdminServiceImpl implements AdminService {
             gameStateRepository.findByMember_MemberIdAndIsActiveTrue(target.getMemberId())
                     .ifPresent(game -> {
                         game.deactivate();
-                        gameStateRepository.save(game);
                         gameSessionService.delete(game.getGameStateId());
                     });
             log.info("[ADMIN] 회원 정지 target={} by={} reason={}", target.getLoginId(), actor.getLoginId(), reason);
@@ -121,7 +120,6 @@ public class AdminServiceImpl implements AdminService {
             log.info("[ADMIN] 회원 정지 해제 target={} by={}", target.getLoginId(), actor.getLoginId());
         }
 
-        memberRepository.save(target);
         return memberMapper.toSummaryDTO(target, false);
     }
 
@@ -155,7 +153,6 @@ public class AdminServiceImpl implements AdminService {
         }
 
         target.changeRole(newRole);
-        memberRepository.save(target);
 
         // 권한이 바뀌면 기존 토큰의 role 클레임이 낡으므로 재로그인을 유도
         securityTokenService.logout(target.getLoginId());
@@ -169,7 +166,7 @@ public class AdminServiceImpl implements AdminService {
      * 회원의 진행 중인 게임을 강제로 끝내고 Redis 세션을 지운다.
      *
      * @param targetMemberId 대상 회원
-     * @throws java.util.NoSuchElementException 진행 중인 게임이 없으면
+     * @throws BusinessException 진행 중인 게임이 없으면
      */
     @Override
     @Transactional
@@ -177,7 +174,6 @@ public class AdminServiceImpl implements AdminService {
         GameStateEntity game = gameStateRepository.findByMember_MemberIdAndIsActiveTrue(targetMemberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GAME_NOT_FOUND));
         game.deactivate();
-        gameStateRepository.save(game);
         gameSessionService.delete(game.getGameStateId());
         log.info("[ADMIN] 게임 강제 종료 memberId={} gameStateId={}", targetMemberId, game.getGameStateId());
     }
@@ -223,7 +219,7 @@ public class AdminServiceImpl implements AdminService {
      *
      * @param memberId 회원 ID
      * @return 회원
-     * @throws java.util.NoSuchElementException 없으면
+     * @throws BusinessException 없으면
      */
     private MemberEntity findMember(Long memberId) {
         return memberRepository.findById(memberId)

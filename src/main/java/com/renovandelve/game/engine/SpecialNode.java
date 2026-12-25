@@ -1,11 +1,16 @@
 package com.renovandelve.game.engine;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
 /**
  * 세력별 특수 노드. 조우 노드에서 가끔 서버가 선택지를 이 노드로 바꿔 끼운다(악마의 계약서와 같은 방식).
  *
  * 노드가 전투, 조우, 상점뿐이고 조우 결과도 세력별로 정해져 있어 몇 판 하면 다 읽혔다.
  * 특수 노드는 "이번엔 뭐지?"를 만든다. 결과는 선택 전에 굴려 세션에 숨기고, 장면 문구는 서버가 쓴다.
  */
+@Getter
+@RequiredArgsConstructor
 public enum SpecialNode {
     /** 마계의 도박장: 금화나 피를 건다 */
     GAMBLE("마계의 도박장",
@@ -30,13 +35,10 @@ public enum SpecialNode {
     /** 숨겨진 방에 놓인 유물 수 */
     public static final int HIDDEN_ROOM_RELICS = 2;
 
+    /** 화면 이름 */
     private final String label;
+    /** 장면 문구 */
     private final String scene;
-
-    SpecialNode(String label, String scene) {
-        this.label = label;
-        this.scene = scene;
-    }
 
     /**
      * 노드 종류 이름으로 특수 노드를 찾는다.
@@ -49,16 +51,6 @@ public enum SpecialNode {
             if (node.name().equals(nodeType)) return node;
         }
         return null;
-    }
-
-    /** @return 화면 이름 */
-    public String label() {
-        return label;
-    }
-
-    /** @return 장면 문구 */
-    public String scene() {
-        return scene;
     }
 
     /**

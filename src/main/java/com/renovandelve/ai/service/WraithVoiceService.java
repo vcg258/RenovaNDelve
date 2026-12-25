@@ -56,7 +56,7 @@ public class WraithVoiceService {
     }
 
     /** 모델에게 넘길 사실 목록 */
-    static String facts(WraithEntity wraith) {
+    private static String facts(WraithEntity wraith) {
         StringBuilder sb = new StringBuilder();
         sb.append("- 쓰러진 곳: 스테이지 ").append(wraith.getStage()).append('\n');
         sb.append("- 쓰러뜨린 것: ").append(wraith.getKillerName() == null ? "조우에서 내린 선택의 대가" : wraith.getKillerName()).append('\n');
@@ -65,7 +65,7 @@ public class WraithVoiceService {
             sb.append("- 주로 쓰던 기술: ").append(String.join(", ", wraith.skillNames())).append('\n');
         }
         Faction faction = Faction.parse(wraith.getFaction());
-        sb.append("- 기울었던 세력: ").append(faction == null ? "어느 쪽에도 기울지 않음" : faction.label()).append('\n');
+        sb.append("- 기울었던 세력: ").append(faction == null ? "어느 쪽에도 기울지 않음" : faction.getLabel()).append('\n');
         List<String> memories = wraith.memoryLines();
         sb.append("[지난 원정의 선택]\n");
         if (memories.isEmpty()) sb.append("- (기록 없음)\n");
@@ -74,7 +74,7 @@ public class WraithVoiceService {
     }
 
     /** AI 없이 쓰는 장면 */
-    static String fallback(WraithEntity wraith) {
+    private static String fallback(WraithEntity wraith) {
         String killer = wraith.getKillerName() == null ? "" : " %s에게 무너지던 그 순간의 자세 그대로다.".formatted(wraith.getKillerName());
         return "안개 속에서 낯익은 걸음걸이가 다가온다. 지난 원정에서 이곳에 쓰러진 당신이다." + killer
                 + " \"또 여기까지 왔구나. 이번에도 같은 길을 고를 셈인가.\"";

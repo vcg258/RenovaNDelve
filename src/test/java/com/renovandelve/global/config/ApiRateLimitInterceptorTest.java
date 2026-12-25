@@ -44,10 +44,6 @@ class ApiRateLimitInterceptorTest {
         SecurityContextHolder.clearContext();
     }
 
-    private boolean post(String path, MockHttpServletResponse response) throws Exception {
-        return interceptor.preHandle(new MockHttpServletRequest("POST", path), response, new Object());
-    }
-
     @Test
     @DisplayName("전투 같은 게임 행동은 회원당 1분 상한 하나로 센다")
     void gameActionCountsTowardGeneralLimit() throws Exception {
@@ -93,5 +89,11 @@ class ApiRateLimitInterceptorTest {
 
         verify(rateLimitService).retryAfterSeconds(eq("guide:min"), eq("hero01"), anyInt(), any(), anyBoolean());
         verify(rateLimitService).retryAfterSeconds(eq("node:min"), eq("hero01"), anyInt(), any(), anyBoolean());
+    }
+
+    // 헬퍼 메서드
+
+    private boolean post(String path, MockHttpServletResponse response) throws Exception {
+        return interceptor.preHandle(new MockHttpServletRequest("POST", path), response, new Object());
     }
 }
