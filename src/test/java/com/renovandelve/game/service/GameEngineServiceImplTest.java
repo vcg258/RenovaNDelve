@@ -26,6 +26,7 @@ import com.renovandelve.catalog.domain.skillentity.Target;
 import com.renovandelve.game.dto.request.RewardSelectRequest;
 import com.renovandelve.game.dto.request.SkillUseRequest;
 import com.renovandelve.game.dto.response.TurnResultDTO;
+import com.renovandelve.game.engine.Pact;
 import com.renovandelve.game.engine.RewardOptions;
 import com.renovandelve.game.engine.SessionMonster;
 import com.renovandelve.member.domain.MemberEntity;
@@ -1627,5 +1628,20 @@ class GameEngineServiceImplTest {
 
         assertThat(result.result()).isEqualTo("WIN");
         assertThat(result.log()).anyMatch(line -> line.contains(EquipmentTrait.MEDITATION.title()));
+    }
+
+    @Test
+    @DisplayName("서약 '옅은 피'는 유물의 승리 시 회복도 절반으로 줄인다")
+    void thinBloodHalvesRelicVictoryHeal() {
+        GameStateEntity gameState = gearBattle(null, null, null);
+        ReflectionTestUtils.setField(gameState, "pacts", Pact.THIN_BLOOD.name());
+        gameState.addRelic(RelicEntity.builder().relicId(1L).name("순례자의 묵주").build()); // 승리 시 HP 6 회복
+        gameState.getGameCharacter().get(0).takeDamage(20); // 30/50
+        when(battleService.isAllMonsterDead(any())).thenReturn(true);
+
+        TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        assertThat(result.log()).anyMatch(line -> line.contains("HP 3 회복"));
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(33);
     }
 }

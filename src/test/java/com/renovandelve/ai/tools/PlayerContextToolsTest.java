@@ -1,5 +1,6 @@
 package com.renovandelve.ai.tools;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
 import com.renovandelve.game.domain.GameEquipmentEntity;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
@@ -72,6 +73,22 @@ class PlayerContextToolsTest {
         assertThat(result).contains("멸망의 지팡이(공격 +20)");
         assertThat(result).contains("[무기] 전쟁 둔기, 가격 280, 공격 +10 (지금 착용 중 +20, 사면 -10)");
         assertThat(result).contains("[유물] 흡혈의 반지, 가격 420 (골드 부족)");
+    }
+
+    @Test
+    @DisplayName("장비를 바꾸면 사라지는 특색도 알려 준다")
+    void shopStockTellsLostTraits() {
+        WeaponEntity held = game.getGameEquipment().getWeapon();
+        when(held.traits()).thenReturn(List.of(EquipmentTrait.AMPLIFY, EquipmentTrait.RUIN));
+        ShopStockItem mace = item("WEAPON", "전쟁 둔기", 280, 10);
+        mace.setTraits(List.of(EquipmentTrait.CRUSH));
+        session.setPhase(GameSession.PHASE_SHOP);
+        session.setShop(List.of(mace));
+
+        String result = tools.getShopStock();
+
+        assertThat(result).contains(EquipmentTrait.CRUSH.description());
+        assertThat(result).contains("바꾸면 사라지는 특성: 증폭, 멸망");
     }
 
     @Test
