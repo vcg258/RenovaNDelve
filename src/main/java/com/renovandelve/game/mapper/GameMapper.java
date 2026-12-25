@@ -186,8 +186,8 @@ public interface GameMapper {
      * @param breakCost 파기 비용
      * @return 화면용 계약
      */
-    @Mapping(target = "boon", expression = "java(contract.boon().title())")
-    @Mapping(target = "hint", expression = "java(contract.clause().hint())")
+    @Mapping(target = "boon", expression = "java(contract.boon().getTitle())")
+    @Mapping(target = "hint", expression = "java(contract.clause().getHint())")
     ContractDTO toContractDTO(DemonContract contract, boolean breakable, int breakCost);
 
     /**
@@ -208,8 +208,8 @@ public interface GameMapper {
      * @return 화면용 출신
      */
     default OriginDTO toOriginDTO(Origin origin, boolean unlocked) {
-        return new OriginDTO(origin.name(), origin.label(), origin.effect(), origin.condition(),
-                origin.affinityFaction() == null ? null : origin.affinityFaction().name(), origin.budgetBonus(), unlocked);
+        return new OriginDTO(origin.name(), origin.getLabel(), origin.effect(), origin.condition(),
+                origin.getFaction() == null ? null : origin.getFaction().name(), origin.getBudgetBonus(), unlocked);
     }
 
     /**
@@ -219,7 +219,7 @@ public interface GameMapper {
      * @return 화면용 서약
      */
     default PactDTO toPactDTO(Pact pact) {
-        return new PactDTO(pact.name(), pact.title(), pact.description(), (int) Math.round(pact.scoreBonus() * 100));
+        return new PactDTO(pact.name(), pact.getTitle(), pact.getDescription(), (int) Math.round(pact.getScoreBonus() * 100));
     }
 
     /**
@@ -242,13 +242,13 @@ public interface GameMapper {
      * @return 화면용 모습, 없으면 null
      */
     default AlignmentDTO.FormInfo toFormInfo(FactionForm form) {
-        return form == null ? null : new AlignmentDTO.FormInfo(form.name(), form.label(), form.rule());
+        return form == null ? null : new AlignmentDTO.FormInfo(form.name(), form.getLabel(), form.rule());
     }
 
     /** @return 세 세력의 경향, 단계별 가호, 헌신 보상 (규칙 상수에서 만든다) */
     private static List<AlignmentDTO.FactionInfo> factionTable() {
         return Arrays.stream(Faction.values())
-                .map(faction -> new AlignmentDTO.FactionInfo(faction.name(), faction.label(), faction.tendency(),
+                .map(faction -> new AlignmentDTO.FactionInfo(faction.name(), faction.getLabel(), faction.getTendency(),
                         IntStream.rangeClosed(1, Alignment.MAX_TIER)
                                 .mapToObj(tier -> new AlignmentDTO.TierInfo(tier, Alignment.TIER_THRESHOLDS[tier - 1],
                                         Alignment.blessingText(faction, tier)))
@@ -256,7 +256,7 @@ public interface GameMapper {
                         "성향 %d를 넘긴 뒤에는 고를 때마다 %s".formatted(Alignment.TIER_THRESHOLDS[Alignment.MAX_TIER - 1],
                                 Alignment.devotionText(faction)),
                         "성향 %d에 닿으면 %s: %s".formatted(Alignment.TIER_THRESHOLDS[FactionForm.FORM_TIER - 1],
-                                FactionForm.of(faction).label(), FactionForm.of(faction).rule())))
+                                FactionForm.of(faction).getLabel(), FactionForm.of(faction).rule())))
                 .toList();
     }
 }

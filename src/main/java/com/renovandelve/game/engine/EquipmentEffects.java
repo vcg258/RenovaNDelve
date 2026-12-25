@@ -42,10 +42,10 @@ public class EquipmentEffects {
 
     /** @return 이 특색을 가졌으면 그 수치, 아니면 0 */
     private double valueOf(EquipmentTrait trait) {
-        return traits.contains(trait) ? trait.value() : 0.0;
+        return traits.contains(trait) ? trait.getValue() : 0.0;
     }
 
-    /* ==================== 공격 ==================== */
+    // 공격
 
     /** @return 단검: 더해지는 치명타 확률 */
     public double critBonus() {
@@ -111,7 +111,7 @@ public class EquipmentEffects {
         return valueOf(EquipmentTrait.PURGE);
     }
 
-    /* ==================== 방어 ==================== */
+    // 방어
 
     /** @return 가죽 갑옷: 공격 하나를 피할 확률 */
     public double evadeChance() {
@@ -150,7 +150,7 @@ public class EquipmentEffects {
         return valueOf(EquipmentTrait.VEIL);
     }
 
-    /* ==================== 전투 뒤 ==================== */
+    // 전투 뒤
 
     /** @return 두건: 전투에서 이겼을 때 회복하는 최대 HP 비율 */
     public double victoryHealRatio() {

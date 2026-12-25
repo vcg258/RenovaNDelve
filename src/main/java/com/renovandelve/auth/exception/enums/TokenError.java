@@ -1,8 +1,10 @@
 package com.renovandelve.auth.exception.enums;
 
 import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 @Getter
+@RequiredArgsConstructor
 public enum TokenError {
     UNACCEPT(401, "Token is null or too short"), // 토큰이 비어 있거나 너무 짧음
     BADTYPE(401, "Token type Bearer"), // 토큰타입이 Bearer가 아님
@@ -13,9 +15,4 @@ public enum TokenError {
 
     private final int status;
     private final String msg;
-
-    TokenError(int status, String msg) {
-        this.status = status;
-        this.msg = msg;
-    }
 }

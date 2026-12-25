@@ -1,5 +1,8 @@
 package com.renovandelve.game.engine;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
 /**
  * 악마의 계약서. 마계가 지금 당장의 혜택을 주고, 대가는 숨겨진 조항으로 나중에 받아 간다.
  *
@@ -19,25 +22,18 @@ public record DemonContract(Boon boon, Clause clause, int remaining) {
     public static final double OFFER_CHANCE = 0.25;
 
     /** 지금 받는 혜택 */
+    @Getter
+    @RequiredArgsConstructor
     public enum Boon {
         GOLD("황금", "골드"),
         POWER("힘", "공격력 +4 (영구)"),
         VIGOR("생기", "최대 HP +20, HP 20 회복"),
         RELIC("유물", "유물 하나");
 
+        /** 혜택 이름 */
         private final String title;
+        /** 혜택 설명 */
         private final String summary;
-
-        Boon(String title, String summary) {
-            this.title = title;
-            this.summary = summary;
-        }
-
-        /** @return 혜택 이름 */
-        public String title() { return title; }
-
-        /** @return 혜택 설명 */
-        public String summary() { return summary; }
 
         /**
          * 황금의 골드 양. 깊을수록 많다.
@@ -51,6 +47,8 @@ public record DemonContract(Boon boon, Clause clause, int remaining) {
     }
 
     /** 숨겨진 조항 */
+    @Getter
+    @RequiredArgsConstructor
     public enum Clause {
         /** 다음 보스전이 시작될 때 지금 HP의 30%를 잃는다 */
         BLOOD_TITHE("왕좌 앞에 서는 날, 피로 값을 치른다.", 1),
@@ -61,19 +59,10 @@ public record DemonContract(Boon boon, Clause clause, int remaining) {
         /** 다음 두 번의 전투에서 적의 공격력이 25% 오른다 */
         SHADOW_PACT("두 번의 싸움 동안 그림자가 적의 편에 선다.", 2);
 
+        /** 서명 전에 보여 주는 작은 글씨 */
         private final String hint;
+        /** 처음 남은 횟수 */
         private final int count;
-
-        Clause(String hint, int count) {
-            this.hint = hint;
-            this.count = count;
-        }
-
-        /** @return 서명 전에 보여 주는 작은 글씨 */
-        public String hint() { return hint; }
-
-        /** @return 처음 남은 횟수 */
-        public int count() { return count; }
     }
 
     /** 그림자 조항이 적에게 더하는 공격력 배율 */
@@ -91,7 +80,7 @@ public record DemonContract(Boon boon, Clause clause, int remaining) {
      * @return 남은 횟수가 조항의 처음 값인 계약
      */
     public static DemonContract of(Boon boon, Clause clause) {
-        return new DemonContract(boon, clause, clause.count());
+        return new DemonContract(boon, clause, clause.getCount());
     }
 
     /**

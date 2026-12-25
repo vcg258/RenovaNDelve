@@ -177,7 +177,7 @@ public class GameStateServiceImpl implements GameStateService {
         int cost = weapon.getScoreCost() + armor.getScoreCost() + helmet.getScoreCost()
                 + skills.stream().mapToInt(SkillEntity::getCost).sum()
                 + relics.stream().mapToInt(RelicEntity::getScoreCost).sum();
-        int budget = STARTING_BUDGET + bonusBudget(member) + origin.budgetBonus();
+        int budget = STARTING_BUDGET + bonusBudget(member) + origin.getBudgetBonus();
         if (cost > budget) {
             throw new BusinessException(ErrorCode.BUDGET_EXCEEDED, cost, budget);
         }
@@ -257,7 +257,7 @@ public class GameStateServiceImpl implements GameStateService {
         }
         Endings endings = endings(member);
         if (!origin.unlocked(endings.factions(), endings.neutral())) {
-            throw new BusinessException(ErrorCode.ORIGIN_LOCKED, origin.label(), origin.condition());
+            throw new BusinessException(ErrorCode.ORIGIN_LOCKED, origin.getLabel(), origin.condition());
         }
     }
 

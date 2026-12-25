@@ -155,7 +155,7 @@ public class GameDataEtlService {
         return "VectorStore에서 RDB 기반 문서 %d건을 삭제했습니다.".formatted(deleted);
     }
 
-    /* ==================== 문서 구성 ==================== */
+    // 문서 구성
 
     /**
      * RDB의 게임 데이터 7종(몬스터·무기·갑옷·투구·스킬·유물·소모품)을 벡터 문서로 만든다.
@@ -214,7 +214,7 @@ public class GameDataEtlService {
         return documents;
     }
 
-    /* ---------- 카테고리별 임베딩 텍스트 ---------- */
+    // 카테고리별 임베딩 텍스트
     // RAG 검색이 '장소/분위기/전투 특성' 키워드로 이뤄지므로 설명 원문을 살려서 구성한다.
 
     /**
@@ -329,7 +329,7 @@ public class GameDataEtlService {
                 """.formatted(c.getName(), c.getEffectType(), c.getEffectValue(), c.getScoreCost(), nullSafe(c.getDescription()));
     }
 
-    /* ==================== HELPER METHODS ==================== */
+    // 헬퍼 메서드
 
     /**
      * 이미 적재된 RDB 문서의 (docKey -> hash) 맵.

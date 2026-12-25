@@ -242,7 +242,7 @@ public class BattleServiceImpl implements BattleService {
             boolean heavy = INTENT_HEAVY.equals(monster.getIntent());
             if (random.nextDouble() < equipment.evadeChance()) {
                 log.add("%s의 %s! 몸을 틀어 피했다 (%s)".formatted(monster.getName(), attackName(monster, heavy),
-                        EquipmentTrait.EVASION.title()));
+                        EquipmentTrait.EVASION.getTitle()));
                 continue;
             }
 
@@ -269,7 +269,7 @@ public class BattleServiceImpl implements BattleService {
         for (SessionMonster monster : monsters) {
             if (!monster.isAlive() || targets.stream().anyMatch(target -> target == monster)) continue;
             monster.damage(damage);
-            log.add("%s이 %s에게 번진다! %d의 피해".formatted(EquipmentTrait.AFTERSHOCK.title(), monster.getName(), damage));
+            log.add("%s이 %s에게 번진다! %d의 피해".formatted(EquipmentTrait.AFTERSHOCK.getTitle(), monster.getName(), damage));
             if (!monster.isAlive()) log.add("%s 처치!".formatted(monster.getName()));
         }
     }
@@ -397,16 +397,16 @@ public class BattleServiceImpl implements BattleService {
     @Override
     public List<BattleKeywordDTO> keywords() {
         return List.of(
-                new BattleKeywordDTO(BUFF_BLEED, StatusEffect.BLEED.label(),
+                new BattleKeywordDTO(BUFF_BLEED, StatusEffect.BLEED.getLabel(),
                         "공격을 받을 때마다 스택 × 최대 HP의 %s%%만큼 추가 피해(스택당 최소 1)."
                                 .formatted(percent(BLEED_HP_RATIO))),
-                new BattleKeywordDTO(BUFF_BURN, StatusEffect.BURN.label(),
+                new BattleKeywordDTO(BUFF_BURN, StatusEffect.BURN.getLabel(),
                         "턴이 끝날 때 최대 HP의 1%% × 스택만큼 피해(방어 무시). %d%% 확률로 1스택씩 꺼진다."
                                 .formatted(Math.round(BURN_AUTO_CLEAR_CHANCE * 100))),
-                new BattleKeywordDTO(BUFF_POISON, StatusEffect.POISON.label(),
+                new BattleKeywordDTO(BUFF_POISON, StatusEffect.POISON.getLabel(),
                         "턴이 끝날 때 스택 × 최대 HP의 %s%%만큼 피해(방어 무시, 스택당 최소 1). 사라지지 않는다."
                                 .formatted(percent(POISON_HP_RATIO))),
-                new BattleKeywordDTO(BUFF_STUN, StatusEffect.STUN.label(),
+                new BattleKeywordDTO(BUFF_STUN, StatusEffect.STUN.getLabel(),
                         "이번 턴 행동하지 못한다. 한 턴 쉴 때마다 1스택씩 줄어든다."),
                 new BattleKeywordDTO(KEYWORD_ENRAGED, "격노",
                         "보스의 HP가 절반 아래로 떨어져 공격력이 %d%% 올랐다."

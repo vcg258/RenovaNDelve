@@ -38,7 +38,7 @@ public class ApiRateLimitInterceptor implements HandlerInterceptor {
      *                   게임 API는 세션이 Redis에 있어 어차피 진행되지 않으므로 기본값(통과)으로 둔다.
      */
     private record Rule(String bucket, int limit, Duration window, String message, boolean failClosed) {
-        Rule(String bucket, int limit, Duration window, String message) {
+        private Rule(String bucket, int limit, Duration window, String message) {
             this(bucket, limit, window, message, false);
         }
     }

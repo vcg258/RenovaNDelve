@@ -105,7 +105,7 @@ public class StatusAssembler {
                 .contract(gameState.demonContract() == null ? null
                         : gameMapper.toContractDTO(gameState.demonContract(), gameState.canBreakContract(),
                                 gameState.contractBreakCost()))
-                .kingdom(activeKingdom(gameState) == null ? null : activeKingdom(gameState).title())
+                .kingdom(activeKingdom(gameState) == null ? null : activeKingdom(gameState).getTitle())
                 .kingdomEffects(activeKingdom(gameState) == null ? List.of() : activeKingdom(gameState).effects())
                 .build();
     }

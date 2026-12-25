@@ -148,11 +148,11 @@ public class GameEngineServiceImpl implements GameEngineService {
      * 호출별 타임아웃만으로는 전체 시간이 묶이지 않는다. 이 시간을 넘기면 기다리지 않고 폴백한다.
      * 프론트 요청 타임아웃(90초)과 게임 락 TTL(120초)보다 짧아야 한다.
      */
-    static final long AI_NODE_BUDGET_SECONDS = 75;
+    private static final long AI_NODE_BUDGET_SECONDS = 75;
     /** 테스트에서 줄일 수 있도록 필드로 둔다 */
     long aiNodeBudgetSeconds = AI_NODE_BUDGET_SECONDS;
     /** 망령 장면은 한 번의 짧은 호출이라 상한을 따로 짧게 둔다. 넘기면 정해진 문장을 쓴다 */
-    static final long WRAITH_VOICE_BUDGET_SECONDS = 20;
+    private static final long WRAITH_VOICE_BUDGET_SECONDS = 20;
     /** 조우에서 계약서를 내밀 확률 (설정 renovaNDelve.game.contract-offer-chance, 기본 0.25). 테스트에서 0 / 1로 고정한다 */
     @Value("${renovaNDelve.game.contract-offer-chance:" + DemonContract.OFFER_CHANCE + "}")
     double contractOfferChance = DemonContract.OFFER_CHANCE;
@@ -167,12 +167,12 @@ public class GameEngineServiceImpl implements GameEngineService {
      * 스킬을 버릴 수 있는 단계. 전투(쿨타임 회피)와 조우(선택 미루기)는 빠진다.
      * 허용하는 쪽을 적어 두어, 새 단계가 생기면 기본이 "거부"가 되게 한다.
      */
-    static final Set<String> SKILL_DISCARD_PHASES = Set.of(
+    private static final Set<String> SKILL_DISCARD_PHASES = Set.of(
             GameSession.PHASE_EXPLORE, GameSession.PHASE_REWARD, GameSession.PHASE_SHOP, GameSession.PHASE_REST);
     /** 연대기 장에 넘길 선택 줄 수 */
     private static final int CHRONICLE_CHOICE_LINES = 6;
 
-    /* ==================== 조회 ==================== */
+    // 조회
 
     /**
      * 진행 중인 원정의 현재 화면 상태를 서버 기준으로 만든다. 단계(phase)에 맞는 노드·보상·상점·요약을 함께 싣는다.
@@ -210,7 +210,7 @@ public class GameEngineServiceImpl implements GameEngineService {
                 rerollCost, session.getStory());
     }
 
-    /* ==================== 노드 진행 ==================== */
+    // 노드 진행
 
     /**
      * 갈림길을 골라 다음 노드로 나아간다.
@@ -310,7 +310,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             if (special != null) {
                 choices = special.choices();
                 encounterType = special.node().name();
-                encounterText = special.node().scene();
+                encounterText = special.node().getScene();
             }
         }
 
@@ -318,7 +318,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setPath(PathChoice.SAFE.name()); // 조우 이벤트에는 길 선택이 영향을 주지 않는다
         // 고른 길이 무시된 것을 숨기지 않는다 (효과가 적용되지 않은 것처럼 보인다는 플레이 피드백)
         session.setPathNote(path == PathChoice.SAFE ? null
-                : "%s을 골랐지만 싸움이 벌어지지 않았다. 조우에서는 길의 효과가 적용되지 않는다.".formatted(path.title()));
+                : "%s을 골랐지만 싸움이 벌어지지 않았다. 조우에서는 길의 효과가 적용되지 않는다.".formatted(path.getTitle()));
         session.setNodeType(encounterType);
         session.setStory(ai.story() != null ? ai.story() : encounter.text());
         session.setMonsters(new ArrayList<>());
@@ -328,7 +328,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         return encounterNode(session, encounterText);
     }
 
-    /* ==================== 전투 ==================== */
+    // 전투
 
     /**
      * 스킬로 한 턴을 진행한다: 공격 → 상태이상 → 쿨타임 → 지속 피해 → 승리 판정 또는 적의 반격.
@@ -376,7 +376,7 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         // 검: 직전과 다른 스킬이면 더 세게 들어간다
         double skillChange = equipment.skillChangeMultiplier(session.getLastSkillId(), skill.getSkillId());
-        if (skillChange > 1.0) log.add("%s! 흐름을 이어 더 깊이 벤다".formatted(EquipmentTrait.FLOW.title()));
+        if (skillChange > 1.0) log.add("%s! 흐름을 이어 더 깊이 벤다".formatted(EquipmentTrait.FLOW.getTitle()));
         session.setLastSkillId(skill.getSkillId());
 
         // 1) 플레이어 공격
@@ -472,7 +472,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         EquipmentEffects equipment = EquipmentEffects.of(gameState.getGameEquipment());
         if (equipment.guardCooldownTicks() > 0) {
             battleService.tickCooldowns(gameState.getGameSkillSlot(), equipment.guardCooldownTicks());
-            log.add("%s: 모든 스킬 쿨타임이 %d턴 더 줄었다".formatted(EquipmentTrait.FOCUS.title(), equipment.guardCooldownTicks()));
+            log.add("%s: 모든 스킬 쿨타임이 %d턴 더 줄었다".formatted(EquipmentTrait.FOCUS.getTitle(), equipment.guardCooldownTicks()));
         }
         healByRatio(gameState, character, equipment.guardHealRatio(), EquipmentTrait.VEIL, log);
         battleService.applyDotDamage(session.getMonsters(), log);
@@ -633,7 +633,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         return processMonsterCounterattack(gameState, session, character, effects, 1.0, log);
     }
 
-    /* ==================== 인카운터 ==================== */
+    // 인카운터
 
     /**
      * 조우 선택지를 고른다. 효과를 적용하고, 고른 세력의 성향을 1 올리고, 선택을 AI 대화 기록에 남긴 뒤
@@ -667,7 +667,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (devotion != null) outcome = outcome + " " + devotion;
         stats(session).recordEncounter();
         remember(gameState, "[플레이어의 선택] 상황: %s / %s선택: %s / 결과: %s / 현재 성향: %s".formatted(
-                shorten(session.getStory()), faction == null ? "" : "(" + faction.label() + "의 방식) ",
+                shorten(session.getStory()), faction == null ? "" : "(" + faction.getLabel() + "의 방식) ",
                 choice.getLabel(), outcome, gameState.alignment().describe()));
         invalidatePrefetchedNode(gameState);
 
@@ -687,7 +687,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         return new EncounterOutcomeDTO(outcome, statusAssembler.toStatusDTO(gameState), session.getPhase());
     }
 
-    /* ==================== 보상 / 상점 ==================== */
+    // 보상 / 상점
 
     /**
      * 전투 보상 중 하나를 고르거나 건너뛴다. 스킬이 가득 찼으면 버릴 슬롯을 함께 받는다.
@@ -912,7 +912,7 @@ public class GameEngineServiceImpl implements GameEngineService {
                 String devotion = applyDevotion(gameState, character, faction);
                 if (devotion != null) story = story + " " + devotion;
                 remember(gameState, "[플레이어의 선택] 보스를 쓰러뜨린 뒤 모닥불 앞에서 %s에 서원했다. 현재 성향: %s"
-                        .formatted(faction.label(), gameState.alignment().describe()));
+                        .formatted(faction.getLabel(), gameState.alignment().describe()));
                 invalidatePrefetchedNode(gameState);
             }
             default -> throw new BusinessException(ErrorCode.INVALID_REQUEST, "알 수 없는 선택입니다: " + choiceValue);
@@ -924,7 +924,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         return getView(member);
     }
 
-    /* ==================== 종료 요약 ==================== */
+    // 종료 요약
 
     /**
      * 가장 최근 원정의 요약 (끝난 원정 포함).
@@ -942,7 +942,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         return buildSummary(gameState, session);
     }
 
-    /* ==================== 내부 로직 ==================== */
+    // 내부 로직
 
     /**
      * 진행 중인 원정을 찾는다.
@@ -986,7 +986,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             case ABYSS -> character.applyAttackDelta(Alignment.DEVOTION_ATTACK);
             case HUMAN -> gameState.gainGold(Alignment.DEVOTION_GOLD);
         }
-        return "(%s의 헌신: %s)".formatted(faction.label(), Alignment.devotionText(faction));
+        return "(%s의 헌신: %s)".formatted(faction.getLabel(), Alignment.devotionText(faction));
     }
 
     /**
@@ -1143,13 +1143,13 @@ public class GameEngineServiceImpl implements GameEngineService {
     private void applyKingdom(List<SessionMonster> monsters, KingdomState kingdom) {
         if (kingdom == null) return;
         for (SessionMonster monster : monsters) {
-            if (kingdom.enemyHpMultiplier() != 1.0) {
-                int hp = Math.max(1, (int) Math.round(monster.getMaxHp() * kingdom.enemyHpMultiplier()));
+            if (kingdom.getEnemyHpMultiplier() != 1.0) {
+                int hp = Math.max(1, (int) Math.round(monster.getMaxHp() * kingdom.getEnemyHpMultiplier()));
                 monster.setMaxHp(hp);
                 monster.setCurrentHp(hp);
             }
-            if (kingdom.enemyAttackMultiplier() != 1.0) {
-                monster.setAtk(Math.max(1, (int) Math.round(monster.getAtk() * kingdom.enemyAttackMultiplier())));
+            if (kingdom.getEnemyAttackMultiplier() != 1.0) {
+                monster.setAtk(Math.max(1, (int) Math.round(monster.getAtk() * kingdom.getEnemyAttackMultiplier())));
             }
         }
     }
@@ -1188,7 +1188,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (ratio <= 0 || character.getCurrentHp() >= character.getMaxHp()) return;
         int healed = healing(gameState, Math.max(1, (int) Math.round(character.getMaxHp() * ratio)));
         character.heal(healed);
-        log.add("%s: HP %d 회복".formatted(trait.title(), healed));
+        log.add("%s: HP %d 회복".formatted(trait.getTitle(), healed));
     }
 
     /** 회복량 계산. 서약 '옅은 피'는 모든 회복을 절반으로, 악마의 가면은 정해진 비율만큼 줄인다 */
@@ -1211,13 +1211,13 @@ public class GameEngineServiceImpl implements GameEngineService {
      */
     private void applyPath(List<SessionMonster> monsters, PathChoice path) {
         for (SessionMonster monster : monsters) {
-            if (path.enemyMultiplier() != 1.0) {
-                int hp = Math.max(1, (int) Math.round(monster.getMaxHp() * path.enemyMultiplier()));
+            if (path.getEnemyMultiplier() != 1.0) {
+                int hp = Math.max(1, (int) Math.round(monster.getMaxHp() * path.getEnemyMultiplier()));
                 monster.setMaxHp(hp);
                 monster.setCurrentHp(hp);
-                monster.setAtk(Math.max(1, (int) Math.round(monster.getAtk() * path.enemyMultiplier())));
+                monster.setAtk(Math.max(1, (int) Math.round(monster.getAtk() * path.getEnemyMultiplier())));
             }
-            if (path.ambush()) {
+            if (path.isAmbush()) {
                 monster.getBuffs().merge(BattleServiceImpl.BUFF_STUN, 1, Integer::sum);
             }
         }
@@ -1515,7 +1515,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         int stage = gameState.getCurrentStage();
         int node = gameState.getCurrentNodeId() == null ? 1 : gameState.getCurrentNodeId().intValue();
         PathChoice path = PathChoice.parse(session.getPath());
-        double multiplier = rewardMultiplier(gameState.getDifficulty()) * path.rewardMultiplier();
+        double multiplier = rewardMultiplier(gameState.getDifficulty()) * path.getRewardMultiplier();
 
         stats(session).recordTurn();
         stats(session).recordBattleEnd(session.getMonsters(), true);
@@ -1535,12 +1535,12 @@ public class GameEngineServiceImpl implements GameEngineService {
         totalGold = (int) (totalGold * multiplier * effects.getGoldMultiplier() * alignment.goldMultiplier()
                 * equipment.goldMultiplier());
         // 고른 길은 경험치에도 걸린다 (v0.9.0: 위험한 길의 보상이 골드·점수뿐이라 실제 전투력으로 이어지지 않았다)
-        totalExp = (int) Math.round(totalExp * path.rewardMultiplier());
+        totalExp = (int) Math.round(totalExp * path.getRewardMultiplier());
         totalExp = (int) Math.round(totalExp * effects.getExpMultiplier());
         KingdomState kingdom = gameState.kingdomState();
         if (kingdom != null) {
-            totalGold = (int) (totalGold * kingdom.goldMultiplier());
-            totalExp = (int) (totalExp * kingdom.expMultiplier());
+            totalGold = (int) (totalGold * kingdom.getGoldMultiplier());
+            totalExp = (int) (totalExp * kingdom.getExpMultiplier());
         }
 
         gameState.gainScore(totalScore);
@@ -1611,7 +1611,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             case "BOSS" -> 3;
             case "ELITE", "WRAITH" -> 2;
             default -> 1;
-        } + path.bonusRelicOptions();
+        } + path.getBonusRelicOptions();
         // 계약 조항 '전리품은 그의 몫': 이번 전리품을 고르지 못하고 바로 상점으로 간다
         DemonContract contract = gameState.demonContract();
         if (contract != null && contract.clause() == DemonContract.Clause.SPOILS_CLAIM) {
@@ -2033,7 +2033,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (form != null && relicPool.size() >= SpecialNode.HIDDEN_ROOM_RELICS
                 && !Integer.valueOf(stage).equals(session.getHiddenRoomStage())) {
             session.setHiddenRoomStage(stage);
-            return new SpecialOffer(SpecialNode.HIDDEN_ROOM, buildHiddenRoomChoices(form.faction(), relicPool));
+            return new SpecialOffer(SpecialNode.HIDDEN_ROOM, buildHiddenRoomChoices(form.getFaction(), relicPool));
         }
         List<SpecialOffer> offers = new ArrayList<>();
         List<EncounterChoice> gamble = buildGambleChoices(gameState, relicPool);
@@ -2130,10 +2130,10 @@ public class GameEngineServiceImpl implements GameEngineService {
         String gift = switch (boon) {
             case GOLD -> "골드 +" + DemonContract.Boon.goldAmount(stage);
             case RELIC -> "유물 하나";
-            default -> boon.summary();
+            default -> boon.getSummary();
         };
         EncounterChoice sign = choice(Faction.ABYSS, "서명한다 — 받는 것: %s · 작은 글씨: \"%s\""
-                .formatted(gift, contract.clause().hint()), "CONTRACT_SIGN", 0,
+                .formatted(gift, contract.clause().getHint()), "CONTRACT_SIGN", 0,
                 boon == DemonContract.Boon.RELIC ? relicPool.get(random.nextInt(relicPool.size())).getRelicId() : null);
         sign.setContract(contract.serialize());
         EncounterChoice refuse = choice(Faction.HUMAN, "서명하지 않고 돌아선다", "CONTRACT_REFUSE", 0, null);
@@ -2351,7 +2351,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         return session.getStats();
     }
 
-    /* ==================== DTO 변환 ==================== */
+    // DTO 변환
 
     /**
      * 세션의 몬스터를 화면용으로 옮긴다 (예고 행동, 격노 포함).
@@ -2403,7 +2403,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         String type = session.getNodeType() == null ? "ENCOUNTER" : session.getNodeType(); // 계약서·특수 노드는 그 종류로
         // 특수 노드의 장면 문구는 서버 템플릿이라, 다시 불러올 때(새로고침) 서사 대신 그 문구를 보낸다
         SpecialNode special = SpecialNode.find(type);
-        String text = special != null ? special.scene() : encounterText;
+        String text = special != null ? special.getScene() : encounterText;
         return new NodeDTO(type, session.getStory(), null,
                 new EncounterDTO(text, choiceLabels(session), choiceFactions(session)),
                 null, session.getPathNote(), session.getContractNote());

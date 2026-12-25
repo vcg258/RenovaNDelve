@@ -37,7 +37,6 @@ public interface CatalogMapper {
      * @param trait 장비 특색
      * @return DTO (설명에는 실제 수치가 들어간다)
      */
-    @Mapping(target = "title", expression = "java(trait.title())")
     @Mapping(target = "description", expression = "java(trait.description())")
     @Mapping(target = "unique", expression = "java(trait.unique())")
     EquipmentTraitDTO toTraitDTO(EquipmentTrait trait);

@@ -125,7 +125,7 @@ public class MemberEntity {
     @OneToMany(mappedBy = "member")
     private List<CollectionSkillEntity> collectionSkill;
 
-    /* ===== 생성 ===== */
+    // 생성
 
     /**
      * 아이디·비밀번호로 가입한 회원. 약관·개인정보 동의 일시와 동의한 버전을 함께 남긴다.
@@ -180,7 +180,7 @@ public class MemberEntity {
         return MemberEntity.builder().socialId(socialId).build();
     }
 
-    /* ===== 도메인 메서드 ===== */
+    // 도메인 메서드
 
     /**
      * role / status는 기존 회원(컬럼 추가 이전에 가입한 계정)에서 NULL일 수 있다.

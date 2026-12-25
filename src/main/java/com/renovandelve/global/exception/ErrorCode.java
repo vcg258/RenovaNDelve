@@ -1,5 +1,7 @@
 package com.renovandelve.global.exception;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -7,15 +9,16 @@ import org.springframework.http.HttpStatus;
  * 문구에 {@code %s}, {@code %d}가 있으면 {@link BusinessException}을 만들 때 넘긴 값으로 채운다.
  * 응답 본문은 {@code {"code": 이름, "error": 문구}}다.
  */
+@RequiredArgsConstructor
 public enum ErrorCode {
 
-    /* ===== 공통 ===== */
+    // 공통
     /** 형식은 맞지만 받아들일 수 없는 요청. 문구를 그대로 쓴다 */
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "%s"),
     AUTHENTICATION_REQUIRED(HttpStatus.UNAUTHORIZED, "인증 정보가 없습니다."),
     CONCURRENT_ACTION(HttpStatus.CONFLICT, "이전 행동을 처리하는 중입니다. 잠시 후 다시 시도해주세요."),
 
-    /* ===== 회원 ===== */
+    // 회원
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
     LOGIN_ID_TAKEN(HttpStatus.BAD_REQUEST, "이미 사용 중인 아이디입니다."),
     EMAIL_TAKEN(HttpStatus.BAD_REQUEST, "이미 사용 중인 이메일입니다."),
@@ -31,7 +34,7 @@ public enum ErrorCode {
     EMAIL_CODE_INVALID(HttpStatus.BAD_REQUEST, "인증 코드가 맞지 않거나 만료되었습니다. 다섯 번 틀리면 코드를 다시 받아야 합니다."),
     RESET_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "재설정 링크가 만료되었거나 이미 사용되었습니다. 비밀번호 찾기를 다시 진행해주세요."),
 
-    /* ===== 관리자 ===== */
+    // 관리자
     /** 관리자가 자기 자신에게 할 수 없는 조치. 문구는 조치마다 다르다 */
     ADMIN_SELF_ACTION(HttpStatus.CONFLICT, "%s"),
     WITHDRAW_SELF_ONLY(HttpStatus.BAD_REQUEST, "탈퇴 처리는 회원 본인만 할 수 있습니다."),
@@ -43,7 +46,7 @@ public enum ErrorCode {
     STATUS_REQUIRED(HttpStatus.BAD_REQUEST, "상태를 지정해주세요."),
     UNKNOWN_STATUS(HttpStatus.BAD_REQUEST, "알 수 없는 상태입니다: %s"),
 
-    /* ===== 원정 ===== */
+    // 원정
     GAME_NOT_FOUND(HttpStatus.NOT_FOUND, "진행 중인 게임이 없습니다."),
     GAME_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "게임 기록이 없습니다."),
     /** 지금 단계에서는 할 수 없는 행동. 첫 값은 안내 문구, 둘째 값은 현재 단계 */
@@ -61,7 +64,7 @@ public enum ErrorCode {
     SHOP_ITEM_UNAVAILABLE(HttpStatus.BAD_REQUEST, "상점에 없는 아이템이거나 이미 판매된 상품입니다."),
     INVALID_CHOICE(HttpStatus.BAD_REQUEST, "잘못된 선택지입니다."),
 
-    /* ===== 스킬·유물·소모품 ===== */
+    // 스킬·유물·소모품
     SKILL_SLOT_FULL(HttpStatus.CONFLICT, "스킬 슬롯이 가득 찼습니다. 버릴 스킬을 골라주세요. (최대 %d개)"),
     BASIC_SKILL_LOCKED(HttpStatus.CONFLICT, "기본 공격은 스킬이 %d개 이상일 때만 버릴 수 있습니다."),
     LAST_SKILL(HttpStatus.CONFLICT, "마지막 남은 스킬은 버릴 수 없습니다."),
@@ -75,26 +78,18 @@ public enum ErrorCode {
     CONSUMABLE_NOT_OWNED(HttpStatus.BAD_REQUEST, "보유하지 않은 소모품입니다."),
     CONSUMABLE_NOT_ALLOWED(HttpStatus.CONFLICT, "지금은 소모품을 사용할 수 없습니다."),
 
-    /* ===== 전투 ===== */
+    // 전투
     PASS_NOT_ALLOWED(HttpStatus.CONFLICT, "쓸 수 있는 스킬이 남아 있습니다. 숨 고르기는 모든 스킬이 쿨타임일 때만 할 수 있습니다."),
     FLEE_NOT_ALLOWED(HttpStatus.CONFLICT, "이 구역의 지배자에게서는 달아날 수 없습니다."),
 
-    /* ===== 악마의 계약 ===== */
+    // 악마의 계약
     NO_CONTRACT(HttpStatus.CONFLICT, "걸린 계약이 없습니다."),
     CONTRACT_BREAK_LOCKED(HttpStatus.CONFLICT, "천상의 성향이 %d 이상이어야 계약을 파기할 수 있습니다.");
 
+    /** 응답 상태 코드 */
+    @Getter
     private final HttpStatus status;
     private final String message;
-
-    ErrorCode(HttpStatus status, String message) {
-        this.status = status;
-        this.message = message;
-    }
-
-    /** @return 응답 상태 코드 */
-    public HttpStatus status() {
-        return status;
-    }
 
     /**
      * @param args 문구의 빈칸에 넣을 값

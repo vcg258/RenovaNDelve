@@ -166,7 +166,7 @@ public class GameStateEntity { //제외
     @JoinColumn(name = "member_id", nullable = false, foreignKey = @ForeignKey(name = "fk_game_state_member_memberId"))
     private MemberEntity member; // 회원 ID (FK)
 
-    /* ==================== 원정 시작 ==================== */
+    // 원정 시작
 
     /**
      * 새 원정을 시작한다. 장비 슬롯·캐릭터·스킬 슬롯·유물을 이 게임에 붙여 만들고,
@@ -195,14 +195,14 @@ public class GameStateEntity { //제외
                 .difficulty(difficulty)
                 .currentStage(1)
                 .currentNodeId(0L)
-                .gold(STARTING_GOLD + origin.goldBonus())
+                .gold(STARTING_GOLD + origin.getGoldBonus())
                 .startingPoints(startingPoints)
                 .pacts(pacts.isEmpty() ? null : Pact.serialize(pacts))
                 .kingdom(kingdom.name())
                 .origin(origin == Origin.WANDERER ? null : origin.name())
                 .build();
-        for (int i = 0; i < Origin.STARTING_AFFINITY && origin.affinityFaction() != null; i++) {
-            game.gainAffinity(origin.affinityFaction());
+        for (int i = 0; i < Origin.STARTING_AFFINITY && origin.getFaction() != null; i++) {
+            game.gainAffinity(origin.getFaction());
         }
         game.gameEquipment = GameEquipmentEntity.of(game, weapon, armor, helmet);
         game.gameCharacter = new ArrayList<>(List.of(GameCharacterEntity.start(game, game.gameEquipment, origin)));
@@ -211,7 +211,7 @@ public class GameStateEntity { //제외
         return game;
     }
 
-    /* ==================== 진행 (골드·점수·노드·성향·종료) ==================== */
+    // 진행 (골드·점수·노드·성향·종료)
 
     /**
      * 골드 차감 도메인 메서드
@@ -334,7 +334,7 @@ public class GameStateEntity { //제외
         this.hasPhoenix = false;
     }
 
-    /* ==================== 악마의 계약 ==================== */
+    // 악마의 계약
 
     /** @return 지금 스테이지에서 계약을 파기하는 데 드는 골드 */
     public int contractBreakCost() {
@@ -360,7 +360,7 @@ public class GameStateEntity { //제외
         bindContract(null);
     }
 
-    /* ==================== 장비 ==================== */
+    // 장비
 
     /**
      * 무기를 바꿔 낀다. 예전 무기의 보너스를 빼고 새 보너스를 더해 공격력을 다시 계산한다.
@@ -415,7 +415,7 @@ public class GameStateEntity { //제외
         return gameEquipment;
     }
 
-    /* ==================== 스킬 슬롯 ==================== */
+    // 스킬 슬롯
 
     /**
      * 이 스킬을 이미 가지고 있는지 확인한다.
@@ -540,7 +540,7 @@ public class GameStateEntity { //제외
         return gameSkillSlot.stream().anyMatch(slot -> slot.getSlotIndex() == index);
     }
 
-    /* ==================== 유물 ==================== */
+    // 유물
 
     /**
      * 이 유물을 이미 가지고 있는지 확인한다.
@@ -584,7 +584,7 @@ public class GameStateEntity { //제외
         return inventory.getRelic();
     }
 
-    /* ==================== 소모품 ==================== */
+    // 소모품
 
     /**
      * 소모품을 얻는다. 같은 소모품도 여러 개 가질 수 있다.

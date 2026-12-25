@@ -38,7 +38,7 @@ public class GuideService {
             "system prompt", "ignore previous", "ignore all previous", "ignore the above", "developer mode", "jailbreak");
 
     /** 하루 AI 상한을 넘었을 때의 답 */
-    static final String BUDGET_EXHAUSTED_ANSWER =
+    private static final String BUDGET_EXHAUSTED_ANSWER =
             "...오늘은 너무 많은 이들의 물음에 답했다. 기록자도 쉬어야 하니, 내일 다시 찾아오거라.";
 
     private final AiDailyBudget aiDailyBudget;

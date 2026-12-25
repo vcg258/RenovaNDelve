@@ -308,7 +308,7 @@ public class PlayerContextTools {
      * @param equipped 장비 슬롯
      * @return 예: ", 공격 +10, 파쇄: 적 방어력 30% 무시 (지금 착용 중 +20, 사면 -10, 바꾸면 사라지는 특성: 증폭)"
      */
-    String compareWithEquipped(ShopStockItem item, GameEquipmentEntity equipped) {
+    private String compareWithEquipped(ShopStockItem item, GameEquipmentEntity equipped) {
         if (item.getBonus() == null) return "";
         String stat;
         int current = 0;
@@ -339,7 +339,7 @@ public class PlayerContextTools {
         }
         int diff = item.getBonus() - current;
         List<EquipmentTrait> next = item.getTraits() == null ? List.of() : item.getTraits();
-        String lost = currentTraits.stream().filter(t -> !next.contains(t)).map(EquipmentTrait::title)
+        String lost = currentTraits.stream().filter(t -> !next.contains(t)).map(EquipmentTrait::getTitle)
                 .collect(Collectors.joining(", "));
         return ", %s +%d%s (지금 착용 중 +%d, 사면 %s%d%s)".formatted(stat, item.getBonus(), traitText(next),
                 current, diff >= 0 ? "+" : "", diff, lost.isEmpty() ? "" : ", 바꾸면 사라지는 특성: " + lost);
@@ -353,7 +353,7 @@ public class PlayerContextTools {
      */
     private static String traitText(List<EquipmentTrait> traits) {
         if (traits == null) return "";
-        return traits.stream().map(t -> ", " + t.title() + ": " + t.description()).collect(Collectors.joining());
+        return traits.stream().map(t -> ", " + t.getTitle() + ": " + t.description()).collect(Collectors.joining());
     }
 
     /**

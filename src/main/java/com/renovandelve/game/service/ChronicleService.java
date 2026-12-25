@@ -97,7 +97,7 @@ public class ChronicleService {
     /** AI가 장을 쓰지 못했을 때의 본문. 서버가 아는 사실만 쓴다 */
     static String fallbackBody(boolean cleared, int stage, int node, Faction faction) {
         String leaning = faction == null ? "어느 쪽에도 기대지 않은 채"
-                : "%s의 방식에 기대어".formatted(faction.label());
+                : "%s의 방식에 기대어".formatted(faction.getLabel());
         return cleared
                 ? "한 인간이 %s 다섯 층을 내려가 마계의 문 앞에 섰다. 왕은 쓰러졌고, 이 장은 거기서 닫힌다.".formatted(leaning)
                 : "한 인간이 %s 내려갔으나 스테이지 %d의 %d번째 걸음에서 멈췄다. 그 자리에는 아직 그의 그림자가 남아 있다."

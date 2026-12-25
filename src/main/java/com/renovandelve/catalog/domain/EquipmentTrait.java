@@ -1,5 +1,7 @@
 package com.renovandelve.catalog.domain;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -11,38 +13,40 @@ import java.util.stream.Collectors;
  * 수치는 여기 한곳에만 둔다. 화면 설명은 수치에서 만들어져 실제 효과와 어긋나지 않는다.
  * 설명 속 {@code {p}}는 수치의 백분율, {@code {n}}은 수치 그대로다.
  */
+@Getter
+@RequiredArgsConstructor
 public enum EquipmentTrait {
-    // ===== 무기 종류 =====
+    // 무기 종류
     /** 검 */
-    FLOW("연계", 0.10, "직전에 쓴 스킬과 다른 스킬로 공격하면 피해 +{p}%"),
+    FLOW(0, "연계", 0.10, "직전에 쓴 스킬과 다른 스킬로 공격하면 피해 +{p}%"),
     /** 단검 */
-    VITAL("급소", 0.15, "치명타 확률 +{p}%"),
+    VITAL(0, "급소", 0.15, "치명타 확률 +{p}%"),
     /** 둔기 */
-    CRUSH("파쇄", 0.50, "적 방어력 {p}% 무시"),
+    CRUSH(0, "파쇄", 0.50, "적 방어력 {p}% 무시"),
     /** 지팡이 */
-    AMPLIFY("증폭", 1, "출혈, 화상, 독을 걸 때 {n}스택 추가"),
+    AMPLIFY(0, "증폭", 1, "출혈, 화상, 독을 걸 때 {n}스택 추가"),
 
-    // ===== 갑옷 종류 =====
+    // 갑옷 종류
     /** 천옷 */
-    FOCUS("집중", 1, "방어 태세를 취하면 모든 스킬 쿨타임이 {n}턴 더 줄어든다"),
+    FOCUS(0, "집중", 1, "방어 태세를 취하면 모든 스킬 쿨타임이 {n}턴 더 줄어든다"),
     /** 가죽 */
-    EVASION("회피", 0.15, "적의 공격을 {p}% 확률로 피한다"),
+    EVASION(0, "회피", 0.15, "적의 공격을 {p}% 확률로 피한다"),
     /** 사슬 */
-    SPREAD("분산", 0.15, "적이 둘 이상이면 받는 피해 -{p}%"),
+    SPREAD(0, "분산", 0.15, "적이 둘 이상이면 받는 피해 -{p}%"),
     /** 판금 */
-    CUSHION("완충", 0.20, "강공으로 받는 피해 -{p}%"),
+    CUSHION(0, "완충", 0.20, "강공으로 받는 피해 -{p}%"),
 
-    // ===== 투구 종류 =====
+    // 투구 종류
     /** 두건 */
-    MEDITATION("명상", 0.04, "전투에서 이기면 최대 HP의 {p}% 회복"),
+    MEDITATION(0, "명상", 0.04, "전투에서 이기면 최대 HP의 {p}% 회복"),
     /** 가죽 */
-    SCAVENGE("눈썰미", 0.15, "전투로 얻는 골드 +{p}%"),
+    SCAVENGE(0, "눈썰미", 0.15, "전투로 얻는 골드 +{p}%"),
     /** 철모 */
-    BRACE("대비", 0.30, "전투 첫 턴에 받는 피해 -{p}%"),
+    BRACE(0, "대비", 0.30, "전투 첫 턴에 받는 피해 -{p}%"),
     /** 가면 */
-    FRENZY("광기", 0.15, "HP가 절반 이하면 공격력 +{p}%"),
+    FRENZY(0, "광기", 0.15, "HP가 절반 이하면 공격력 +{p}%"),
 
-    // ===== 영웅 장비의 고유 효과 =====
+    // 영웅 장비의 고유 효과
     /** 정화의 대검 */
     PURGE(1, "정화", 0.03, "적을 쓰러뜨릴 때마다 최대 HP의 {p}% 회복"),
     /** 심연의 철퇴 */
@@ -65,36 +69,13 @@ public enum EquipmentTrait {
     /** 악마의 가면이 줄이는 회복량 */
     public static final double CURSE_HEALING_LOSS = 0.20;
 
-    private final short code;
+    /** 장비 테이블의 special_effect 번호, 종류 특성이면 0 */
+    private final int code;
+    /** 특색 이름 */
     private final String title;
+    /** 효과 수치 (비율이거나 횟수) */
     private final double value;
     private final String template;
-
-    EquipmentTrait(String title, double value, String template) {
-        this(0, title, value, template);
-    }
-
-    EquipmentTrait(int code, String title, double value, String template) {
-        this.code = (short) code;
-        this.title = title;
-        this.value = value;
-        this.template = template;
-    }
-
-    /** @return 장비 테이블의 special_effect 번호, 종류 특성이면 0 */
-    public short code() {
-        return code;
-    }
-
-    /** @return 특색 이름 */
-    public String title() {
-        return title;
-    }
-
-    /** @return 효과 수치 (비율이거나 횟수) */
-    public double value() {
-        return value;
-    }
 
     /** @return 영웅 장비의 고유 효과면 true */
     public boolean unique() {

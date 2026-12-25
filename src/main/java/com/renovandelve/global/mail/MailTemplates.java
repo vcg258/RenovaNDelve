@@ -144,7 +144,7 @@ public final class MailTemplates {
                 page("이미 등록된 이메일", "이 주소는 이미 계정에 등록되어 있습니다.", "이미 등록된 주소입니다", body, esc(note)));
     }
 
-    /* ==================== 조각 ==================== */
+    // 조각
 
     private static String page(String title, String preheader, String heading, String body, String note) {
         return LAYOUT.replace("{{subject}}", esc(title))

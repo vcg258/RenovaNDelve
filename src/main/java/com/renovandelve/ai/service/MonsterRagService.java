@@ -363,11 +363,11 @@ public class MonsterRagService {
      *
      * 두 값을 적용한 뒤 다시 측정한 일치율은 88%(45/51), 랜덤 출현은 21건 중 1건이었다.
      */
-    static final double MIN_SCORE = 0.29;
-    static final double REFERENCE_SCORE = 0.40;
+    private static final double MIN_SCORE = 0.29;
+    private static final double REFERENCE_SCORE = 0.40;
 
     /** 스토리 응답 끝에 붙는 키워드 줄의 머리말 */
-    static final String KEYWORD_MARKER = "키워드:";
+    private static final String KEYWORD_MARKER = "키워드:";
 
     /** 스토리 본문과, 같은 응답에 함께 온 키워드. 키워드 줄이 없으면 keywords는 null */
     record Scene(String story, String keywords) {

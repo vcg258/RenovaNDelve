@@ -1,28 +1,24 @@
 package com.renovandelve.game.engine;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
 /**
  * 스킬이 거는 상태이상. 스킬 테이블의 {@code status_effect} 번호와 세션 몬스터의 버프 키를 한곳에서 정한다.
  * 버프 키는 enum 이름과 같다({@code "BLEED"} 등). 상태이상이 없는 스킬은 번호 0이고 enum 값이 없다.
  * 번호로 분기할 때는 {@link #ofCode(short)}로 enum을 얻어 enum으로 switch한다. 피해 수치와 설명은 규칙이 있는 {@code BattleServiceImpl}이 갖는다.
  */
+@Getter
+@RequiredArgsConstructor
 public enum StatusEffect {
     BLEED(1, "출혈"),
     BURN(2, "화상"),
     POISON(3, "독"),
     STUN(4, "기절");
 
-    private final short code;
+    private final int code;
+    /** 한국어 이름 */
     private final String label;
-
-    StatusEffect(int code, String label) {
-        this.code = (short) code;
-        this.label = label;
-    }
-
-    /** @return 한국어 이름 */
-    public String label() {
-        return label;
-    }
 
     /** @return 세션 몬스터의 버프 키 */
     public String buffKey() {
