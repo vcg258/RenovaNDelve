@@ -949,7 +949,7 @@ public class GameEngineServiceImpl implements GameEngineService {
      *
      * @param member 로그인 회원
      * @return 진행 중인 게임
-     * @throws java.util.NoSuchElementException 없으면
+     * @throws BusinessException 진행 중인 원정이 없으면
      */
     private GameStateEntity activeGame(MemberEntity member) {
         return gameStateRepository.findByMember_MemberIdAndIsActiveTrue(member.getMemberId())

@@ -4,6 +4,7 @@ import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import com.renovandelve.game.engine.Faction;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -11,6 +12,7 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 전생의 망령. 패배한 원정의 마지막 모습이며, 다음 원정에서 같은 스테이지의 같은 자리에 적으로 나타난다.
@@ -21,7 +23,9 @@ import java.util.List;
 @Getter
 @Entity
 @Table(name = "wraith", indexes = @Index(name = "idx_wraith_member_status", columnList = "member_id, status"))
+@Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class WraithEntity {
     /** 망령의 상태 */
     public enum Status {
@@ -82,23 +86,6 @@ public class WraithEntity {
 
     private LocalDateTime updatedAt;
 
-    @Builder
-    private WraithEntity(Long memberId, Long sourceGameStateId, int stage, int node, int level, String killerName,
-                         List<String> skills, List<Long> relicIds, String faction, List<String> memories) {
-        this.memberId = memberId;
-        this.sourceGameStateId = sourceGameStateId;
-        this.stage = (short) stage;
-        this.node = (short) node;
-        this.level = level;
-        this.killerName = killerName;
-        this.skills = skills == null ? null : String.join(",", skills);
-        this.relicIds = relicIds == null ? null
-                : String.join(",", relicIds.stream().map(String::valueOf).toList());
-        this.faction = faction;
-        this.memories = memories == null ? null : String.join("\n", memories);
-        this.status = Status.ACTIVE;
-    }
-
     /**
      * 원정이 쓰러진 자리에 망령을 남긴다. 회원·원정·스테이지·세력은 원정에서 읽고,
      * 나타날 노드는 쓰러진 노드에서 정한다({@link #appearNode(int)}).
@@ -118,14 +105,15 @@ public class WraithEntity {
         return WraithEntity.builder()
                 .memberId(gameState.getMember().getMemberId())
                 .sourceGameStateId(gameState.getGameStateId())
-                .stage(gameState.getCurrentStage())
-                .node(appearNode(deathNode))
+                .stage((short) gameState.getCurrentStage())
+                .node((short) appearNode(deathNode))
                 .level(level)
                 .killerName(killerName)
-                .skills(skills)
-                .relicIds(relicIds)
+                .skills(String.join(",", skills))
+                .relicIds(relicIds.stream().map(String::valueOf).collect(Collectors.joining(",")))
                 .faction(dominant == null ? null : dominant.name())
-                .memories(memories)
+                .memories(String.join("\n", memories))
+                .status(Status.ACTIVE)
                 .build();
     }
 

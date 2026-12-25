@@ -142,7 +142,6 @@ public class GameStateServiceImpl implements GameStateService {
         gameStateRepository.findByMember_MemberIdAndIsActiveTrue(member.getMemberId())
                 .ifPresent(old -> {
                     old.deactivate();
-                    gameStateRepository.save(old);
                     gameSessionService.delete(old.getGameStateId());
                     log.info("기존 게임 세션 종료 gameStateId={}", old.getGameStateId());
                 });
@@ -207,7 +206,6 @@ public class GameStateServiceImpl implements GameStateService {
         gameStateRepository.findByMember_MemberIdAndIsActiveTrue(member.getMemberId())
                 .ifPresent(gameState -> {
                     gameState.deactivate();
-                    gameStateRepository.save(gameState);
                     gameSessionService.delete(gameState.getGameStateId());
                     log.info("게임 포기 gameStateId={}", gameState.getGameStateId());
                 });

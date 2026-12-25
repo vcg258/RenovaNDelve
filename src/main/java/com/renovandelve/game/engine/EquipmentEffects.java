@@ -3,6 +3,9 @@ package com.renovandelve.game.engine;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.game.domain.GameEquipmentEntity;
 
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Objects;
@@ -14,16 +17,13 @@ import java.util.Set;
  * 어떤 장비가 어떤 특색을 갖는지는 장비 엔티티가, 수치는 {@link EquipmentTrait}이 갖는다.
  * 여기서는 언제 켜지는지(상대 수, 턴, HP)만 판정한다.
  */
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public class EquipmentEffects {
 
     /** 장비가 없는 상태 */
     public static final EquipmentEffects NONE = new EquipmentEffects(EnumSet.noneOf(EquipmentTrait.class));
 
     private final Set<EquipmentTrait> traits;
-
-    private EquipmentEffects(Set<EquipmentTrait> traits) {
-        this.traits = traits;
-    }
 
     /**
      * 착용 중인 장비의 특색을 모은다.

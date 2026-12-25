@@ -1571,9 +1571,9 @@ class GameEngineServiceImplTest {
 
     private WraithEntity wraith(long id, int stage, int node) {
         WraithEntity wraith = WraithEntity.builder()
-                .memberId(1L).sourceGameStateId(3L).stage(stage).node(node).level(4)
-                .killerName("광증의 기사").skills(List.of("화염구", "출혈 베기")).relicIds(List.of(77L))
-                .memories(List.of("마계의 손을 잡았다")).build();
+                .memberId(1L).sourceGameStateId(3L).stage((short) stage).node((short) node).level(4)
+                .killerName("광증의 기사").skills("화염구,출혈 베기").relicIds("77").status(WraithEntity.Status.ACTIVE)
+                .memories("마계의 손을 잡았다").build();
         ReflectionTestUtils.setField(wraith, "wraithId", id);
         return wraith;
     }

@@ -12,6 +12,7 @@ import com.renovandelve.auth.util.TokenClaims;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -24,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Slf4j
+@RequiredArgsConstructor
 public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     private final JwtUtil jwtUtil;
     private final SecurityTokenService securityTokenService;
@@ -37,17 +39,6 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     public static final long REFRESH_TOKEN_MINUTES = 60 * 24;   // 1일
     /** 로그인 상태 유지를 골랐을 때의 RefreshToken·쿠키 수명 */
     public static final long REMEMBER_REFRESH_MINUTES = 60 * 24 * 14;   // 14일
-
-    public LoginSuccessHandler(JwtUtil jwtUtil, SecurityTokenService securityTokenService,
-                               MemberRepository memberRepository, LoginAttemptService loginAttemptService,
-                               RefreshCookieFactory refreshCookieFactory, LoginSessionService loginSessionService) {
-        this.jwtUtil = jwtUtil;
-        this.securityTokenService = securityTokenService;
-        this.memberRepository = memberRepository;
-        this.loginAttemptService = loginAttemptService;
-        this.refreshCookieFactory = refreshCookieFactory;
-        this.loginSessionService = loginSessionService;
-    }
 
     /**
      * 로그인 상태 유지 여부에 따른 RefreshToken 수명 (분).

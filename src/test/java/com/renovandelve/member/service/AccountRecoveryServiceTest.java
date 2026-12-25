@@ -217,7 +217,7 @@ class AccountRecoveryServiceTest {
 
         assertThat(passwordEncoder.matches("newPass456", member.getPasswordHash())).isTrue();
         assertThat(passwordEncoder.matches("oldPass123", member.getPasswordHash())).isFalse();
-        verify(memberRepository).save(member);
+        verify(memberRepository, never()).save(any()); // 관리 중인 엔티티라 변경 감지로 저장된다
         verify(securityTokenService).logout("hero01");
         verify(tokenRevocationService).revoke("hero01");
         verify(loginAttemptService).clearAccount("hero01"); // 잠긴 계정도 새 비밀번호로 바로 들어온다

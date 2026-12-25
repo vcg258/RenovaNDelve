@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -152,8 +153,8 @@ class WraithServiceTest {
     // 헬퍼 메서드
 
     private WraithEntity wraith(int stage, int node, long sourceGame, List<Long> relics) {
-        return WraithEntity.builder().memberId(1L).sourceGameStateId(sourceGame).stage(stage).node(node).level(3)
-                .skills(List.of("화염구")).relicIds(relics).memories(List.of("a")).build();
+        return WraithEntity.builder().memberId(1L).sourceGameStateId(sourceGame).stage((short) stage).node((short) node).level(3).status(WraithEntity.Status.ACTIVE)
+                .skills("화염구").relicIds(relics.stream().map(String::valueOf).collect(Collectors.joining(","))).memories("a").build();
     }
 
     private SkillEntity skill(String name, int cost, String coefficient) {

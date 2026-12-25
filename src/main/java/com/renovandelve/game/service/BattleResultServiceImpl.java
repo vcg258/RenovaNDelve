@@ -147,7 +147,6 @@ public class BattleResultServiceImpl implements BattleResultService {
         updateRanking(gameState, clearTime);
 
         gameState.finish(cleared);
-        gameStateRepository.save(gameState);
         log.info("게임 세션 종료 gameStateId={} cleared={}", gameState.getGameStateId(), cleared);
 
         return encyclopedia;

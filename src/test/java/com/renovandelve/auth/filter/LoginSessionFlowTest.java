@@ -52,7 +52,8 @@ class LoginSessionFlowTest {
     void setUp() {
         ReflectionTestUtils.setField(jwtUtil, "key", "login-session-test-secret-key-0123456789abcdef");
         MemberEntity member = MemberEntity.builder().memberId(7L).loginId("hero01").nickname("용사").build();
-        when(memberRepository.findByLoginId("hero01")).thenReturn(Optional.of(member));
+        when(memberRepository.findByLoginId("hero01")).thenReturn(Optional.of(member)); // 로그인
+        when(memberRepository.findById(7L)).thenReturn(Optional.of(member)); // 재발급
         refreshFilter = new RefreshTokenFilter("/api/auth/refresh", jwtUtil, securityTokenService,
                 memberRepository, cookieFactory, loginSessionService);
         loginSuccessHandler = new LoginSuccessHandler(jwtUtil, securityTokenService, memberRepository,
@@ -154,6 +155,18 @@ class LoginSessionFlowTest {
         assertThat(newRefresh).isNotNull();
         assertThat(TokenClaims.sessionId(jwtUtil.validateToken(
                 newRefresh.substring(newRefresh.indexOf('=') + 1, newRefresh.indexOf(';'))))).isEqualTo("sid-new");
+    }
+
+    @Test
+    @DisplayName("재발급은 토큰의 회원 PK로 회원을 찾는다")
+    void refreshFindsMemberById() throws Exception {
+        String token = refreshToken("sid-1", false, 60 * 24);
+        when(loginSessionService.check("hero01", "sid-1")).thenReturn(LoginSessionService.Check.CURRENT);
+
+        assertThat(refresh(token).getStatus()).isEqualTo(200);
+
+        verify(memberRepository).findById(7L);
+        verify(memberRepository, never()).findByLoginId(anyString());
     }
 
     // 헬퍼 메서드

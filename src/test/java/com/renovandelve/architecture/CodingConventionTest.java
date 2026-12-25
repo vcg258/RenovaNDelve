@@ -202,6 +202,21 @@ class CodingConventionTest {
     }
 
     @Test
+    @DisplayName("엔티티의 생성자는 롬복으로 만들고 밖에서 부르지 못하게 한다")
+    void entityConstructorsUseLombok() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Path file : sources(MAIN)) {
+            String source = Files.readString(file, StandardCharsets.UTF_8);
+            if (!source.contains("\n@Entity")) continue;
+            if (!source.contains("@NoArgsConstructor(access = AccessLevel.PROTECTED)")
+                    || !source.contains("@AllArgsConstructor(access = AccessLevel.PRIVATE)")) {
+                violations.add(file.getFileName().toString());
+            }
+        }
+        assertThat(violations).as("롬복 생성자가 없는 엔티티").isEmpty();
+    }
+
+    @Test
     @DisplayName("테스트의 헬퍼 메서드는 '// 헬퍼 메서드' 아래, 파일의 가장 아래에 모은다")
     void testHelpersComeLast() throws IOException {
         List<String> violations = new ArrayList<>();

@@ -96,7 +96,7 @@ public class TokenCheckFilter extends OncePerRequestFilter {
      *
      * @param request 요청
      * @return 토큰의 클레임
-     * @throws com.renovandelve.auth.exception.AccessTokenException 헤더가 없거나 형식·서명·만료가 잘못되면
+     * @throws AccessTokenException 헤더가 없거나 형식·서명·만료가 잘못되면
      */
     private Map<String, Object> validateAccessToken(HttpServletRequest request) {
         String headerStr = request.getHeader("Authorization");
