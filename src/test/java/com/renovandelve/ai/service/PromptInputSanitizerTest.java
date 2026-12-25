@@ -44,9 +44,9 @@ class PromptInputSanitizerTest {
         assertThat(PathChoice.parse("GODMODE")).isEqualTo(PathChoice.SAFE);
         assertThat(PathChoice.parse("danger")).isEqualTo(PathChoice.DANGER);
 
-        assertThat(PathChoice.DANGER.enemyMultiplier()).isGreaterThan(1.0);
-        assertThat(PathChoice.DANGER.rewardMultiplier()).isGreaterThan(1.0);
-        assertThat(PathChoice.AMBUSH.ambush()).isTrue();
-        assertThat(PathChoice.AMBUSH.rewardMultiplier()).isLessThan(1.0);
+        assertThat(PathChoice.DANGER.getEnemyMultiplier()).isGreaterThan(1.0);
+        assertThat(PathChoice.DANGER.getRewardMultiplier()).isGreaterThan(1.0);
+        assertThat(PathChoice.AMBUSH.isAmbush()).isTrue();
+        assertThat(PathChoice.AMBUSH.getRewardMultiplier()).isLessThan(1.0);
     }
 }

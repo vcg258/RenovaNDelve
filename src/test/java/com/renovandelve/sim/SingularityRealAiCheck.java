@@ -102,6 +102,8 @@ class SingularityRealAiCheck {
         assertThat(chapters).hasSize(2);
     }
 
+    // 헬퍼 메서드
+
     private GameStateEntity start(MemberEntity member) {
         return gameStateService.createNewGame(new NewGameRequest("HARD", null, null, null, List.of(), List.of(), List.of(), null), member);
     }

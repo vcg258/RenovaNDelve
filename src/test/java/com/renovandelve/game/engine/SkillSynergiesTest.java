@@ -16,23 +16,6 @@ import static org.assertj.core.api.Assertions.within;
  */
 class SkillSynergiesTest {
 
-    private SkillEntity skill(String name, Target target, double coefficient, int statusEffect) {
-        return SkillEntity.builder().name(name).target(target).attackCount(1)
-                .coefficient(BigDecimal.valueOf(coefficient)).statusEffect((short) statusEffect).build();
-    }
-
-    private SkillEntity bleed(String name) { return skill(name, Target.EnemySingle, 0.7, 1); }
-    private SkillEntity burn(String name) { return skill(name, Target.EnemyAll, 1.1, 2); }
-    private SkillEntity poison(String name) { return skill(name, Target.EnemySingle, 0.9, 3); }
-    private SkillEntity stun(String name) { return skill(name, Target.EnemySingle, 0.7, 4); }
-    private SkillEntity plain(String name, Target target, double coefficient) { return skill(name, target, coefficient, 0); }
-
-    private SessionMonster monster(String intent) {
-        SessionMonster monster = new SessionMonster();
-        monster.setIntent(intent);
-        return monster;
-    }
-
     @Test
     @DisplayName("조합이 없으면 모든 배율이 기본값이고 추가 스택도 없다")
     void noSynergy() {
@@ -105,5 +88,28 @@ class SkillSynergiesTest {
         SkillSynergies synergies = SkillSynergies.of(List.of(bleed("a"), bleed("b"), bleed("c")));
 
         assertThat(synergies.getAfflictedMultiplier()).isEqualTo(1.0);
+    }
+
+    // 헬퍼 메서드
+
+    private SkillEntity skill(String name, Target target, double coefficient, int statusEffect) {
+        return SkillEntity.builder().name(name).target(target).attackCount(1)
+                .coefficient(BigDecimal.valueOf(coefficient)).statusEffect((short) statusEffect).build();
+    }
+
+    private SkillEntity bleed(String name) { return skill(name, Target.EnemySingle, 0.7, 1); }
+
+    private SkillEntity burn(String name) { return skill(name, Target.EnemyAll, 1.1, 2); }
+
+    private SkillEntity poison(String name) { return skill(name, Target.EnemySingle, 0.9, 3); }
+
+    private SkillEntity stun(String name) { return skill(name, Target.EnemySingle, 0.7, 4); }
+
+    private SkillEntity plain(String name, Target target, double coefficient) { return skill(name, target, coefficient, 0); }
+
+    private SessionMonster monster(String intent) {
+        SessionMonster monster = new SessionMonster();
+        monster.setIntent(intent);
+        return monster;
     }
 }

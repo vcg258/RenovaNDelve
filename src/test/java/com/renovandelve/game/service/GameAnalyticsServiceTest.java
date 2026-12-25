@@ -193,6 +193,8 @@ class GameAnalyticsServiceTest {
         });
     }
 
+    // 헬퍼 메서드
+
     private static MemberActivityRow activity(Long memberId, LocalDateTime hour) {
         return new MemberActivityRow() {
             public Long getMemberId() { return memberId; }

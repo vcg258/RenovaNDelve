@@ -76,7 +76,9 @@ class GameToolsTest {
         assertThat(tools.getAllWeapons()).contains(line(EquipmentTrait.FLOW));
     }
 
+    // 헬퍼 메서드
+
     private static String line(EquipmentTrait trait) {
-        return trait.title() + ": " + trait.description();
+        return trait.getTitle() + ": " + trait.description();
     }
 }

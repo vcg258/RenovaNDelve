@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -88,18 +89,9 @@ class CodingConventionTest {
         assertThat(offenders).as("Object[] 대신 인터페이스 프로젝션을 쓴다").isEmpty();
     }
 
-    private static DescribedPredicate<JavaClass> notAllowedToHaveFactories() {
-        return new DescribedPredicate<>("not PageResponse / AsyncStageResponseDTO") {
-            @Override
-            public boolean test(JavaClass c) {
-                return !c.getSimpleName().equals("PageResponse") && !c.getSimpleName().equals("AsyncStageResponseDTO");
-            }
-        };
-    }
-
     private static final Path MAIN = Path.of("src/main/java/com/renovandelve");
     /** 클래스 본문 바로 아래(들여쓰기 4칸)의 메서드·생성자 선언 */
-    private static final Pattern METHOD = Pattern.compile("^ {4}(?:public |protected |private )?(?:static )?(?:final )?(?:<[^>]+> )?[\\w<>\\[\\], .?]*\\w+\\s*\\([^;]*$");
+    private static final Pattern METHOD = Pattern.compile("^ {4}(?! )(?!.*\\b(?:record|class) )(?:public |protected |private )?(?:static )?(?:final )?(?:<[^>]+> )?[\\w<>\\[\\], .?]*\\w+\\s*\\([^;]*$");
     /** 클래스 본문 바로 아래의 인스턴스 필드 선언 */
     private static final Pattern FIELD = Pattern.compile("^ {4}(?:public |protected |private )(?!static)(?:final )?[\\w<>\\[\\], .?]+ \\w+( =[^(]*.*)?;.*$");
 
@@ -168,6 +160,89 @@ class CodingConventionTest {
             }
         }
         assertThat(violations).as("경로를 붙여 쓴 타입").isEmpty();
+    }
+
+    /** 등호나 하이픈을 길게 이어 꾸민 주석. 구역 이름만 적는다 (예: // 전투) */
+    private static final Pattern DECORATED_COMMENT = Pattern.compile("^\\s*(?://|/\\*|\\*).*(?:={3,}|-{4,}|─{3,})");
+    /** enum 선언 */
+    private static final Pattern ENUM = Pattern.compile("\\benum (\\w+)");
+    /** 테스트 파일에서 헬퍼 메서드가 시작되는 곳 */
+    private static final String HELPER_COMMENT = "    // 헬퍼 메서드";
+
+    @Test
+    @DisplayName("주석에 구분선을 그리지 않는다")
+    void commentsHaveNoDividers() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Path file : sources(MAIN, TEST)) {
+            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            for (int i = 0; i < lines.size(); i++) {
+                if (DECORATED_COMMENT.matcher(lines.get(i)).find()) {
+                    violations.add(file.getFileName() + ":" + (i + 1) + "  " + lines.get(i).trim());
+                }
+            }
+        }
+        assertThat(violations).as("구분선 주석").isEmpty();
+    }
+
+    @Test
+    @DisplayName("enum의 생성자는 롬복으로 만든다")
+    void enumConstructorsUseLombok() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Path file : sources(MAIN, TEST)) {
+            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            List<String> enums = lines.stream().map(ENUM::matcher).filter(Matcher::find).map(m -> m.group(1)).toList();
+            for (int i = 0; i < lines.size(); i++) {
+                String trimmed = lines.get(i).trim();
+                if (enums.stream().anyMatch(name -> trimmed.startsWith(name + "("))) {
+                    violations.add(file.getFileName() + ":" + (i + 1) + "  " + trimmed);
+                }
+            }
+        }
+        assertThat(violations).as("직접 쓴 enum 생성자 (@RequiredArgsConstructor를 쓴다)").isEmpty();
+    }
+
+    @Test
+    @DisplayName("테스트의 헬퍼 메서드는 '// 헬퍼 메서드' 아래, 파일의 가장 아래에 모은다")
+    void testHelpersComeLast() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Path file : sources(TEST)) {
+            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            if (lines.stream().noneMatch(l -> l.trim().startsWith("@Test"))) continue;
+            boolean helperSection = false;
+            boolean annotated = false; // @Test, @BeforeEach처럼 JUnit이나 스프링이 부르는 메서드는 헬퍼가 아니다
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i);
+                if (line.equals(HELPER_COMMENT)) helperSection = true;
+                if (line.startsWith("    @")) annotated = true;
+                if (METHOD.matcher(line).matches() && !line.contains(" = ") && !line.startsWith("    @")) {
+                    if (annotated == helperSection) violations.add(file.getFileName() + ":" + (i + 1) + "  " + line.trim());
+                }
+                if (line.equals("    }") || line.endsWith(";")) annotated = false;
+            }
+        }
+        assertThat(violations).as("자리가 잘못된 메서드").isEmpty();
+    }
+
+    // 헬퍼 메서드
+
+    private static DescribedPredicate<JavaClass> notAllowedToHaveFactories() {
+        return new DescribedPredicate<>("not PageResponse / AsyncStageResponseDTO") {
+            @Override
+            public boolean test(JavaClass c) {
+                return !c.getSimpleName().equals("PageResponse") && !c.getSimpleName().equals("AsyncStageResponseDTO");
+            }
+        };
+    }
+
+    /** 폴더 아래의 자바 파일 */
+    private static List<Path> sources(Path... roots) throws IOException {
+        List<Path> result = new ArrayList<>();
+        for (Path root : roots) {
+            try (Stream<Path> files = Files.walk(root)) {
+                files.filter(p -> p.toString().endsWith(".java")).forEach(result::add);
+            }
+        }
+        return result;
     }
 
     /** 패키지 경로를 뗀 타입 이름 */

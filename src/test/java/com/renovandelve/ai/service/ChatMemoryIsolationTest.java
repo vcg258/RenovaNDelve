@@ -96,6 +96,8 @@ class ChatMemoryIsolationTest {
         assertThat(chatMemory.get("two")).hasSize(3);
     }
 
+    // 헬퍼 메서드
+
     private String lastPrompt() {
         ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel, atLeastOnce()).call(prompts.capture());

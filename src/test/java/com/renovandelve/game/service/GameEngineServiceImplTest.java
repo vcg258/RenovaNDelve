@@ -154,31 +154,7 @@ class GameEngineServiceImplTest {
         engine.specialNodeChance = 0;   // 특수 노드도 특수 노드 테스트에서만 켠다
     }
 
-    /** 진행 중인 게임을 하나 만들어 저장소가 돌려주게 한다 */
-    private GameStateEntity activeGame(int stage, long node) {
-        GameCharacterEntity character = GameCharacterEntity.builder()
-                .currentHp(50).maxHp(50).attack(10).defense(3).build();
-        GameStateEntity gameState = GameStateEntity.builder()
-                .gameStateId(GAME_ID).currentStage(stage).currentNodeId(node)
-                .gameCharacter(new ArrayList<>(List.of(character)))
-                .build();
-        when(gameStateRepository.findByMember_MemberIdAndIsActiveTrue(1L)).thenReturn(Optional.of(gameState));
-        return gameState;
-    }
-
-    private MonsterDTO monster(String name, int type) {
-        return new MonsterDTO((long) name.hashCode(), name, (short) type, 30, "설명");
-    }
-
-    private EncounterChoice choice(String faction, String effect) {
-        EncounterChoice choice = new EncounterChoice();
-        choice.setFaction(faction);
-        choice.setLabel("선택지");
-        choice.setEffect(effect);
-        return choice;
-    }
-
-    /* ==================== 보스 노드 ==================== */
+    // 보스 노드
 
     @Test
     @DisplayName("보스 노드에서는 AI가 조우를 돌려줘도 보스전으로 강제 전환한다")
@@ -197,7 +173,7 @@ class GameEngineServiceImplTest {
         assertThat(session.getMonsters().get(0).getMonsterType()).isEqualTo((short) 2);
     }
 
-    /* ==================== AI 폴백 ==================== */
+    // AI 폴백
 
     @Test
     @DisplayName("AI 호출이 실패해도 랜덤 몬스터와 기본 서사로 노드가 만들어진다")
@@ -246,7 +222,7 @@ class GameEngineServiceImplTest {
         assertThat(session.getMonsters()).extracting("name").containsExactly("뼈의 군주");
     }
 
-    /* ==================== 멱등 / 단계 검증 ==================== */
+    // 멱등 / 단계 검증
 
     @Test
     @DisplayName("이미 전투 중이면 AI를 다시 부르지 않고 현재 노드를 그대로 돌려준다")
@@ -275,7 +251,7 @@ class GameEngineServiceImplTest {
         verify(monsterRagService, never()).chat(anyInt(), anyInt(), anyString());
     }
 
-    /* ==================== 난이도는 서버 책임 ==================== */
+    // 난이도는 서버 책임
 
     @Test
     @DisplayName("스테이지 1에서는 AI가 엘리트를 여럿 골라도 한 마리만 나온다")
@@ -307,7 +283,7 @@ class GameEngineServiceImplTest {
         assertThat(normal.getCurrentHp()).isEqualTo(normal.getMaxHp());
     }
 
-    /* ==================== 조우 ==================== */
+    // 조우
 
     @Test
     @DisplayName("조우 선택지는 항상 [천상, 마계, 인간] 순서의 3개이고 문구만 AI의 것이다")
@@ -403,15 +379,7 @@ class GameEngineServiceImplTest {
         assertThat(other.text()).doesNotContain("헌신");
     }
 
-    /* ==================== 갈림길 ==================== */
-
-    private NodeDTO enterBattle(String path) {
-        activeGame(1, 1);
-        session.setPhase(GameSession.PHASE_EXPLORE);
-        when(monsterRagService.chat(1, 2, CONVERSATION_ID)).thenReturn(AsyncStageResponseDTO.battle("서사",
-                List.of(monster("고블린", 0), monster("해골 병사", 0))));
-        return engine.nextNode(member, path);
-    }
+    // 갈림길
 
     @Test
     @DisplayName("위험한 길: 적 공격력과 HP가 25% 오르고, 무엇이 적용됐는지 노드에 실려 나간다")
@@ -480,35 +448,6 @@ class GameEngineServiceImplTest {
         assertThat(again.pathNote()).contains("위험한 길");
     }
 
-    /** 스킬 한 번으로 전투가 끝나게 해 놓고 승리 처리를 돌린다 */
-    private TurnResultDTO winBattleOn(String path) {
-        GameCharacterEntity character = GameCharacterEntity.builder()
-                .currentHp(50).maxHp(50).attack(10).defense(3).build();
-        SkillEntity skill = SkillEntity.builder().skillId(1L).name("기본 공격").target(Target.EnemySingle).build();
-        GameSkillSlotEntity slot = GameSkillSlotEntity.builder().slotId(1L).slotIndex(0).skill(skill).build();
-        GameStateEntity gameState = GameStateEntity.builder()
-                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L)
-                .gameCharacter(new ArrayList<>(List.of(character)))
-                .gameSkillSlot(new ArrayList<>(List.of(slot)))
-                .build();
-        when(gameStateRepository.findByMember_MemberIdAndIsActiveTrue(1L)).thenReturn(Optional.of(gameState));
-
-        SessionMonster monster = new SessionMonster();
-        monster.setName("고블린");
-        monster.setMaxHp(10);
-        monster.setCurrentHp(10);
-        monster.setScoreReward(30);
-        session.setPhase(GameSession.PHASE_BATTLE);
-        session.setNodeType("BATTLE");
-        session.setPath(path);
-        session.setMonsters(new ArrayList<>(List.of(monster)));
-        when(battleService.isAllMonsterDead(any())).thenReturn(true);
-
-        TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
-        lastGame = gameState;
-        return result;
-    }
-
     private GameStateEntity lastGame;
 
     @Test
@@ -549,7 +488,7 @@ class GameEngineServiceImplTest {
         assertThat(session.getReward().getRelicIds()).hasSize(2);
     }
 
-    /* ==================== 단계별 가호의 보상 ==================== */
+    // 단계별 가호의 보상
 
     @Test
     @DisplayName("마계 가호 3단계: 전투 보상의 유물 후보가 하나 늘어난다")
@@ -580,7 +519,7 @@ class GameEngineServiceImplTest {
         assertThat(session.getReward().getRelicIds()).hasSize(2);
     }
 
-    /* ==================== 스킬 교체 ==================== */
+    // 스킬 교체
 
     @Test
     @DisplayName("스킬 보상을 고르면 버릴 슬롯이 그대로 슬롯 규칙에 전달되고 상점 단계로 넘어간다")
@@ -627,36 +566,7 @@ class GameEngineServiceImplTest {
         verify(skillSlotService, never()).learn(any(), any(), any());
     }
 
-    /* ==================== 숨 고르기 / 도망치기 / 스킬 버리기 ==================== */
-
-    private GameSkillSlotEntity slot(long slotId, int coolTime) {
-        return GameSkillSlotEntity.builder().slotId(slotId).slotIndex((int) slotId).coolTime(coolTime)
-                .skill(SkillEntity.builder().skillId(slotId).name("스킬" + slotId).cooldown(3).build()).build();
-    }
-
-    /** 전투 중인 게임. 슬롯별 남은 쿨타임을 받는다 */
-    private GameStateEntity battleGame(String nodeType, int... coolTimes) {
-        List<GameSkillSlotEntity> slots = new ArrayList<>();
-        for (int i = 0; i < coolTimes.length; i++) slots.add(slot(i + 1, coolTimes[i]));
-        GameCharacterEntity character = GameCharacterEntity.builder()
-                .currentHp(50).maxHp(50).attack(10).defense(3).build();
-        GameStateEntity gameState = GameStateEntity.builder()
-                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L)
-                .gameCharacter(new ArrayList<>(List.of(character)))
-                .gameSkillSlot(slots)
-                .gameConsumableInventory(new ArrayList<>())
-                .build();
-        when(gameStateRepository.findByMember_MemberIdAndIsActiveTrue(1L)).thenReturn(Optional.of(gameState));
-
-        SessionMonster foe = new SessionMonster();
-        foe.setName("광증의 기사");
-        foe.setMaxHp(40);
-        foe.setCurrentHp(40);
-        session.setPhase(GameSession.PHASE_BATTLE);
-        session.setNodeType(nodeType);
-        session.setMonsters(new ArrayList<>(List.of(foe)));
-        return gameState;
-    }
+    // 숨 고르기 / 도망치기 / 스킬 버리기
 
     @Test
     @DisplayName("쓸 수 있는 스킬이 하나라도 있으면 숨 고르기를 할 수 없다")
@@ -741,16 +651,7 @@ class GameEngineServiceImplTest {
         verify(skillSlotService).discard(gameState, 2L);
     }
 
-    /* ==================== 전생의 망령 ==================== */
-
-    private WraithEntity wraith(long id, int stage, int node) {
-        WraithEntity wraith = WraithEntity.builder()
-                .memberId(1L).sourceGameStateId(3L).stage(stage).node(node).level(4)
-                .killerName("광증의 기사").skills(List.of("화염구", "출혈 베기")).relicIds(List.of(77L))
-                .memories(List.of("마계의 손을 잡았다")).build();
-        ReflectionTestUtils.setField(wraith, "wraithId", id);
-        return wraith;
-    }
+    // 전생의 망령
 
     @Test
     @DisplayName("망령이 기다리는 자리에 오면 AI가 고른 적 대신 망령이 나타나고, 능력치는 서버의 강적 기준치를 따른다")
@@ -803,21 +704,6 @@ class GameEngineServiceImplTest {
         assertThat(result.log()).anyMatch(line -> line.contains("망령이 흩어진다"));
     }
 
-    /** 일반 전투로 게임을 세운 뒤, 같은 게임에서 망령전을 이긴다 */
-    private TurnResultDTO winBattleOnWraith(Long wraithId) {
-        winBattleOn("SAFE");
-        session.setWraithId(wraithId);
-        session.setNodeType("WRAITH");
-        session.setPhase(GameSession.PHASE_BATTLE);
-        SessionMonster monster = new SessionMonster();
-        monster.setName(WraithService.WRAITH_NAME);
-        monster.setMaxHp(10);
-        monster.setCurrentHp(10);
-        monster.setMonsterType((short) 1);
-        session.setMonsters(new ArrayList<>(List.of(monster)));
-        return engine.useSkill(member, new SkillUseRequest(1L, List.of()));
-    }
-
     @Test
     @DisplayName("망령에게서 달아나면 도주 횟수가 쌓이고, 이번 전투의 망령 표시는 지워진다")
     void fleeingFromWraithCountsAnEscape() {
@@ -864,7 +750,7 @@ class GameEngineServiceImplTest {
         assertThat(session.getPhase()).isEqualTo(GameSession.PHASE_GAMEOVER);
     }
 
-    /* ==================== 레노바 연대기 ==================== */
+    // 레노바 연대기
 
     @Test
     @DisplayName("회고를 만들 때 앞선 장과 이번 원정의 선택을 넘기고, 받은 회고로 연대기의 장을 남긴다")
@@ -900,13 +786,7 @@ class GameEngineServiceImplTest {
         assertThat(engine.getRunReview(member)).isSameAs(review);
     }
 
-    /* ==================== 악마의 계약서 ==================== */
-
-    private GameStateEntity withContract(int stage, long node, DemonContract contract) {
-        GameStateEntity gameState = activeGame(stage, node);
-        gameState.bindContract(contract);
-        return gameState;
-    }
+    // 악마의 계약서
 
     @Test
     @DisplayName("계약 제안: 서명(마계)과 거절(인간) 두 선택지, 문구에는 혜택과 작은 글씨만 있고 조항 이름은 없다")
@@ -923,7 +803,7 @@ class GameEngineServiceImplTest {
         EncounterChoice sign = session.getChoices().get(0);
         DemonContract contract = DemonContract.parse(sign.getContract());
         assertThat(contract).isNotNull();
-        assertThat(node.encounter().choices().get(0)).contains(contract.clause().hint())
+        assertThat(node.encounter().choices().get(0)).contains(contract.clause().getHint())
                 .doesNotContain(contract.clause().name());
     }
 
@@ -1063,7 +943,7 @@ class GameEngineServiceImplTest {
         assertThat(DemonContract.parse(c.serialize())).isEqualTo(c);
     }
 
-    /* ==================== 왕국의 저울 ==================== */
+    // 왕국의 저울
 
     @Test
     @DisplayName("정세 '넓어지는 문': 적 공격력 +10%, 첫 노드에서 정세가 대화 기록에 남는다")
@@ -1096,7 +976,7 @@ class GameEngineServiceImplTest {
         assertThat(session.getMonsters().get(0).getAtk()).isEqualTo(11);
     }
 
-    /* ==================== 마계의 흡혈 ==================== */
+    // 마계의 흡혈
 
     @Test
     @DisplayName("마계의 낙인: 준 피해의 일부를 HP로 되돌린다 (천상이면 흡혈 없음)")
@@ -1125,16 +1005,7 @@ class GameEngineServiceImplTest {
         assertThat(result.log()).anyMatch(line -> line.contains("피를 들이킨다"));
     }
 
-    /* ==================== 세력 변신 ==================== */
-
-    /** 전투 중인 게임에 성향을 넣는다 (천상, 마계, 인간) */
-    private GameStateEntity formBattle(int heaven, int abyss, int human, int... coolTimes) {
-        GameStateEntity gameState = battleGame("BATTLE", coolTimes);
-        ReflectionTestUtils.setField(gameState, "heavenAffinity", heaven);
-        ReflectionTestUtils.setField(gameState, "abyssAffinity", abyss);
-        ReflectionTestUtils.setField(gameState, "humanAffinity", human);
-        return gameState;
-    }
+    // 세력 변신
 
     @Test
     @DisplayName("천상화: 방어 태세에서 공격해 오는 적에게 피해를 되돌린 뒤 공격을 받는다")
@@ -1202,19 +1073,6 @@ class GameEngineServiceImplTest {
         assertThatThrownBy(() -> engine.useSkill(member, new SkillUseRequest(1L, List.of())))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SKILL_ON_COOLDOWN);
-    }
-
-    /** 스킬이 맞히면 첫 번째 적이 쓰러지게 한다 */
-    private SessionMonster killOnHit() {
-        SessionMonster second = new SessionMonster();
-        second.setName("두 번째 적");
-        second.setMaxHp(40);
-        second.setCurrentHp(40);
-        session.getMonsters().add(second);
-        SessionMonster first = session.getMonsters().get(0);
-        Mockito.doAnswer(inv -> { first.setCurrentHp(0); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
-        return first;
     }
 
     @Test
@@ -1285,20 +1143,9 @@ class GameEngineServiceImplTest {
         verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any());
     }
 
-    /* ==================== 특수 노드 ==================== */
+    // 특수 노드
 
     private static final String SPECIAL_STORY = "서사";
-
-    /** 다음 노드가 조우로 오고 특수 노드가 반드시 나오게 한다 */
-    private void specialEncounterAhead() {
-        engine.specialNodeChance = 1;
-        when(monsterRagService.chat(anyInt(), anyInt(), anyString())).thenReturn(AsyncStageResponseDTO.encounter(SPECIAL_STORY,
-                new Encounter("상황", List.of("a", "b", "c"))));
-    }
-
-    private static RelicEntity relic(long id, String name) {
-        return RelicEntity.builder().relicId(id).name(name).effectDesc(name + " 효과").build();
-    }
 
     @Test
     @DisplayName("도박장: 골드가 있고 얻을 유물이 있으면 금화 걸기, 피 걸기(마계)와 떠나기(인간)")
@@ -1319,7 +1166,7 @@ class GameEngineServiceImplTest {
         assertThat(Math.abs(session.getChoices().get(0).getValue())).isEqualTo(bet);
         assertThat(node.encounter().choices().get(0)).contains(String.valueOf(bet));
         assertThat(session.getChoices().get(1).getValue()).isEqualTo(SpecialNode.bloodBet(50)); // 최대 HP 50의 15%, 올림
-        assertThat(node.encounter().text()).isEqualTo(SpecialNode.GAMBLE.scene());
+        assertThat(node.encounter().text()).isEqualTo(SpecialNode.GAMBLE.getScene());
     }
 
     @Test
@@ -1537,49 +1384,34 @@ class GameEngineServiceImplTest {
         session.setStory("AI가 쓴 서사");
         session.setChoices(new ArrayList<>(List.of(choice("HUMAN", "NOTHING"))));
 
-        assertThat(engine.getView(member).node().encounter().text()).isEqualTo(SpecialNode.ALTAR.scene());
+        assertThat(engine.getView(member).node().encounter().text()).isEqualTo(SpecialNode.ALTAR.getScene());
     }
 
-    /* ==================== 장비 특성 ==================== */
-
-    /** 전투 중인 게임에 장비를 입힌다 */
-    private GameStateEntity gearBattle(WeaponEntity weapon, ArmorEntity armor, HelmetEntity helmet) {
-        GameStateEntity gameState = battleGame("BATTLE", 0);
-        ReflectionTestUtils.setField(gameState, "gameEquipment",
-                GameEquipmentEntity.builder().weapon(weapon).armor(armor).helmet(helmet).build());
-        return gameState;
-    }
-
-    /** 스킬이 첫 번째 적에게 피해를 주게 한다 */
-    private void hitFirst(int damage) {
-        SessionMonster first = session.getMonsters().get(0);
-        Mockito.doAnswer(inv -> { first.damage(damage); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
-    }
+    // 장비 특성
 
     @Test
     @DisplayName("정화의 대검: 적을 쓰러뜨리면 HP를 회복한다")
     void purgeHealsOnKill() {
         GameStateEntity gameState = gearBattle(WeaponEntity.builder().type(Type.SWORD)
-                .specialEffect(EquipmentTrait.PURGE.code()).build(), null, null);
+                .specialEffect((short) EquipmentTrait.PURGE.getCode()).build(), null, null);
         gameState.getGameCharacter().get(0).takeDamage(20); // 30/50
         killOnHit();
 
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
         assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isGreaterThan(30);
-        assertThat(result.log()).anyMatch(line -> line.contains(EquipmentTrait.PURGE.title()));
+        assertThat(result.log()).anyMatch(line -> line.contains(EquipmentTrait.PURGE.getTitle()));
     }
 
     @Test
     @DisplayName("심연의 철퇴: 단일 공격 피해의 일부가 다른 적에게 번진다")
     void aftershockSpreads() {
-        gearBattle(WeaponEntity.builder().type(Type.BLUNT).specialEffect(EquipmentTrait.AFTERSHOCK.code()).build(), null, null);
+        gearBattle(WeaponEntity.builder().type(Type.BLUNT).specialEffect((short) EquipmentTrait.AFTERSHOCK.getCode()).build(), null, null);
         hitFirst(10);
 
         engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
-        verify(battleService).applyAftershock(any(), any(), eq(10), eq(EquipmentTrait.AFTERSHOCK.value()), any());
+        verify(battleService).applyAftershock(any(), any(), eq(10), eq(EquipmentTrait.AFTERSHOCK.getValue()), any());
     }
 
     @Test
@@ -1596,7 +1428,7 @@ class GameEngineServiceImplTest {
     @DisplayName("천상의 판금 갑옷: 방어 태세를 취하면 HP를 회복한다")
     void veilHealsOnGuard() {
         GameStateEntity gameState = gearBattle(null, ArmorEntity.builder()
-                .type(com.renovandelve.catalog.domain.armorentity.Type.METAL).specialEffect(EquipmentTrait.VEIL.code()).build(), null);
+                .type(com.renovandelve.catalog.domain.armorentity.Type.METAL).specialEffect((short) EquipmentTrait.VEIL.getCode()).build(), null);
         gameState.getGameCharacter().get(0).takeDamage(20);
 
         engine.guard(member);
@@ -1612,7 +1444,7 @@ class GameEngineServiceImplTest {
         engine.useSkill(member, new SkillUseRequest(1L, List.of()));
         engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
-        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), eq(1 - EquipmentTrait.BRACE.value()), any());
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), eq(1 - EquipmentTrait.BRACE.getValue()), any());
         verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), eq(1.0), any());
     }
 
@@ -1627,7 +1459,7 @@ class GameEngineServiceImplTest {
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
         assertThat(result.result()).isEqualTo("WIN");
-        assertThat(result.log()).anyMatch(line -> line.contains(EquipmentTrait.MEDITATION.title()));
+        assertThat(result.log()).anyMatch(line -> line.contains(EquipmentTrait.MEDITATION.getTitle()));
     }
 
     @Test
@@ -1643,5 +1475,175 @@ class GameEngineServiceImplTest {
 
         assertThat(result.log()).anyMatch(line -> line.contains("HP 3 회복"));
         assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(33);
+    }
+
+    // 헬퍼 메서드
+
+    /** 진행 중인 게임을 하나 만들어 저장소가 돌려주게 한다 */
+    private GameStateEntity activeGame(int stage, long node) {
+        GameCharacterEntity character = GameCharacterEntity.builder()
+                .currentHp(50).maxHp(50).attack(10).defense(3).build();
+        GameStateEntity gameState = GameStateEntity.builder()
+                .gameStateId(GAME_ID).currentStage(stage).currentNodeId(node)
+                .gameCharacter(new ArrayList<>(List.of(character)))
+                .build();
+        when(gameStateRepository.findByMember_MemberIdAndIsActiveTrue(1L)).thenReturn(Optional.of(gameState));
+        return gameState;
+    }
+
+    private MonsterDTO monster(String name, int type) {
+        return new MonsterDTO((long) name.hashCode(), name, (short) type, 30, "설명");
+    }
+
+    private EncounterChoice choice(String faction, String effect) {
+        EncounterChoice choice = new EncounterChoice();
+        choice.setFaction(faction);
+        choice.setLabel("선택지");
+        choice.setEffect(effect);
+        return choice;
+    }
+
+    private NodeDTO enterBattle(String path) {
+        activeGame(1, 1);
+        session.setPhase(GameSession.PHASE_EXPLORE);
+        when(monsterRagService.chat(1, 2, CONVERSATION_ID)).thenReturn(AsyncStageResponseDTO.battle("서사",
+                List.of(monster("고블린", 0), monster("해골 병사", 0))));
+        return engine.nextNode(member, path);
+    }
+
+    /** 스킬 한 번으로 전투가 끝나게 해 놓고 승리 처리를 돌린다 */
+    private TurnResultDTO winBattleOn(String path) {
+        GameCharacterEntity character = GameCharacterEntity.builder()
+                .currentHp(50).maxHp(50).attack(10).defense(3).build();
+        SkillEntity skill = SkillEntity.builder().skillId(1L).name("기본 공격").target(Target.EnemySingle).build();
+        GameSkillSlotEntity slot = GameSkillSlotEntity.builder().slotId(1L).slotIndex(0).skill(skill).build();
+        GameStateEntity gameState = GameStateEntity.builder()
+                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L)
+                .gameCharacter(new ArrayList<>(List.of(character)))
+                .gameSkillSlot(new ArrayList<>(List.of(slot)))
+                .build();
+        when(gameStateRepository.findByMember_MemberIdAndIsActiveTrue(1L)).thenReturn(Optional.of(gameState));
+
+        SessionMonster monster = new SessionMonster();
+        monster.setName("고블린");
+        monster.setMaxHp(10);
+        monster.setCurrentHp(10);
+        monster.setScoreReward(30);
+        session.setPhase(GameSession.PHASE_BATTLE);
+        session.setNodeType("BATTLE");
+        session.setPath(path);
+        session.setMonsters(new ArrayList<>(List.of(monster)));
+        when(battleService.isAllMonsterDead(any())).thenReturn(true);
+
+        TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+        lastGame = gameState;
+        return result;
+    }
+
+    private GameSkillSlotEntity slot(long slotId, int coolTime) {
+        return GameSkillSlotEntity.builder().slotId(slotId).slotIndex((int) slotId).coolTime(coolTime)
+                .skill(SkillEntity.builder().skillId(slotId).name("스킬" + slotId).cooldown(3).build()).build();
+    }
+
+    /** 전투 중인 게임. 슬롯별 남은 쿨타임을 받는다 */
+    private GameStateEntity battleGame(String nodeType, int... coolTimes) {
+        List<GameSkillSlotEntity> slots = new ArrayList<>();
+        for (int i = 0; i < coolTimes.length; i++) slots.add(slot(i + 1, coolTimes[i]));
+        GameCharacterEntity character = GameCharacterEntity.builder()
+                .currentHp(50).maxHp(50).attack(10).defense(3).build();
+        GameStateEntity gameState = GameStateEntity.builder()
+                .gameStateId(GAME_ID).currentStage(1).currentNodeId(3L)
+                .gameCharacter(new ArrayList<>(List.of(character)))
+                .gameSkillSlot(slots)
+                .gameConsumableInventory(new ArrayList<>())
+                .build();
+        when(gameStateRepository.findByMember_MemberIdAndIsActiveTrue(1L)).thenReturn(Optional.of(gameState));
+
+        SessionMonster foe = new SessionMonster();
+        foe.setName("광증의 기사");
+        foe.setMaxHp(40);
+        foe.setCurrentHp(40);
+        session.setPhase(GameSession.PHASE_BATTLE);
+        session.setNodeType(nodeType);
+        session.setMonsters(new ArrayList<>(List.of(foe)));
+        return gameState;
+    }
+
+    private WraithEntity wraith(long id, int stage, int node) {
+        WraithEntity wraith = WraithEntity.builder()
+                .memberId(1L).sourceGameStateId(3L).stage(stage).node(node).level(4)
+                .killerName("광증의 기사").skills(List.of("화염구", "출혈 베기")).relicIds(List.of(77L))
+                .memories(List.of("마계의 손을 잡았다")).build();
+        ReflectionTestUtils.setField(wraith, "wraithId", id);
+        return wraith;
+    }
+
+    /** 일반 전투로 게임을 세운 뒤, 같은 게임에서 망령전을 이긴다 */
+    private TurnResultDTO winBattleOnWraith(Long wraithId) {
+        winBattleOn("SAFE");
+        session.setWraithId(wraithId);
+        session.setNodeType("WRAITH");
+        session.setPhase(GameSession.PHASE_BATTLE);
+        SessionMonster monster = new SessionMonster();
+        monster.setName(WraithService.WRAITH_NAME);
+        monster.setMaxHp(10);
+        monster.setCurrentHp(10);
+        monster.setMonsterType((short) 1);
+        session.setMonsters(new ArrayList<>(List.of(monster)));
+        return engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+    }
+
+    private GameStateEntity withContract(int stage, long node, DemonContract contract) {
+        GameStateEntity gameState = activeGame(stage, node);
+        gameState.bindContract(contract);
+        return gameState;
+    }
+
+    /** 전투 중인 게임에 성향을 넣는다 (천상, 마계, 인간) */
+    private GameStateEntity formBattle(int heaven, int abyss, int human, int... coolTimes) {
+        GameStateEntity gameState = battleGame("BATTLE", coolTimes);
+        ReflectionTestUtils.setField(gameState, "heavenAffinity", heaven);
+        ReflectionTestUtils.setField(gameState, "abyssAffinity", abyss);
+        ReflectionTestUtils.setField(gameState, "humanAffinity", human);
+        return gameState;
+    }
+
+    /** 스킬이 맞히면 첫 번째 적이 쓰러지게 한다 */
+    private SessionMonster killOnHit() {
+        SessionMonster second = new SessionMonster();
+        second.setName("두 번째 적");
+        second.setMaxHp(40);
+        second.setCurrentHp(40);
+        session.getMonsters().add(second);
+        SessionMonster first = session.getMonsters().get(0);
+        Mockito.doAnswer(inv -> { first.setCurrentHp(0); return null; })
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+        return first;
+    }
+
+    /** 다음 노드가 조우로 오고 특수 노드가 반드시 나오게 한다 */
+    private void specialEncounterAhead() {
+        engine.specialNodeChance = 1;
+        when(monsterRagService.chat(anyInt(), anyInt(), anyString())).thenReturn(AsyncStageResponseDTO.encounter(SPECIAL_STORY,
+                new Encounter("상황", List.of("a", "b", "c"))));
+    }
+
+    private static RelicEntity relic(long id, String name) {
+        return RelicEntity.builder().relicId(id).name(name).effectDesc(name + " 효과").build();
+    }
+
+    /** 전투 중인 게임에 장비를 입힌다 */
+    private GameStateEntity gearBattle(WeaponEntity weapon, ArmorEntity armor, HelmetEntity helmet) {
+        GameStateEntity gameState = battleGame("BATTLE", 0);
+        ReflectionTestUtils.setField(gameState, "gameEquipment",
+                GameEquipmentEntity.builder().weapon(weapon).armor(armor).helmet(helmet).build());
+        return gameState;
+    }
+
+    /** 스킬이 첫 번째 적에게 피해를 주게 한다 */
+    private void hitFirst(int damage) {
+        SessionMonster first = session.getMonsters().get(0);
+        Mockito.doAnswer(inv -> { first.damage(damage); return null; })
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
     }
 }

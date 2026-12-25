@@ -37,15 +37,6 @@ class WraithServiceTest {
     @Mock private WraithRepository wraithRepository;
     @InjectMocks private WraithService wraithService;
 
-    private WraithEntity wraith(int stage, int node, long sourceGame, List<Long> relics) {
-        return WraithEntity.builder().memberId(1L).sourceGameStateId(sourceGame).stage(stage).node(node).level(3)
-                .skills(List.of("화염구")).relicIds(relics).memories(List.of("a")).build();
-    }
-
-    private SkillEntity skill(String name, int cost, String coefficient) {
-        return SkillEntity.builder().name(name).cost(cost).basic("기본 공격".equals(name)).coefficient(new BigDecimal(coefficient)).build();
-    }
-
     @Test
     @DisplayName("쓰러진 노드는 2~9로 맞춘다 (첫 노드와 보스 노드는 피한다)")
     void appearNodeAvoidsFirstAndBossNodes() {
@@ -156,5 +147,16 @@ class WraithServiceTest {
         assertThat(monster.getAtk()).isEqualTo(20);
         assertThat(monster.getMoves()).containsExactly("화염구");
         assertThat(monster.getScoreReward()).isEqualTo(WraithService.SCORE_REWARD);
+    }
+
+    // 헬퍼 메서드
+
+    private WraithEntity wraith(int stage, int node, long sourceGame, List<Long> relics) {
+        return WraithEntity.builder().memberId(1L).sourceGameStateId(sourceGame).stage(stage).node(node).level(3)
+                .skills(List.of("화염구")).relicIds(relics).memories(List.of("a")).build();
+    }
+
+    private SkillEntity skill(String name, int cost, String coefficient) {
+        return SkillEntity.builder().name(name).cost(cost).basic("기본 공격".equals(name)).coefficient(new BigDecimal(coefficient)).build();
     }
 }

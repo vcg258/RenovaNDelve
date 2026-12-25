@@ -9,5 +9,4 @@ class RenovaNDelveApplicationTests {
     @Test
     void contextLoads() {
     }
-
 }

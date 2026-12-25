@@ -98,6 +98,8 @@ class PlayerContextToolsTest {
         assertThat(tools.getShopStock()).startsWith("지금은 상점에 있지 않습니다");
     }
 
+    // 헬퍼 메서드
+
     private static ShopStockItem item(String type, String name, int price, Integer bonus) {
         ShopStockItem item = new ShopStockItem();
         item.setItemType(type);

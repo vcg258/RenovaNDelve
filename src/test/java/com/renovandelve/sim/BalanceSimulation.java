@@ -160,7 +160,7 @@ class BalanceSimulation {
                     }));
                 }
                 futures.put(difficulty + "/" + policy + (build == BotBuild.NONE ? "" : "/" + build)
-                        + (gear == null ? "" : "/" + gear.title()), list);
+                        + (gear == null ? "" : "/" + gear.getTitle()), list);
                }
               }
             }
@@ -202,13 +202,15 @@ class BalanceSimulation {
     @Autowired private CollectionSkillRepository collectionSkillRepository;
     @Autowired private CollectionRelicRepository collectionRelicRepository;
 
+    // 헬퍼 메서드
+
     /** 회원의 도감에 장비·스킬·유물을 모두 올린다 (원정 준비 해금 + 예산 최대) */
     /** 그 출신을 여는 결말을 본 것처럼, 성향을 맞춘 클리어 기록 하나를 남긴다 */
     private void unlockOrigin(MemberEntity member, Origin origin) {
         var game = gameStateService.createNewGame(new NewGameRequest("EASY", null, null, null, List.of(), List.of(), List.of(), null), member);
-        if (origin.affinityFaction() != null) {
+        if (origin.getFaction() != null) {
             // 결말 세력은 단독 1위이면서 성향 3 이상이어야 한다(Alignment.dominant). 한 번만 올리면 중립 결말로 잡힌다
-            for (int i = 0; i < 3; i++) game.gainAffinity(origin.affinityFaction());
+            for (int i = 0; i < 3; i++) game.gainAffinity(origin.getFaction());
         }
         game.finish(true);
         gameStateRepository.save(game);

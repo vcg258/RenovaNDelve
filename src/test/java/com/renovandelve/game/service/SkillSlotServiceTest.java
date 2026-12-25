@@ -53,18 +53,6 @@ class SkillSlotServiceTest {
         when(skillRepository.findById(NEW_SKILL_ID)).thenReturn(Optional.of(newSkill));
     }
 
-    /** 스킬 n개를 든 게임. 슬롯 ID = 인덱스 + 1, 스킬 ID = 인덱스 + 1 */
-    private GameStateEntity gameWithSkills(int count) {
-        List<GameSkillSlotEntity> slots = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            slots.add(GameSkillSlotEntity.builder()
-                    .slotId((long) i + 1).slotIndex(i).coolTime(2)
-                    .skill(SkillEntity.builder().skillId((long) i + 1).name("스킬" + i).build())
-                    .build());
-        }
-        return GameStateEntity.builder().gameStateId(7L).gameSkillSlot(slots).build();
-    }
-
     @Test
     @DisplayName("빈 슬롯이 있으면 가장 앞의 빈 번호에 새 슬롯으로 들어간다")
     void addsToFirstFreeIndex() {
@@ -130,19 +118,7 @@ class SkillSlotServiceTest {
                 .hasMessageContaining("이미 보유");
     }
 
-    /* ==================== 버리기 / 기본 공격 규칙 ==================== */
-
-    /** 첫 슬롯은 기본 공격(비용 0), 나머지는 일반 스킬(비용 100) */
-    private GameStateEntity gameWithBasicAnd(int others) {
-        List<GameSkillSlotEntity> slots = new ArrayList<>();
-        slots.add(GameSkillSlotEntity.builder().slotId(1L).slotIndex(0)
-                .skill(SkillEntity.builder().skillId(1L).name("기본 공격").cost(0).basic(true).build()).build());
-        for (int i = 0; i < others; i++) {
-            slots.add(GameSkillSlotEntity.builder().slotId((long) i + 2).slotIndex(i + 1)
-                    .skill(SkillEntity.builder().skillId((long) i + 2).name("스킬" + i).cost(100).build()).build());
-        }
-        return GameStateEntity.builder().gameStateId(7L).gameSkillSlot(slots).build();
-    }
+    // 버리기 / 기본 공격 규칙
 
     @Test
     @DisplayName("스킬이 3개 이상이면 기본 공격을 버릴 수 있다")
@@ -219,5 +195,31 @@ class SkillSlotServiceTest {
         skillSlotService.learn(game, NEW_SKILL_ID, null);
 
         verify(collectionService).registerSkill(member, newSkill);
+    }
+
+    // 헬퍼 메서드
+
+    /** 스킬 n개를 든 게임. 슬롯 ID = 인덱스 + 1, 스킬 ID = 인덱스 + 1 */
+    private GameStateEntity gameWithSkills(int count) {
+        List<GameSkillSlotEntity> slots = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            slots.add(GameSkillSlotEntity.builder()
+                    .slotId((long) i + 1).slotIndex(i).coolTime(2)
+                    .skill(SkillEntity.builder().skillId((long) i + 1).name("스킬" + i).build())
+                    .build());
+        }
+        return GameStateEntity.builder().gameStateId(7L).gameSkillSlot(slots).build();
+    }
+
+    /** 첫 슬롯은 기본 공격(비용 0), 나머지는 일반 스킬(비용 100) */
+    private GameStateEntity gameWithBasicAnd(int others) {
+        List<GameSkillSlotEntity> slots = new ArrayList<>();
+        slots.add(GameSkillSlotEntity.builder().slotId(1L).slotIndex(0)
+                .skill(SkillEntity.builder().skillId(1L).name("기본 공격").cost(0).basic(true).build()).build());
+        for (int i = 0; i < others; i++) {
+            slots.add(GameSkillSlotEntity.builder().slotId((long) i + 2).slotIndex(i + 1)
+                    .skill(SkillEntity.builder().skillId((long) i + 2).name("스킬" + i).cost(100).build()).build());
+        }
+        return GameStateEntity.builder().gameStateId(7L).gameSkillSlot(slots).build();
     }
 }

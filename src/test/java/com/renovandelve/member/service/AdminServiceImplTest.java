@@ -56,17 +56,6 @@ class AdminServiceImplTest {
     @Spy private MemberMapper memberMapper = new MemberMapperImpl();
     @InjectMocks private AdminServiceImpl adminService;
 
-    private MemberEntity member(long id, Role role) {
-        MemberEntity member = mock(MemberEntity.class);
-        when(member.getMemberId()).thenReturn(id);
-        when(member.getLoginId()).thenReturn("member" + id);
-        when(member.getRole()).thenReturn(role);
-        when(member.isAdmin()).thenReturn(role == Role.ADMIN);
-        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
-        when(memberRepository.findById(id)).thenReturn(Optional.of(member));
-        return member;
-    }
-
     @Test
     @DisplayName("관리자는 자기 자신의 권한을 회수할 수 없다")
     void cannotRevokeOwnRole() {
@@ -114,5 +103,18 @@ class AdminServiceImplTest {
 
         verify(target).changeRole(Role.USER);
         verify(tokenRevocationService).revoke("member2");
+    }
+
+    // 헬퍼 메서드
+
+    private MemberEntity member(long id, Role role) {
+        MemberEntity member = mock(MemberEntity.class);
+        when(member.getMemberId()).thenReturn(id);
+        when(member.getLoginId()).thenReturn("member" + id);
+        when(member.getRole()).thenReturn(role);
+        when(member.isAdmin()).thenReturn(role == Role.ADMIN);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(memberRepository.findById(id)).thenReturn(Optional.of(member));
+        return member;
     }
 }

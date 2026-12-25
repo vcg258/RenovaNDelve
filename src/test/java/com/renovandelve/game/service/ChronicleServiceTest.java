@@ -53,16 +53,6 @@ class ChronicleServiceTest {
                 .heavenAffinity(5).difficulty(Difficulty.HARD).build();
     }
 
-    private RunReviewDTO review(String chapterTitle, String chapter) {
-        return new RunReviewDTO("칭호", "묘비명", "분석", List.of(), chapterTitle, chapter);
-    }
-
-    private ChronicleChapterEntity saved() {
-        ArgumentCaptor<ChronicleChapterEntity> captor = ArgumentCaptor.forClass(ChronicleChapterEntity.class);
-        verify(repository).save(captor.capture());
-        return captor.getValue();
-    }
-
     @Test
     @DisplayName("AI가 쓴 장을 다음 번호로 남기고, 결과·도달 지점·세력·난이도는 서버 값으로 채운다")
     void recordsTheAiChapter() {
@@ -133,5 +123,17 @@ class ChronicleServiceTest {
         String story = RunReviewService.story(List.of("제1장 「첫」 시작"), List.of("마계의 손을 잡았다"));
         assertThat(story).contains("[앞선 장]", "제1장 「첫」 시작", "[이번 원정의 선택]", "마계의 손을 잡았다");
         assertThat(RunReviewService.story(List.of(), List.of())).contains("이번이 연대기의 첫 장", "기록 없음");
+    }
+
+    // 헬퍼 메서드
+
+    private RunReviewDTO review(String chapterTitle, String chapter) {
+        return new RunReviewDTO("칭호", "묘비명", "분석", List.of(), chapterTitle, chapter);
+    }
+
+    private ChronicleChapterEntity saved() {
+        ArgumentCaptor<ChronicleChapterEntity> captor = ArgumentCaptor.forClass(ChronicleChapterEntity.class);
+        verify(repository).save(captor.capture());
+        return captor.getValue();
     }
 }

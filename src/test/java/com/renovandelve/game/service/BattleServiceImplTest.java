@@ -30,25 +30,6 @@ class BattleServiceImplTest {
 
     private final BattleServiceImpl battleService = new BattleServiceImpl();
 
-    private SessionMonster monster(int hp, int atk, int def, short type) {
-        SessionMonster monster = new SessionMonster();
-        monster.setName("테스트 몬스터");
-        monster.setMonsterType(type);
-        monster.setMaxHp(hp);
-        monster.setCurrentHp(hp);
-        monster.setAtk(atk);
-        monster.setDef(def);
-        monster.setIntent(BattleServiceImpl.INTENT_ATTACK);
-        return monster;
-    }
-
-    private SkillEntity skill(double coefficient, int attackCount) {
-        return SkillEntity.builder()
-                .name("테스트 스킬").target(Target.EnemySingle)
-                .coefficient(BigDecimal.valueOf(coefficient)).attackCount(attackCount)
-                .build();
-    }
-
     @Test
     @DisplayName("플레이어 피해 = 공격력 x 계수 - 방어력")
     void playerDamageFormula() {
@@ -190,12 +171,7 @@ class BattleServiceImplTest {
                 .isEqualTo(BattleServiceImpl.INTENT_ATTACK);
     }
 
-    /* ==================== 스킬 조합 시너지 ==================== */
-
-    private SkillEntity statusSkill(String name, int statusEffect, int stack) {
-        return SkillEntity.builder().name(name).target(Target.EnemySingle).attackCount(1)
-                .coefficient(BigDecimal.valueOf(1.0)).statusEffect((short) statusEffect).effectStack(stack).build();
-    }
+    // 스킬 조합 시너지
 
     @Test
     @DisplayName("빈틈 찌르기: 강공을 준비 중인 적에게 주는 피해가 25% 늘고, 평범한 공격 예고에는 그대로다")
@@ -271,12 +247,6 @@ class BattleServiceImplTest {
         assertThat(log).hasSize(2);
     }
 
-    /** 무기 하나를 든 장비 효과 */
-    private static EquipmentEffects wield(Type type, EquipmentTrait unique) {
-        return EquipmentEffects.of(GameEquipmentEntity.builder().weapon(WeaponEntity.builder().type(type)
-                .specialEffect(unique == null ? 0 : unique.code()).build()).build());
-    }
-
     @Test
     @DisplayName("둔기: 적 방어력의 일부를 무시한다")
     void bluntIgnoresDefense() {
@@ -286,7 +256,7 @@ class BattleServiceImplTest {
                 wield(Type.BLUNT, null), List.of(target), new ArrayList<>());
 
         // 공격 20 - 남은 방어력
-        int damage = 20 - (int) Math.round(10 * (1 - EquipmentTrait.CRUSH.value()));
+        int damage = 20 - (int) Math.round(10 * (1 - EquipmentTrait.CRUSH.getValue()));
         assertThat(target.getCurrentHp()).isEqualTo(100 - damage);
     }
 
@@ -301,7 +271,7 @@ class BattleServiceImplTest {
                 wield(Type.STAFF, EquipmentTrait.RUIN), List.of(clean, burning), new ArrayList<>());
 
         assertThat(clean.getCurrentHp()).isEqualTo(80);
-        assertThat(burning.getCurrentHp()).isEqualTo(100 - (int) (20 * (1 + EquipmentTrait.RUIN.value())));
+        assertThat(burning.getCurrentHp()).isEqualTo(100 - (int) (20 * (1 + EquipmentTrait.RUIN.getValue())));
     }
 
     @Test
@@ -332,7 +302,7 @@ class BattleServiceImplTest {
 
         assertThat(battleService.monsterAttackDamage(List.of(normal), 0, 0, plate, 1.0, new ArrayList<>())).isEqualTo(100);
         assertThat(battleService.monsterAttackDamage(List.of(heavy), 0, 0, plate, 1.0, new ArrayList<>()))
-                .isEqualTo((int) Math.round(160 * (1 - EquipmentTrait.CUSHION.value())));
+                .isEqualTo((int) Math.round(160 * (1 - EquipmentTrait.CUSHION.getValue())));
     }
 
     @Test
@@ -345,6 +315,38 @@ class BattleServiceImplTest {
             if (battleService.monsterAttackDamage(List.of(monster(100, 10, 0, (short) 0)), 0, 0, leather, 1.0,
                     new ArrayList<>()) == 0) evaded++;
         }
-        assertThat((double) evaded / tries).isCloseTo(EquipmentTrait.EVASION.value(), within(0.02));
+        assertThat((double) evaded / tries).isCloseTo(EquipmentTrait.EVASION.getValue(), within(0.02));
+    }
+
+    // 헬퍼 메서드
+
+    private SessionMonster monster(int hp, int atk, int def, short type) {
+        SessionMonster monster = new SessionMonster();
+        monster.setName("테스트 몬스터");
+        monster.setMonsterType(type);
+        monster.setMaxHp(hp);
+        monster.setCurrentHp(hp);
+        monster.setAtk(atk);
+        monster.setDef(def);
+        monster.setIntent(BattleServiceImpl.INTENT_ATTACK);
+        return monster;
+    }
+
+    private SkillEntity skill(double coefficient, int attackCount) {
+        return SkillEntity.builder()
+                .name("테스트 스킬").target(Target.EnemySingle)
+                .coefficient(BigDecimal.valueOf(coefficient)).attackCount(attackCount)
+                .build();
+    }
+
+    private SkillEntity statusSkill(String name, int statusEffect, int stack) {
+        return SkillEntity.builder().name(name).target(Target.EnemySingle).attackCount(1)
+                .coefficient(BigDecimal.valueOf(1.0)).statusEffect((short) statusEffect).effectStack(stack).build();
+    }
+
+    /** 무기 하나를 든 장비 효과 */
+    private static EquipmentEffects wield(Type type, EquipmentTrait unique) {
+        return EquipmentEffects.of(GameEquipmentEntity.builder().weapon(WeaponEntity.builder().type(type)
+                .specialEffect((short) (unique == null ? 0 : unique.getCode())).build()).build());
     }
 }

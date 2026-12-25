@@ -14,12 +14,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class TokenClaimsTest {
 
-    private JwtUtil jwtUtil() {
-        JwtUtil jwtUtil = new JwtUtil();
-        ReflectionTestUtils.setField(jwtUtil, "key", "unit-test-secret-key-that-is-long-enough-0123456789");
-        return jwtUtil;
-    }
-
     @Test
     @DisplayName("발급된 토큰은 서명 검증 후에도 용도(typ)가 유지된다")
     void typeSurvivesRoundTrip() {
@@ -57,5 +51,13 @@ class TokenClaimsTest {
         assertThat(TokenClaims.isRefresh(legacy)).isFalse();
         assertThat(TokenClaims.memberId(legacy)).isNull();
         assertThat(TokenClaims.sessionId(legacy)).isNull();
+    }
+
+    // 헬퍼 메서드
+
+    private JwtUtil jwtUtil() {
+        JwtUtil jwtUtil = new JwtUtil();
+        ReflectionTestUtils.setField(jwtUtil, "key", "unit-test-secret-key-that-is-long-enough-0123456789");
+        return jwtUtil;
     }
 }

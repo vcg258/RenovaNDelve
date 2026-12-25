@@ -8,8 +8,6 @@ import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
 import com.renovandelve.game.domain.GameEquipmentEntity;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -20,41 +18,31 @@ class EquipmentEffectsTest {
     /** 비율 비교 허용 오차 */
     private static final double EPS = 1e-9;
 
-    private static EquipmentEffects wear(WeaponEntity weapon, ArmorEntity armor, HelmetEntity helmet) {
-        return EquipmentEffects.of(GameEquipmentEntity.builder().weapon(weapon).armor(armor).helmet(helmet).build());
-    }
-
-    private static EquipmentEffects weapon(Type type, int unique) {
-        return wear(WeaponEntity.builder().type(type).specialEffect((short) unique).build(), null, null);
-    }
-
-    private static EquipmentEffects armor(com.renovandelve.catalog.domain.armorentity.Type type, int unique) {
-        return wear(null, ArmorEntity.builder().type(type).specialEffect((short) unique).build(), null);
-    }
-
-    private static EquipmentEffects helmet(com.renovandelve.catalog.domain.helmetentity.Type type, int unique) {
-        return wear(null, null, HelmetEntity.builder().type(type).specialEffect((short) unique).build());
-    }
-
-    @ParameterizedTest
-    @EnumSource(Type.class)
+    @Test
     @DisplayName("모든 무기 종류는 특성을 하나 갖는다")
-    void everyWeaponTypeHasATrait(Type type) {
-        assertThat(WeaponEntity.builder().type(type).build().traits()).hasSize(1).noneMatch(EquipmentTrait::unique);
+    void everyWeaponTypeHasATrait() {
+        for (Type type : Type.values()) {
+            assertThat(WeaponEntity.builder().type(type).build().traits()).as(type.name())
+                    .hasSize(1).noneMatch(EquipmentTrait::unique);
+        }
     }
 
-    @ParameterizedTest
-    @EnumSource(com.renovandelve.catalog.domain.armorentity.Type.class)
+    @Test
     @DisplayName("모든 갑옷 종류는 특성을 하나 갖는다")
-    void everyArmorTypeHasATrait(com.renovandelve.catalog.domain.armorentity.Type type) {
-        assertThat(ArmorEntity.builder().type(type).build().traits()).hasSize(1).noneMatch(EquipmentTrait::unique);
+    void everyArmorTypeHasATrait() {
+        for (com.renovandelve.catalog.domain.armorentity.Type type : com.renovandelve.catalog.domain.armorentity.Type.values()) {
+            assertThat(ArmorEntity.builder().type(type).build().traits()).as(type.name())
+                    .hasSize(1).noneMatch(EquipmentTrait::unique);
+        }
     }
 
-    @ParameterizedTest
-    @EnumSource(com.renovandelve.catalog.domain.helmetentity.Type.class)
+    @Test
     @DisplayName("모든 투구 종류는 특성을 하나 갖는다")
-    void everyHelmetTypeHasATrait(com.renovandelve.catalog.domain.helmetentity.Type type) {
-        assertThat(HelmetEntity.builder().type(type).build().traits()).hasSize(1).noneMatch(EquipmentTrait::unique);
+    void everyHelmetTypeHasATrait() {
+        for (com.renovandelve.catalog.domain.helmetentity.Type type : com.renovandelve.catalog.domain.helmetentity.Type.values()) {
+            assertThat(HelmetEntity.builder().type(type).build().traits()).as(type.name())
+                    .hasSize(1).noneMatch(EquipmentTrait::unique);
+        }
     }
 
     @Test
@@ -66,12 +54,13 @@ class EquipmentEffectsTest {
                 .containsExactly(EquipmentTrait.FLOW);
     }
 
-    @ParameterizedTest
-    @EnumSource(EquipmentTrait.class)
+    @Test
     @DisplayName("설명의 숫자는 실제 수치에서 만들어지고 자리표시자가 남지 않는다")
-    void descriptionCarriesTheValue(EquipmentTrait trait) {
-        assertThat(trait.description()).doesNotContain("{", "}").isNotBlank();
-        assertThat(trait.title()).isNotBlank();
+    void descriptionCarriesTheValue() {
+        for (EquipmentTrait trait : EquipmentTrait.values()) {
+            assertThat(trait.description()).as(trait.name()).doesNotContain("{", "}").isNotBlank();
+            assertThat(trait.getTitle()).as(trait.name()).isNotBlank();
+        }
     }
 
     @Test
@@ -93,7 +82,7 @@ class EquipmentEffectsTest {
 
         assertThat(sword.skillChangeMultiplier(null, 1L)).isEqualTo(1.0);
         assertThat(sword.skillChangeMultiplier(1L, 1L)).isEqualTo(1.0);
-        assertThat(sword.skillChangeMultiplier(1L, 2L)).isEqualTo(1 + EquipmentTrait.FLOW.value(), within(EPS));
+        assertThat(sword.skillChangeMultiplier(1L, 2L)).isEqualTo(1 + EquipmentTrait.FLOW.getValue(), within(EPS));
     }
 
     @Test
@@ -114,18 +103,18 @@ class EquipmentEffectsTest {
         EquipmentEffects chain = armor(com.renovandelve.catalog.domain.armorentity.Type.CHAIN, 0);
 
         assertThat(chain.damageTakenMultiplier(1, 5, 100, 100)).isEqualTo(1.0);
-        assertThat(chain.damageTakenMultiplier(2, 5, 100, 100)).isEqualTo(1 - EquipmentTrait.SPREAD.value(), within(EPS));
+        assertThat(chain.damageTakenMultiplier(2, 5, 100, 100)).isEqualTo(1 - EquipmentTrait.SPREAD.getValue(), within(EPS));
     }
 
     @Test
     @DisplayName("철모: 전투 첫 턴에만 덜 맞고, 광륜의 투구는 정해진 턴까지 이어진다")
     void ironHelmetFirstTurn() {
         EquipmentEffects iron = helmet(com.renovandelve.catalog.domain.helmetentity.Type.METAL, 0);
-        assertThat(iron.damageTakenMultiplier(1, 0, 100, 100)).isEqualTo(1 - EquipmentTrait.BRACE.value(), within(EPS));
+        assertThat(iron.damageTakenMultiplier(1, 0, 100, 100)).isEqualTo(1 - EquipmentTrait.BRACE.getValue(), within(EPS));
         assertThat(iron.damageTakenMultiplier(1, 1, 100, 100)).isEqualTo(1.0);
 
-        EquipmentEffects halo = helmet(com.renovandelve.catalog.domain.helmetentity.Type.METAL, EquipmentTrait.HALO.code());
-        int turns = (int) EquipmentTrait.HALO.value();
+        EquipmentEffects halo = helmet(com.renovandelve.catalog.domain.helmetentity.Type.METAL, EquipmentTrait.HALO.getCode());
+        int turns = (int) EquipmentTrait.HALO.getValue();
         assertThat(halo.damageTakenMultiplier(1, turns - 1, 100, 100)).isLessThan(1.0);
         assertThat(halo.damageTakenMultiplier(1, turns, 100, 100)).isEqualTo(1.0);
     }
@@ -137,13 +126,13 @@ class EquipmentEffectsTest {
 
         int threshold = (int) Math.round(100 * EquipmentTrait.FRENZY_HP_RATIO);
         assertThat(mask.attackMultiplier(threshold + 1, 100)).isEqualTo(1.0);
-        assertThat(mask.attackMultiplier(threshold, 100)).isEqualTo(1 + EquipmentTrait.FRENZY.value(), within(EPS));
+        assertThat(mask.attackMultiplier(threshold, 100)).isEqualTo(1 + EquipmentTrait.FRENZY.getValue(), within(EPS));
     }
 
     @Test
     @DisplayName("악마의 가면: 늘 공격력이 오르는 대신 회복이 준다")
     void demonMaskCurse() {
-        EquipmentEffects cursed = helmet(com.renovandelve.catalog.domain.helmetentity.Type.MASK, EquipmentTrait.CURSE.code());
+        EquipmentEffects cursed = helmet(com.renovandelve.catalog.domain.helmetentity.Type.MASK, EquipmentTrait.CURSE.getCode());
 
         assertThat(cursed.attackMultiplier(100, 100)).isGreaterThan(1.0);
         assertThat(cursed.healingMultiplier()).isLessThan(1.0);
@@ -152,9 +141,27 @@ class EquipmentEffectsTest {
     @Test
     @DisplayName("기사단 판금 갑옷: HP가 절반 이하일 때만 덜 맞는다")
     void knightOath() {
-        EquipmentEffects oath = armor(com.renovandelve.catalog.domain.armorentity.Type.METAL, EquipmentTrait.OATH.code());
+        EquipmentEffects oath = armor(com.renovandelve.catalog.domain.armorentity.Type.METAL, EquipmentTrait.OATH.getCode());
 
         assertThat(oath.damageTakenMultiplier(1, 5, 51, 100)).isEqualTo(1.0);
-        assertThat(oath.damageTakenMultiplier(1, 5, 50, 100)).isEqualTo(1 - EquipmentTrait.OATH.value(), within(EPS));
+        assertThat(oath.damageTakenMultiplier(1, 5, 50, 100)).isEqualTo(1 - EquipmentTrait.OATH.getValue(), within(EPS));
+    }
+
+    // 헬퍼 메서드
+
+    private static EquipmentEffects wear(WeaponEntity weapon, ArmorEntity armor, HelmetEntity helmet) {
+        return EquipmentEffects.of(GameEquipmentEntity.builder().weapon(weapon).armor(armor).helmet(helmet).build());
+    }
+
+    private static EquipmentEffects weapon(Type type, int unique) {
+        return wear(WeaponEntity.builder().type(type).specialEffect((short) unique).build(), null, null);
+    }
+
+    private static EquipmentEffects armor(com.renovandelve.catalog.domain.armorentity.Type type, int unique) {
+        return wear(null, ArmorEntity.builder().type(type).specialEffect((short) unique).build(), null);
+    }
+
+    private static EquipmentEffects helmet(com.renovandelve.catalog.domain.helmetentity.Type type, int unique) {
+        return wear(null, null, HelmetEntity.builder().type(type).specialEffect((short) unique).build());
     }
 }

@@ -124,7 +124,7 @@ class SingularityScenarioTest {
         contractChance(0.0);
     }
 
-    /* ==================== 전생의 망령 ==================== */
+    // 전생의 망령
 
     @Test
     @DisplayName("망령: 쓰러진 자리에 남고, 다음 원정의 그 노드에서 강적으로 나타나며, 세 번 달아나면 흩어진다")
@@ -270,7 +270,7 @@ class SingularityScenarioTest {
         assertThat(wraith.getNode()).isEqualTo((short) 9);
     }
 
-    /* ==================== 악마의 계약서 ==================== */
+    // 악마의 계약서
 
     @Test
     @DisplayName("계약서: 조우에서 제안되고, 서명하면 혜택을 받고 계약이 걸린다. 걸린 동안에는 다시 제안되지 않는다")
@@ -289,13 +289,13 @@ class SingularityScenarioTest {
         GameStateEntity signed = gameStateRepository.findById(run.getGameStateId()).orElseThrow();
         DemonContract contract = signed.demonContract();
         assertThat(contract).isNotNull();
-        assertThat(contract.remaining()).isEqualTo(contract.clause().count());
+        assertThat(contract.remaining()).isEqualTo(contract.clause().getCount());
         if (contract.boon() == DemonContract.Boon.GOLD) {
             assertThat(signed.getGold()).isEqualTo(goldBefore + DemonContract.Boon.goldAmount(1));
         }
         GameViewDTO view = engine.getView(member);
         assertThat(view.status().getContract()).isNotNull();
-        assertThat(view.status().getContract().hint()).isEqualTo(contract.clause().hint());
+        assertThat(view.status().getContract().hint()).isEqualTo(contract.clause().getHint());
 
         assertThat(engine.nextNode(member, "SAFE").nodeType()).isEqualTo("ENCOUNTER");
     }
@@ -423,7 +423,7 @@ class SingularityScenarioTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_PHASE);
     }
 
-    /* ==================== 레노바 연대기 ==================== */
+    // 레노바 연대기
 
     @Test
     @DisplayName("연대기: 결과 화면의 회고가 장을 쓰고, 다음 회고에는 앞선 장이 넘어간다. 같은 원정의 장은 한 번만")
@@ -478,7 +478,7 @@ class SingularityScenarioTest {
         assertThat(chronicleChapterRepository.countByMemberId(member.getMemberId())).isEqualTo(1);
     }
 
-    /* ==================== 왕국의 저울 ==================== */
+    // 왕국의 저울
 
     @Test
     @DisplayName("왕국: 한 사람이 한 표로 정세를 정하고, 원정을 시작할 때 그 정세가 원정에 고정된다")
@@ -520,7 +520,7 @@ class SingularityScenarioTest {
         }
     }
 
-    /* ==================== 도우미 ==================== */
+    // 헬퍼 메서드
 
     private MemberEntity newMember() {
         String id = "sg" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);

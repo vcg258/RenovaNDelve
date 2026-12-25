@@ -46,11 +46,6 @@ class MapStructMappersTest {
     private final CollectionMapper collectionMapper = new CollectionMapperImpl(catalogMapper, memberMapper);
     private final RankingMapper rankingMapper = new RankingMapperImpl(memberMapper, gameMapper);
 
-    private MemberEntity member() {
-        return MemberEntity.builder().memberId(7L).loginId("hero01").nickname("용사")
-                .passwordHash("$2a$hash").socialToken("google-token").build();
-    }
-
     @Test
     @DisplayName("회원: ID와 표시 이름만 옮기고 비밀번호 해시·소셜 토큰은 옮기지 않는다")
     void memberPublicFieldsOnly() {
@@ -145,5 +140,12 @@ class MapStructMappersTest {
         assertThat(dto.rank()).isEqualTo(3);
         assertThat(dto.loginId()).isEqualTo("용사");
         assertThat(dto.bestScore()).isEqualTo(1200);
+    }
+
+    // 헬퍼 메서드
+
+    private MemberEntity member() {
+        return MemberEntity.builder().memberId(7L).loginId("hero01").nickname("용사")
+                .passwordHash("$2a$hash").socialToken("google-token").build();
     }
 }

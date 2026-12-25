@@ -59,41 +59,6 @@ class LoginSessionFlowTest {
                 mock(LoginAttemptService.class), cookieFactory, loginSessionService);
     }
 
-    private String refreshToken(String sessionId, boolean remember, long minutes) {
-        Map<String, Object> claims = sessionId == null
-                ? Map.of(TokenClaims.MEMBER_ID, 7L, TokenClaims.LOGIN_ID, "hero01", TokenClaims.ROLE, "USER",
-                        TokenClaims.TYPE, TokenClaims.TYPE_REFRESH)
-                : TokenClaims.refresh(7L, "hero01", "USER", sessionId, remember);
-        String token = jwtUtil.generateToken(claims, minutes);
-        when(securityTokenService.getRefreshToken("hero01")).thenReturn(token);
-        return token;
-    }
-
-    private MockHttpServletResponse refresh(String refreshToken) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/refresh");
-        request.setContent("{}".getBytes());
-        request.setCookies(new Cookie(RefreshCookieFactory.NAME, refreshToken));
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        refreshFilter.doFilter(request, response, mock(FilterChain.class));
-        return response;
-    }
-
-    private MockHttpServletResponse login(Object rememberMe) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
-        request.setAttribute(ApiLoginFilter.REMEMBER_ME_ATTRIBUTE, rememberMe);
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        Authentication authentication = mock(Authentication.class);
-        when(authentication.getName()).thenReturn("hero01");
-        loginSuccessHandler.onAuthenticationSuccess(request, response, authentication);
-        return response;
-    }
-
-    private String refreshCookieHeader(MockHttpServletResponse response) {
-        return response.getHeaders(HttpHeaders.SET_COOKIE).stream()
-                .filter(value -> value.startsWith(RefreshCookieFactory.NAME + "=") && value.contains("Path=/api/auth"))
-                .findFirst().orElse(null);
-    }
-
     @Test
     @DisplayName("로그인하면 새 세션을 열고 그 세션 ID를 토큰에 싣는다")
     void loginStartsSession() throws Exception {
@@ -189,5 +154,42 @@ class LoginSessionFlowTest {
         assertThat(newRefresh).isNotNull();
         assertThat(TokenClaims.sessionId(jwtUtil.validateToken(
                 newRefresh.substring(newRefresh.indexOf('=') + 1, newRefresh.indexOf(';'))))).isEqualTo("sid-new");
+    }
+
+    // 헬퍼 메서드
+
+    private String refreshToken(String sessionId, boolean remember, long minutes) {
+        Map<String, Object> claims = sessionId == null
+                ? Map.of(TokenClaims.MEMBER_ID, 7L, TokenClaims.LOGIN_ID, "hero01", TokenClaims.ROLE, "USER",
+                        TokenClaims.TYPE, TokenClaims.TYPE_REFRESH)
+                : TokenClaims.refresh(7L, "hero01", "USER", sessionId, remember);
+        String token = jwtUtil.generateToken(claims, minutes);
+        when(securityTokenService.getRefreshToken("hero01")).thenReturn(token);
+        return token;
+    }
+
+    private MockHttpServletResponse refresh(String refreshToken) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/refresh");
+        request.setContent("{}".getBytes());
+        request.setCookies(new Cookie(RefreshCookieFactory.NAME, refreshToken));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        refreshFilter.doFilter(request, response, mock(FilterChain.class));
+        return response;
+    }
+
+    private MockHttpServletResponse login(Object rememberMe) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
+        request.setAttribute(ApiLoginFilter.REMEMBER_ME_ATTRIBUTE, rememberMe);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.getName()).thenReturn("hero01");
+        loginSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+        return response;
+    }
+
+    private String refreshCookieHeader(MockHttpServletResponse response) {
+        return response.getHeaders(HttpHeaders.SET_COOKIE).stream()
+                .filter(value -> value.startsWith(RefreshCookieFactory.NAME + "=") && value.contains("Path=/api/auth"))
+                .findFirst().orElse(null);
     }
 }
