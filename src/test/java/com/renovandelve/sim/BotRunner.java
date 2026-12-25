@@ -1,5 +1,7 @@
 package com.renovandelve.sim;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
+import com.renovandelve.catalog.dto.EquipmentTraitDTO;
 import com.renovandelve.game.engine.Origin;
 import com.renovandelve.catalog.domain.Rarity;
 
@@ -32,6 +34,7 @@ import com.renovandelve.game.service.GameEngineService;
 import com.renovandelve.game.service.GameStateService;
 import com.renovandelve.member.domain.MemberEntity;
 
+import java.util.function.Function;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -133,13 +136,13 @@ class BotRunner {
         if (build != BotBuild.NONE) return buildSetup(options);
         int budget = options.budget() + origin.budgetBonus();
         var locked = options.locked();
-        WeaponDTO weapon = best(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(),
+        WeaponDTO weapon = best(gearFirst(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(), WeaponDTO::traits),
                 WeaponDTO::scoreCost, (int) (budget * 0.35));
         budget -= weapon == null ? 0 : weapon.scoreCost();
-        ArmorDTO armor = best(options.armors().stream().filter(a -> !locked.armors().contains(a.armorId())).toList(),
+        ArmorDTO armor = best(gearFirst(options.armors().stream().filter(a -> !locked.armors().contains(a.armorId())).toList(), ArmorDTO::traits),
                 ArmorDTO::scoreCost, (int) (options.budget() * 0.25));
         budget -= armor == null ? 0 : armor.scoreCost();
-        HelmetDTO helmet = best(options.helmets().stream().filter(h -> !locked.helmets().contains(h.helmetId())).toList(),
+        HelmetDTO helmet = best(gearFirst(options.helmets().stream().filter(h -> !locked.helmets().contains(h.helmetId())).toList(), HelmetDTO::traits),
                 HelmetDTO::scoreCost, (int) (options.budget() * 0.15));
         budget -= helmet == null ? 0 : helmet.scoreCost();
         List<Long> skills = new ArrayList<>();
@@ -183,13 +186,13 @@ class BotRunner {
             budget -= pick.cost();
             if (build.weaponFirst) break;
         }
-        WeaponDTO weapon = best(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(),
+        WeaponDTO weapon = best(gearFirst(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(), WeaponDTO::traits),
                 WeaponDTO::scoreCost, build.weaponFirst ? budget : (int) (budget * 0.55));
         budget -= weapon == null ? 0 : weapon.scoreCost();
-        ArmorDTO armor = best(options.armors().stream().filter(a -> !locked.armors().contains(a.armorId())).toList(),
+        ArmorDTO armor = best(gearFirst(options.armors().stream().filter(a -> !locked.armors().contains(a.armorId())).toList(), ArmorDTO::traits),
                 ArmorDTO::scoreCost, (int) (budget * 0.6));
         budget -= armor == null ? 0 : armor.scoreCost();
-        HelmetDTO helmet = best(options.helmets().stream().filter(h -> !locked.helmets().contains(h.helmetId())).toList(),
+        HelmetDTO helmet = best(gearFirst(options.helmets().stream().filter(h -> !locked.helmets().contains(h.helmetId())).toList(), HelmetDTO::traits),
                 HelmetDTO::scoreCost, budget);
         return new NewGameRequest(difficulty, weapon == null ? null : weapon.weaponId(),
                 armor == null ? null : armor.armorId(), helmet == null ? null : helmet.helmetId(),
@@ -199,6 +202,37 @@ class BotRunner {
     private static <T> T best(List<T> items, ToIntFunction<T> cost, int limit) {
         return items.stream().filter(i -> cost.applyAsInt(i) <= limit)
                 .max(Comparator.comparingInt(cost)).orElse(null);
+    }
+
+    /* ==================== 장비 종류 ==================== */
+
+    /** 고집하는 장비 종류의 특성 (null이면 숫자만 보고 고른다) */
+    private EquipmentTrait gear;
+
+    /**
+     * 이 종류의 장비만 고집한다 (종류별 특성의 세기를 비교하는 데 쓴다).
+     *
+     * @param gear 종류 특성, 없으면 null
+     * @return 이 봇
+     */
+    BotRunner withGear(EquipmentTrait gear) {
+        this.gear = gear;
+        return this;
+    }
+
+    /** 고집하는 종류가 후보에 있으면 그 종류만 남긴다 (다른 부위면 그대로) */
+    private <T> List<T> gearFirst(List<T> items, Function<T, List<EquipmentTraitDTO>> traits) {
+        List<T> matching = items.stream().filter(i -> hasGear(traits.apply(i))).toList();
+        return matching.isEmpty() ? items : matching;
+    }
+
+    private boolean hasGear(List<EquipmentTraitDTO> traits) {
+        return gear != null && traits != null && traits.stream().anyMatch(t -> t.title().equals(gear.title()));
+    }
+
+    /** 고집하는 종류를 이미 착용했으면 같은 종류로만 바꾼다 */
+    private boolean keepsGear(ShopItemDTO item) {
+        return !hasGear(item.currentTraits()) || hasGear(item.traits());
     }
 
     /* ==================== 탐험 ==================== */
@@ -476,7 +510,7 @@ class BotRunner {
             int gold = status.getStateDTO().getGold();
             boolean affordable = item.price() <= gold - (isPotionName(item) ? 0 : reserve);
             boolean buy = affordable && switch (item.itemType()) {
-                case "WEAPON", "ARMOR", "HELMET" -> item.bonus() != null && item.bonus() > nullToZero(item.currentBonus());
+                case "WEAPON", "ARMOR", "HELMET" -> item.bonus() != null && item.bonus() > nullToZero(item.currentBonus()) && keepsGear(item);
                 case "RELIC" -> true;
                 case "CONSUMABLE" -> potionCount() < 2 && isPotionName(item);
                 default -> false;

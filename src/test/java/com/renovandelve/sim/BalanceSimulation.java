@@ -1,5 +1,6 @@
 package com.renovandelve.sim;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.game.engine.Alignment;
 import com.renovandelve.game.engine.Origin;
 import com.renovandelve.game.dto.request.NewGameRequest;
@@ -114,6 +115,11 @@ class BalanceSimulation {
         for (String b : System.getenv().getOrDefault("RD_SIM_BUILDS", "NONE").split(",")) {
             builds.add(BotBuild.valueOf(b));
         }
+        // 고집할 장비 종류 (EquipmentTrait 이름, 예: RD_SIM_GEARS=FLOW,VITAL). 비우면 숫자만 보고 고른다
+        List<EquipmentTrait> gears = new ArrayList<>();
+        for (String g : System.getenv().getOrDefault("RD_SIM_GEARS", "").split(",")) {
+            gears.add(g.isBlank() ? null : EquipmentTrait.valueOf(g.trim()));
+        }
         // 도감을 모두 채운 회원으로 돌린다 (해금이 끝난 후반 플레이어: 희귀·영웅을 원정 준비에서 고르고 예산도 최대)
         boolean unlockAll = "true".equals(System.getenv("RD_SIM_UNLOCK_ALL"));
         // 출신 (결말로 여는 시작 캐릭터). 방랑자가 아니면 그 결말을 본 회원으로 만든다
@@ -133,12 +139,13 @@ class BalanceSimulation {
         for (String difficulty : difficulties) {
             for (BotPolicy policy : policies) {
               for (BotBuild build : builds) {
+               for (EquipmentTrait gear : gears) {
                 List<Future<List<RunResult>>> list = new ArrayList<>();
                 // 망령은 회원별로 이어지므로 봇 하나가 여러 판을 연달아 플레이한다. 한 회원의 판은 한 작업 안에서 차례로 돈다
                 int members = Math.min(threads, runs);
                 for (int m = 0; m < members; m++) {
                     MemberEntity member = memberRepository.save(MemberEntity.builder()
-                            .loginId("sim_%s_%s_%s_%s_%d".formatted(tag, difficulty, policy, build, m).toLowerCase())
+                            .loginId("sim_%s_%s_%s_%s_%s_%d".formatted(tag, difficulty, policy, build, gear, m).toLowerCase())
                             .passwordHash("x").nickname("sim").build());
                     if (unlockAll) unlockAll(member);
                     if (origin != Origin.WANDERER) unlockOrigin(member, origin);
@@ -147,12 +154,14 @@ class BalanceSimulation {
                         List<RunResult> results = new ArrayList<>();
                         for (int i = 0; i < count; i++) {
                             results.add(new BotRunner(engine, gameStateService, member, policy, difficulty, i + 1, build)
-                                    .withSkillCatalog(skillCatalog).withOrigin(origin).play());
+                                    .withSkillCatalog(skillCatalog).withOrigin(origin).withGear(gear).play());
                         }
                         return results;
                     }));
                 }
-                futures.put(difficulty + "/" + policy + (build == BotBuild.NONE ? "" : "/" + build), list);
+                futures.put(difficulty + "/" + policy + (build == BotBuild.NONE ? "" : "/" + build)
+                        + (gear == null ? "" : "/" + gear.title()), list);
+               }
               }
             }
         }
