@@ -2,6 +2,7 @@ package com.renovandelve.catalog.domain;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 장비의 특색. 종류마다 하나씩 붙는 특성과, 영웅 장비에만 더 붙는 고유 효과가 있다.
@@ -120,5 +121,15 @@ public enum EquipmentTrait {
             if (trait.unique() && trait.code == code) traits.add(trait);
         }
         return traits;
+    }
+
+    /**
+     * 특색 목록을 한 줄 글로 만든다 (가이드 답변과 검색 문서용).
+     *
+     * @param traits 특색
+     * @return "이름: 설명"을 이은 문장
+     */
+    public static String describe(List<EquipmentTrait> traits) {
+        return traits.stream().map(t -> t.title + ": " + t.description()).collect(Collectors.joining(". "));
     }
 }

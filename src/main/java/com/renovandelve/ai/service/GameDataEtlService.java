@@ -31,7 +31,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * RDB -> VectorStore 증분 ETL 파이프라인.
@@ -248,7 +247,7 @@ public class GameDataEtlService {
                 특성: %s
                 설명: %s
                 """.formatted(w.getName(), w.getType(), w.getAtkBonus(), w.getScoreCost(),
-                        traitText(w.traits()), nullSafe(w.getDescription()));
+                        EquipmentTrait.describe(w.traits()), nullSafe(w.getDescription()));
     }
 
     /**
@@ -264,7 +263,7 @@ public class GameDataEtlService {
                 특성: %s
                 설명: %s
                 """.formatted(a.getName(), a.getType(), a.getDefBonus(), a.getScoreCost(),
-                        traitText(a.traits()), nullSafe(a.getDescription()));
+                        EquipmentTrait.describe(a.traits()), nullSafe(a.getDescription()));
     }
 
     /**
@@ -280,17 +279,7 @@ public class GameDataEtlService {
                 특성: %s
                 설명: %s
                 """.formatted(h.getName(), h.getType(), h.getHpBonus(), h.getScoreCost(),
-                        traitText(h.traits()), nullSafe(h.getDescription()));
-    }
-
-    /**
-     * 장비의 특색을 임베딩할 한 줄로 만든다.
-     *
-     * @param traits 특색
-     * @return "이름: 설명"을 이은 문장
-     */
-    private String traitText(List<EquipmentTrait> traits) {
-        return traits.stream().map(t -> t.title() + ": " + t.description()).collect(Collectors.joining(". "));
+                        EquipmentTrait.describe(h.traits()), nullSafe(h.getDescription()));
     }
 
     /**

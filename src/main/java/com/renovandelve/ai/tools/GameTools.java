@@ -1,5 +1,6 @@
 package com.renovandelve.ai.tools;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.consumableentity.ConsumableEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
@@ -45,8 +46,9 @@ public class GameTools {
         // 검색을 했을때 값이 있다면
         if (find.isPresent()) {
             HelmetEntity helmet = find.get();
-            return "투구명 : %s\n투구종류 : %s\n추가 체력 : %d\n설명 : %s\n스타팅 포인트 비용 : %d"
-                    .formatted(helmet.getName(), helmet.getType(), helmet.getHpBonus(), helmet.getDescription(), helmet.getScoreCost());
+            return "투구명 : %s\n투구종류 : %s\n추가 체력 : %d\n특성 : %s\n설명 : %s\n스타팅 포인트 비용 : %d"
+                    .formatted(helmet.getName(), helmet.getType(), helmet.getHpBonus(),
+                            EquipmentTrait.describe(helmet.traits()), helmet.getDescription(), helmet.getScoreCost());
         }
         // 없을 경우 투구 카테고리에서 전체 검색으로 이름 한번더 검색
         return notFoundWithData("투구", name, helmetRepository.findAll(), HelmetEntity::getName);
@@ -65,8 +67,9 @@ public class GameTools {
                 name, armorRepository.findByNameContains(name), armorRepository.findAll(), ArmorEntity::getName);
         if (find.isPresent()) {
             ArmorEntity armor = find.get();
-            return "갑옷명 : %s\n갑옷종류 : %s\n추가 방어력 : %d\n설명 : %s\n스타팅 포인트 비용 : %d"
-                    .formatted(armor.getName(), armor.getType(), armor.getDefBonus(), armor.getDescription(), armor.getScoreCost());
+            return "갑옷명 : %s\n갑옷종류 : %s\n추가 방어력 : %d\n특성 : %s\n설명 : %s\n스타팅 포인트 비용 : %d"
+                    .formatted(armor.getName(), armor.getType(), armor.getDefBonus(),
+                            EquipmentTrait.describe(armor.traits()), armor.getDescription(), armor.getScoreCost());
         }
         return notFoundWithData("갑옷", name, armorRepository.findAll(), ArmorEntity::getName);
     }
@@ -84,8 +87,9 @@ public class GameTools {
                 findBestMatch(name, weaponRepository.findByNameContains(name), weaponRepository.findAll(), WeaponEntity::getName);
         if (find.isPresent()) {
             WeaponEntity weapon = find.get();
-            return "무기명 : %s\n무기종류 : %s\n추가 공격력 : %d\n설명 : %s\n스타팅 포인트 비용 : %d"
-                    .formatted(weapon.getName(), weapon.getType(), weapon.getAtkBonus(), weapon.getDescription(), weapon.getScoreCost());
+            return "무기명 : %s\n무기종류 : %s\n추가 공격력 : %d\n특성 : %s\n설명 : %s\n스타팅 포인트 비용 : %d"
+                    .formatted(weapon.getName(), weapon.getType(), weapon.getAtkBonus(),
+                            EquipmentTrait.describe(weapon.traits()), weapon.getDescription(), weapon.getScoreCost());
         }
 
         return notFoundWithData("무기", name, weaponRepository.findAll(), WeaponEntity::getName);
@@ -142,8 +146,9 @@ public class GameTools {
         List<HelmetEntity> helmets = helmetRepository.findAll();
         if (helmets.isEmpty()) return "등록된 투구가 없습니다.";
         return helmets.stream()
-                .map(h -> "투구명: %s | 종류: %s | 추가 체력: %d | 비용: %d"
-                        .formatted(h.getName(), h.getType(), h.getHpBonus(), h.getScoreCost()))
+                .map(h -> "투구명: %s | 종류: %s | 추가 체력: %d | 특성: %s | 비용: %d"
+                        .formatted(h.getName(), h.getType(), h.getHpBonus(),
+                                EquipmentTrait.describe(h.traits()), h.getScoreCost()))
                 .collect(Collectors.joining("\n"));
     }
 
@@ -157,8 +162,9 @@ public class GameTools {
         List<ArmorEntity> armors = armorRepository.findAll();
         if (armors.isEmpty()) return "등록된 갑옷이 없습니다.";
         return armors.stream()
-                .map(a -> "갑옷명: %s | 종류: %s | 추가 방어력: %d | 비용: %d"
-                        .formatted(a.getName(), a.getType(), a.getDefBonus(), a.getScoreCost()))
+                .map(a -> "갑옷명: %s | 종류: %s | 추가 방어력: %d | 특성: %s | 비용: %d"
+                        .formatted(a.getName(), a.getType(), a.getDefBonus(),
+                                EquipmentTrait.describe(a.traits()), a.getScoreCost()))
                 .collect(Collectors.joining("\n"));
     }
 
@@ -172,8 +178,9 @@ public class GameTools {
         List<WeaponEntity> weapons = weaponRepository.findAll();
         if (weapons.isEmpty()) return "등록된 무기가 없습니다.";
         return weapons.stream()
-                .map(w -> "무기명: %s | 종류: %s | 추가 공격력: %d | 비용: %d"
-                        .formatted(w.getName(), w.getType(), w.getAtkBonus(), w.getScoreCost()))
+                .map(w -> "무기명: %s | 종류: %s | 추가 공격력: %d | 특성: %s | 비용: %d"
+                        .formatted(w.getName(), w.getType(), w.getAtkBonus(),
+                                EquipmentTrait.describe(w.traits()), w.getScoreCost()))
                 .collect(Collectors.joining("\n"));
     }
 
