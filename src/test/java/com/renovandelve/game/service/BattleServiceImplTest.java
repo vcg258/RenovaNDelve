@@ -285,8 +285,9 @@ class BattleServiceImplTest {
         battleService.applyPlayerAttack(skill(1.0, 1), 20, 0.0, 1.0, 1.0, 0, SkillSynergies.NONE,
                 wield(Type.BLUNT, null), List.of(target), new ArrayList<>());
 
-        // 방어 10의 30%를 무시 -> 방어 7, 피해 13
-        assertThat(target.getCurrentHp()).isEqualTo(87);
+        // 공격 20 - 남은 방어력
+        int damage = 20 - (int) Math.round(10 * (1 - EquipmentTrait.CRUSH.value()));
+        assertThat(target.getCurrentHp()).isEqualTo(100 - damage);
     }
 
     @Test

@@ -131,12 +131,13 @@ class EquipmentEffectsTest {
     }
 
     @Test
-    @DisplayName("가면: HP가 30% 이하일 때만 공격력이 오른다")
+    @DisplayName("가면: HP가 정해진 비율 이하일 때만 공격력이 오른다")
     void maskFrenzy() {
         EquipmentEffects mask = helmet(com.renovandelve.catalog.domain.helmetentity.Type.MASK, 0);
 
-        assertThat(mask.attackMultiplier(31, 100)).isEqualTo(1.0);
-        assertThat(mask.attackMultiplier(30, 100)).isEqualTo(1 + EquipmentTrait.FRENZY.value(), within(EPS));
+        int threshold = (int) Math.round(100 * EquipmentTrait.FRENZY_HP_RATIO);
+        assertThat(mask.attackMultiplier(threshold + 1, 100)).isEqualTo(1.0);
+        assertThat(mask.attackMultiplier(threshold, 100)).isEqualTo(1 + EquipmentTrait.FRENZY.value(), within(EPS));
     }
 
     @Test
