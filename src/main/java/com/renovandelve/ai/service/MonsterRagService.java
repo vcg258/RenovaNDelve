@@ -323,7 +323,7 @@ public class MonsterRagService {
     }
 
     /**
-     * 게임이 끝났을 경우 지금까지한 스테이지의 내용 요약 TODO 게임엔진쪽 결과창 로직에 넣을거임
+     * 게임이 끝났을 경우 지금까지한 스테이지의 내용 요약
      * @param conversationId 사용자 아이디
      * @return 히스토리 요약 내용
      */
@@ -424,7 +424,7 @@ public class MonsterRagService {
                 );
         return MultiQueryExpander.builder()
                 .chatClientBuilder(builder)
-                .numberOfQueries(2) // 유사 질문 2개 TODO 필요할경우 더 늘림
+                .numberOfQueries(2) // 유사 질문 2개
                 .build();
     }
 

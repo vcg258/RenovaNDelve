@@ -317,7 +317,7 @@ COMMENT ON COLUMN GAME_SKILL_SLOT.game_state_id IS '게임 세션 ID 참조';
 COMMENT ON COLUMN GAME_SKILL_SLOT.skill_id IS '기술 ID 참조';
 COMMENT ON COLUMN GAME_SKILL_SLOT.slot_index IS '슬롯 순번 (0~7)';
 COMMENT ON COLUMN GAME_SKILL_SLOT.cool_time IS '잔여 쿨타임 (0 이상)';
-CREATE INDEX idx_game_skill_slot_game_state_game_state_id ON game_skill_slot (game_state_id); -- TODO
+CREATE INDEX idx_game_skill_slot_game_state_game_state_id ON game_skill_slot (game_state_id);
 CREATE INDEX idx_game_skill_slot_skill_skill_id ON game_skill_slot (skill_id);
 
 
@@ -384,7 +384,7 @@ COMMENT ON COLUMN RANKING.difficulty IS '난이도 (NORMAL/HARD/HELL, EASY 제�
 COMMENT ON COLUMN RANKING.best_score IS '해당 난이도 최고 점수 (배율 적용 후)';
 COMMENT ON COLUMN RANKING.clear_time IS '클리어 시간 초 단위 (클리어 실패 시 NULL)';
 COMMENT ON COLUMN RANKING.achieved_at IS '기록 달성 일시';
-CREATE INDEX idx_ranking_member_member_id ON ranking (member_id); -- TODO
+CREATE INDEX idx_ranking_member_member_id ON ranking (member_id);
 CREATE INDEX idx_ranking_game_state_game_state_id ON ranking (game_state_id);
 
 
