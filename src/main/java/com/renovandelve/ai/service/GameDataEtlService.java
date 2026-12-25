@@ -1,5 +1,6 @@
 package com.renovandelve.ai.service;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.MonsterEntity;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.consumableentity.ConsumableEntity;
@@ -30,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * RDB -> VectorStore 증분 ETL 파이프라인.
@@ -243,8 +245,10 @@ public class GameDataEtlService {
         return """
                 [무기] %s
                 종류: %s / 추가 공격력: %d / 스타팅 포인트 비용: %d
+                특성: %s
                 설명: %s
-                """.formatted(w.getName(), w.getType(), w.getAtkBonus(), w.getScoreCost(), nullSafe(w.getDescription()));
+                """.formatted(w.getName(), w.getType(), w.getAtkBonus(), w.getScoreCost(),
+                        traitText(w.traits()), nullSafe(w.getDescription()));
     }
 
     /**
@@ -257,8 +261,10 @@ public class GameDataEtlService {
         return """
                 [갑옷] %s
                 종류: %s / 추가 방어력: %d / 스타팅 포인트 비용: %d
+                특성: %s
                 설명: %s
-                """.formatted(a.getName(), a.getType(), a.getDefBonus(), a.getScoreCost(), nullSafe(a.getDescription()));
+                """.formatted(a.getName(), a.getType(), a.getDefBonus(), a.getScoreCost(),
+                        traitText(a.traits()), nullSafe(a.getDescription()));
     }
 
     /**
@@ -271,8 +277,20 @@ public class GameDataEtlService {
         return """
                 [투구] %s
                 종류: %s / 추가 체력: %d / 스타팅 포인트 비용: %d
+                특성: %s
                 설명: %s
-                """.formatted(h.getName(), h.getType(), h.getHpBonus(), h.getScoreCost(), nullSafe(h.getDescription()));
+                """.formatted(h.getName(), h.getType(), h.getHpBonus(), h.getScoreCost(),
+                        traitText(h.traits()), nullSafe(h.getDescription()));
+    }
+
+    /**
+     * 장비의 특색을 임베딩할 한 줄로 만든다.
+     *
+     * @param traits 특색
+     * @return "이름: 설명"을 이은 문장
+     */
+    private String traitText(List<EquipmentTrait> traits) {
+        return traits.stream().map(t -> t.title() + ": " + t.description()).collect(Collectors.joining(". "));
     }
 
     /**

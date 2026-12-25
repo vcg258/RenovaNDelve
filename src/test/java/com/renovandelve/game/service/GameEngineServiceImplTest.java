@@ -12,6 +12,12 @@ import com.renovandelve.catalog.service.MonsterService;
 import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import com.renovandelve.game.dto.request.SkillDiscardRequest;
+import com.renovandelve.catalog.domain.EquipmentTrait;
+import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
+import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
+import com.renovandelve.catalog.domain.weaponentity.Type;
+import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
+import com.renovandelve.game.domain.GameEquipmentEntity;
 import com.renovandelve.game.domain.GameCharacterEntity;
 import com.renovandelve.game.domain.GameSkillSlotEntity;
 import com.renovandelve.catalog.domain.relicentity.RelicEntity;
@@ -657,14 +663,14 @@ class GameEngineServiceImplTest {
         battleGame("BATTLE", 2, 0, 1);
 
         assertThatThrownBy(() -> engine.passTurn(member)).isInstanceOf(BusinessException.class);
-        verify(battleService, never()).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        verify(battleService, never()).monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any());
     }
 
     @Test
     @DisplayName("모든 스킬이 쿨타임이면 숨 고르기로 턴을 넘기고, 적은 방어 없이 공격한다")
     void passEndsTheTurnWhenEverySkillIsCooling() {
         GameStateEntity gameState = battleGame("BATTLE", 2, 3);
-        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any())).thenReturn(7);
+        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any())).thenReturn(7);
 
         TurnResultDTO result = engine.passTurn(member);
 
@@ -672,7 +678,7 @@ class GameEngineServiceImplTest {
         assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(43);
         // 쿨타임을 두 턴 진행시킨다 (방어 태세는 한 턴)
         verify(battleService).tickCooldowns(any(), eq(2));
-        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), eq(1.0), any());
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), eq(1.0), any());
     }
 
     @Test
@@ -688,7 +694,7 @@ class GameEngineServiceImplTest {
     @DisplayName("달아나면 적이 한 번 공격하고, 보상 없이 탐험 단계로 돌아가며, 그 사실이 대화 기록에 남는다")
     void fleeEndsBattleWithoutReward() {
         GameStateEntity gameState = battleGame("ELITE", 2, 1);
-        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any())).thenReturn(10);
+        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any())).thenReturn(10);
 
         TurnResultDTO result = engine.flee(member);
 
@@ -706,7 +712,7 @@ class GameEngineServiceImplTest {
     @DisplayName("달아나다 쓰러지면 패배다")
     void fleeingCanBeFatal() {
         battleGame("BATTLE", 0);
-        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any())).thenReturn(999);
+        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any())).thenReturn(999);
 
         TurnResultDTO result = engine.flee(member);
 
@@ -816,7 +822,7 @@ class GameEngineServiceImplTest {
     void fleeingFromWraithCountsAnEscape() {
         battleGame("WRAITH", 1);
         session.setWraithId(99L);
-        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any())).thenReturn(5);
+        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any())).thenReturn(5);
         when(wraithService.escape(99L)).thenReturn(false);
 
         TurnResultDTO result = engine.flee(member);
@@ -831,7 +837,7 @@ class GameEngineServiceImplTest {
     @DisplayName("쓰러지면 쓰러뜨린 적과 최근 선택 3줄을 담아 망령을 남긴다")
     void defeatLeavesAWraith() {
         GameStateEntity gameState = battleGame("BATTLE", 0);
-        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any())).thenReturn(999);
+        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any())).thenReturn(999);
         when(chatMemory.get(CONVERSATION_ID)).thenReturn(List.of(
                 new UserMessage("[플레이어의 선택] 첫째"),
                 new UserMessage("서사 요청"),
@@ -848,7 +854,7 @@ class GameEngineServiceImplTest {
     @DisplayName("망령 기록이 실패해도 원정은 정상적으로 끝난다")
     void wraithFailureDoesNotBlockGameOver() {
         battleGame("BATTLE", 0);
-        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any())).thenReturn(999);
+        when(battleService.monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any())).thenReturn(999);
         when(wraithService.recordDeath(any(), any(), any())).thenThrow(new RuntimeException("DB down"));
 
         TurnResultDTO result = engine.flee(member);
@@ -1110,7 +1116,7 @@ class GameEngineServiceImplTest {
         session.setMonsters(new ArrayList<>(List.of(foe)));
         // 공격 대신 피해 100을 그대로 준다
         Mockito.doAnswer(inv -> { foe.damage(100); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any());
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
 
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
@@ -1137,7 +1143,7 @@ class GameEngineServiceImplTest {
         engine.guard(member);
 
         verify(battleService).reflectGuardedAttacks(any(), anyInt(), anyInt(), eq(FactionForm.SERAPH_REFLECT_RATIO), any());
-        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any());
     }
 
     @Test
@@ -1159,7 +1165,7 @@ class GameEngineServiceImplTest {
         TurnResultDTO result = engine.guard(member);
 
         assertThat(result.result()).isEqualTo("WIN");
-        verify(battleService, never()).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        verify(battleService, never()).monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any());
     }
 
     @Test
@@ -1172,7 +1178,7 @@ class GameEngineServiceImplTest {
         assertThat(result.result()).isEqualTo("CONTINUE");
         assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(47); // 50 - 3
         assertThat(result.log()).anyMatch(line -> line.contains("피의 대가"));
-        verify(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any());
+        verify(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
     }
 
     @Test
@@ -1206,7 +1212,7 @@ class GameEngineServiceImplTest {
         session.getMonsters().add(second);
         SessionMonster first = session.getMonsters().get(0);
         Mockito.doAnswer(inv -> { first.setCurrentHp(0); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any());
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
         return first;
     }
 
@@ -1222,7 +1228,7 @@ class GameEngineServiceImplTest {
         assertThat(result.result()).isEqualTo("CONTINUE");
         assertThat(result.log()).anyMatch(line -> line.contains("각성"));
         assertThat(session.isExtraActionUsed()).isTrue();
-        verify(battleService, never()).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        verify(battleService, never()).monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any());
         verify(battleService, never()).rollIntents(any());
     }
 
@@ -1235,7 +1241,7 @@ class GameEngineServiceImplTest {
 
         engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
-        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any());
         assertThat(session.isExtraActionUsed()).isFalse(); // 기회는 남는다
     }
 
@@ -1249,7 +1255,7 @@ class GameEngineServiceImplTest {
 
         engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
-        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any());
         assertThat(session.isExtraActionUsed()).isTrue(); // 반격을 받아도 이 전투에서는 다시 열리지 않는다
     }
 
@@ -1275,7 +1281,7 @@ class GameEngineServiceImplTest {
 
         engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
-        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), anyDouble(), any());
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), anyDouble(), any());
     }
 
     /* ==================== 특수 노드 ==================== */
@@ -1531,5 +1537,95 @@ class GameEngineServiceImplTest {
         session.setChoices(new ArrayList<>(List.of(choice("HUMAN", "NOTHING"))));
 
         assertThat(engine.getView(member).node().encounter().text()).isEqualTo(SpecialNode.ALTAR.scene());
+    }
+
+    /* ==================== 장비 특성 ==================== */
+
+    /** 전투 중인 게임에 장비를 입힌다 */
+    private GameStateEntity gearBattle(WeaponEntity weapon, ArmorEntity armor, HelmetEntity helmet) {
+        GameStateEntity gameState = battleGame("BATTLE", 0);
+        ReflectionTestUtils.setField(gameState, "gameEquipment",
+                GameEquipmentEntity.builder().weapon(weapon).armor(armor).helmet(helmet).build());
+        return gameState;
+    }
+
+    /** 스킬이 첫 번째 적에게 피해를 주게 한다 */
+    private void hitFirst(int damage) {
+        SessionMonster first = session.getMonsters().get(0);
+        Mockito.doAnswer(inv -> { first.damage(damage); return null; })
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("정화의 대검: 적을 쓰러뜨리면 HP를 회복한다")
+    void purgeHealsOnKill() {
+        GameStateEntity gameState = gearBattle(WeaponEntity.builder().type(Type.SWORD)
+                .specialEffect(EquipmentTrait.PURGE.code()).build(), null, null);
+        gameState.getGameCharacter().get(0).takeDamage(20); // 30/50
+        killOnHit();
+
+        TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isGreaterThan(30);
+        assertThat(result.log()).anyMatch(line -> line.contains(EquipmentTrait.PURGE.title()));
+    }
+
+    @Test
+    @DisplayName("심연의 철퇴: 단일 공격 피해의 일부가 다른 적에게 번진다")
+    void aftershockSpreads() {
+        gearBattle(WeaponEntity.builder().type(Type.BLUNT).specialEffect(EquipmentTrait.AFTERSHOCK.code()).build(), null, null);
+        hitFirst(10);
+
+        engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        verify(battleService).applyAftershock(any(), any(), eq(10), eq(EquipmentTrait.AFTERSHOCK.value()), any());
+    }
+
+    @Test
+    @DisplayName("천옷: 방어 태세에서 쿨타임이 한 턴 더 줄어든다")
+    void clothFocusTicksOnGuard() {
+        gearBattle(null, ArmorEntity.builder().type(com.renovandelve.catalog.domain.armorentity.Type.CLOTH).build(), null);
+
+        engine.guard(member);
+
+        verify(battleService).tickCooldowns(any(), eq(1));
+    }
+
+    @Test
+    @DisplayName("천상의 판금 갑옷: 방어 태세를 취하면 HP를 회복한다")
+    void veilHealsOnGuard() {
+        GameStateEntity gameState = gearBattle(null, ArmorEntity.builder()
+                .type(com.renovandelve.catalog.domain.armorentity.Type.METAL).specialEffect(EquipmentTrait.VEIL.code()).build(), null);
+        gameState.getGameCharacter().get(0).takeDamage(20);
+
+        engine.guard(member);
+
+        assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isGreaterThan(30);
+    }
+
+    @Test
+    @DisplayName("철모: 전투 첫 턴에만 받는 피해 배율이 낮고, 턴이 지나면 돌아온다")
+    void braceOnlyOnFirstTurn() {
+        gearBattle(null, null, HelmetEntity.builder().type(com.renovandelve.catalog.domain.helmetentity.Type.METAL).build());
+
+        engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+        engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), eq(1 - EquipmentTrait.BRACE.value()), any());
+        verify(battleService).monsterAttackDamage(any(), anyInt(), anyInt(), any(), eq(1.0), any());
+    }
+
+    @Test
+    @DisplayName("두건: 전투에서 이기면 HP를 회복한다")
+    void hoodHealsOnVictory() {
+        GameStateEntity gameState = gearBattle(null, null,
+                HelmetEntity.builder().type(com.renovandelve.catalog.domain.helmetentity.Type.CLOTH).build());
+        gameState.getGameCharacter().get(0).takeDamage(20);
+        when(battleService.isAllMonsterDead(any())).thenReturn(true);
+
+        TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
+
+        assertThat(result.result()).isEqualTo("WIN");
+        assertThat(result.log()).anyMatch(line -> line.contains(EquipmentTrait.MEDITATION.title()));
     }
 }

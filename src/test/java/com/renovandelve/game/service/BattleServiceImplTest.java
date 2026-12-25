@@ -1,5 +1,11 @@
 package com.renovandelve.game.service;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
+import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
+import com.renovandelve.catalog.domain.weaponentity.Type;
+import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
+import com.renovandelve.game.domain.GameEquipmentEntity;
+import com.renovandelve.game.engine.EquipmentEffects;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.catalog.domain.skillentity.Target;
 import com.renovandelve.game.engine.MonsterIntent;
@@ -13,6 +19,7 @@ import java.util.List;
 import com.renovandelve.game.engine.SkillSynergies;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * 전투 계산 단위 테스트.
@@ -95,7 +102,7 @@ class BattleServiceImplTest {
         SessionMonster guard = monster(50, 20, 0, (short) 0);
         guard.setIntent(BattleServiceImpl.INTENT_GUARD);
 
-        int damage = battleService.monsterAttackDamage(List.of(attacker, heavy, guard), 5, 0, 1.0, new ArrayList<>());
+        int damage = battleService.monsterAttackDamage(List.of(attacker, heavy, guard), 5, 0, EquipmentEffects.NONE, 1.0, new ArrayList<>());
 
         // 일반 20-5=15, 강공 32-5=27, 방어 0
         assertThat(damage).isEqualTo(42);
@@ -107,8 +114,8 @@ class BattleServiceImplTest {
         SessionMonster heavy = monster(50, 50, 0, (short) 2);
         heavy.setIntent(BattleServiceImpl.INTENT_HEAVY);
 
-        int normal = battleService.monsterAttackDamage(List.of(heavy), 0, 0, 1.0, new ArrayList<>());
-        int guarded = battleService.monsterAttackDamage(List.of(heavy), 0, 0, 0.4, new ArrayList<>());
+        int normal = battleService.monsterAttackDamage(List.of(heavy), 0, 0, EquipmentEffects.NONE, 1.0, new ArrayList<>());
+        int guarded = battleService.monsterAttackDamage(List.of(heavy), 0, 0, EquipmentEffects.NONE, 0.4, new ArrayList<>());
 
         assertThat(normal).isEqualTo(80);
         assertThat(guarded).isEqualTo(32);
@@ -119,7 +126,7 @@ class BattleServiceImplTest {
     void incomingDamageFloor() {
         SessionMonster attacker = monster(50, 40, 0, (short) 0);
 
-        int damage = battleService.monsterAttackDamage(List.of(attacker), 999, 10, 1.0, new ArrayList<>());
+        int damage = battleService.monsterAttackDamage(List.of(attacker), 999, 10, EquipmentEffects.NONE, 1.0, new ArrayList<>());
 
         assertThat(damage).isEqualTo(6); // ceil(40 x 0.15)
     }
@@ -130,7 +137,7 @@ class BattleServiceImplTest {
         SessionMonster stunned = monster(50, 20, 0, (short) 0);
         stunned.getBuffs().put(BattleServiceImpl.BUFF_STUN, 2);
 
-        int damage = battleService.monsterAttackDamage(List.of(stunned), 0, 0, 1.0, new ArrayList<>());
+        int damage = battleService.monsterAttackDamage(List.of(stunned), 0, 0, EquipmentEffects.NONE, 1.0, new ArrayList<>());
 
         assertThat(damage).isZero();
         assertThat(stunned.getBuffs()).containsEntry(BattleServiceImpl.BUFF_STUN, 1);
@@ -200,8 +207,8 @@ class BattleServiceImplTest {
         heavy.setIntent(BattleServiceImpl.INTENT_HEAVY);
         SessionMonster normal = monster(200, 10, 0, (short) 0);
 
-        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, 0, synergies, List.of(heavy), new ArrayList<>());
-        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, 0, synergies, List.of(normal), new ArrayList<>());
+        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, 0, synergies, EquipmentEffects.NONE, List.of(heavy), new ArrayList<>());
+        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, 0, synergies, EquipmentEffects.NONE, List.of(normal), new ArrayList<>());
 
         assertThat(heavy.getCurrentHp()).isEqualTo(200 - 50);
         assertThat(normal.getCurrentHp()).isEqualTo(200 - 40);
@@ -215,7 +222,7 @@ class BattleServiceImplTest {
 
         battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, 0, List.of(a), new ArrayList<>());
         battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, 0,
-                SkillSynergies.NONE, List.of(b), new ArrayList<>());
+                SkillSynergies.NONE, EquipmentEffects.NONE, List.of(b), new ArrayList<>());
 
         assertThat(b.getCurrentHp()).isEqualTo(a.getCurrentHp());
     }
@@ -262,5 +269,81 @@ class BattleServiceImplTest {
         assertThat(stunned.getBuffs()).containsEntry(BattleServiceImpl.BUFF_STUN, 1); // 기절은 공격 단계에서 줄어든다
         assertThat(total).isEqualTo(25);
         assertThat(log).hasSize(2);
+    }
+
+    /** 무기 하나를 든 장비 효과 */
+    private static EquipmentEffects wield(Type type, EquipmentTrait unique) {
+        return EquipmentEffects.of(GameEquipmentEntity.builder().weapon(WeaponEntity.builder().type(type)
+                .specialEffect(unique == null ? 0 : unique.code()).build()).build());
+    }
+
+    @Test
+    @DisplayName("둔기: 적 방어력의 일부를 무시한다")
+    void bluntIgnoresDefense() {
+        SessionMonster target = monster(100, 10, 10, (short) 0);
+
+        battleService.applyPlayerAttack(skill(1.0, 1), 20, 0.0, 1.0, 1.0, 0, SkillSynergies.NONE,
+                wield(Type.BLUNT, null), List.of(target), new ArrayList<>());
+
+        // 방어 10의 30%를 무시 -> 방어 7, 피해 13
+        assertThat(target.getCurrentHp()).isEqualTo(87);
+    }
+
+    @Test
+    @DisplayName("멸망의 지팡이: 상태이상이 걸린 적에게만 피해가 늘어난다")
+    void ruinHurtsTheAfflicted() {
+        SessionMonster clean = monster(100, 10, 0, (short) 0);
+        SessionMonster burning = monster(100, 10, 0, (short) 0);
+        burning.getBuffs().put(BattleServiceImpl.BUFF_BURN, 1);
+
+        battleService.applyPlayerAttack(skill(1.0, 1), 20, 0.0, 1.0, 1.0, 0, SkillSynergies.NONE,
+                wield(Type.STAFF, EquipmentTrait.RUIN), List.of(clean, burning), new ArrayList<>());
+
+        assertThat(clean.getCurrentHp()).isEqualTo(80);
+        assertThat(burning.getCurrentHp()).isEqualTo(100 - (int) (20 * (1 + EquipmentTrait.RUIN.value())));
+    }
+
+    @Test
+    @DisplayName("심연의 철퇴의 여진은 맞지 않은 살아 있는 적에게만 번진다")
+    void aftershockHitsOnlyOthers() {
+        SessionMonster hit = monster(100, 10, 0, (short) 0);
+        SessionMonster other = monster(100, 10, 50, (short) 0);
+        SessionMonster dead = monster(100, 10, 0, (short) 0);
+        dead.setCurrentHp(0);
+        List<String> log = new ArrayList<>();
+
+        battleService.applyAftershock(List.of(hit), List.of(hit, other, dead), 40, 0.25, log);
+
+        assertThat(hit.getCurrentHp()).isEqualTo(100);
+        assertThat(other.getCurrentHp()).isEqualTo(90);
+        assertThat(dead.getCurrentHp()).isZero();
+        assertThat(log).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("판금: 강공 피해만 줄고 보통 공격은 그대로다")
+    void plateSoftensHeavyBlows() {
+        EquipmentEffects plate = EquipmentEffects.of(GameEquipmentEntity.builder().armor(ArmorEntity.builder()
+                .type(com.renovandelve.catalog.domain.armorentity.Type.METAL).build()).build());
+        SessionMonster normal = monster(100, 100, 0, (short) 0);
+        SessionMonster heavy = monster(100, 100, 0, (short) 0);
+        heavy.setIntent(BattleServiceImpl.INTENT_HEAVY);
+
+        assertThat(battleService.monsterAttackDamage(List.of(normal), 0, 0, plate, 1.0, new ArrayList<>())).isEqualTo(100);
+        assertThat(battleService.monsterAttackDamage(List.of(heavy), 0, 0, plate, 1.0, new ArrayList<>()))
+                .isEqualTo((int) Math.round(160 * (1 - EquipmentTrait.CUSHION.value())));
+    }
+
+    @Test
+    @DisplayName("가죽 갑옷: 공격마다 정해진 확률로 피한다")
+    void leatherEvades() {
+        EquipmentEffects leather = EquipmentEffects.of(GameEquipmentEntity.builder().armor(ArmorEntity.builder()
+                .type(com.renovandelve.catalog.domain.armorentity.Type.LEATHER).build()).build());
+        int evaded = 0, tries = 20_000;
+        for (int i = 0; i < tries; i++) {
+            if (battleService.monsterAttackDamage(List.of(monster(100, 10, 0, (short) 0)), 0, 0, leather, 1.0,
+                    new ArrayList<>()) == 0) evaded++;
+        }
+        assertThat((double) evaded / tries).isCloseTo(EquipmentTrait.EVASION.value(), within(0.02));
     }
 }

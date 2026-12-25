@@ -1,5 +1,6 @@
 package com.renovandelve.game.mapper;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.mapper.CatalogMapper;
 import com.renovandelve.game.domain.ChronicleChapterEntity;
 import com.renovandelve.game.domain.GameCharacterEntity;
@@ -124,11 +125,13 @@ public interface GameMapper {
      * 세션의 진열품을 화면용으로 옮긴다.
      *
      * @param item         진열품
-     * @param currentBonus 지금 착용 중인 같은 부위 장비의 보너스 (장비가 아니면 null)
+     * @param currentBonus  지금 착용 중인 같은 부위 장비의 보너스 (장비가 아니면 null)
+     * @param currentTraits 지금 착용 중인 같은 부위 장비의 특색 (장비가 아니면 null)
      * @return 화면용 진열품
      */
     @Mapping(target = "currentBonus", source = "currentBonus")
-    ShopItemDTO toShopItemDTO(ShopStockItem item, Integer currentBonus);
+    @Mapping(target = "currentTraits", source = "currentTraits")
+    ShopItemDTO toShopItemDTO(ShopStockItem item, Integer currentBonus, List<EquipmentTrait> currentTraits);
 
     /**
      * 모험 기록 한 줄. 진행 중이면 결과는 PLAYING, 끝난 시각은 비운다.

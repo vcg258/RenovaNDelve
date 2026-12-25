@@ -2,6 +2,7 @@ package com.renovandelve.catalog.domain.weaponentity;
 
 import com.renovandelve.collection.domain.CollectionWeaponEntity;
 import com.renovandelve.game.domain.GameEquipmentEntity;
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.Rarity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -33,7 +34,7 @@ public class WeaponEntity {
     private int atkBonus = 0; // 추가 공격력 (단검 : 데미지 - , 둔기 : 데미지 +)
 
     @PositiveOrZero
-    private short specialEffect; // 무기 특수 효과
+    private short specialEffect; // 고유 효과 번호 (EquipmentTrait.code, 없으면 0)
 
     @PositiveOrZero
     @Builder.Default
@@ -57,4 +58,19 @@ public class WeaponEntity {
     @ToString.Exclude
     @OneToMany(mappedBy = "weapon")
     private List<CollectionWeaponEntity> collectionWeapon;
+
+    /**
+     * 이 무기의 특색. 종류마다 특성이 하나 있고, 영웅 장비는 고유 효과(special_effect)가 더 붙는다.
+     *
+     * @return 특색 목록 (종류 특성, 고유 효과 순)
+     */
+    public List<EquipmentTrait> traits() {
+        EquipmentTrait typeTrait = type == null ? null : switch (type) {
+            case SWORD -> EquipmentTrait.FLOW;
+            case DAGGER -> EquipmentTrait.VITAL;
+            case BLUNT -> EquipmentTrait.CRUSH;
+            case STAFF -> EquipmentTrait.AMPLIFY;
+        };
+        return EquipmentTrait.listOf(typeTrait, specialEffect);
+    }
 }

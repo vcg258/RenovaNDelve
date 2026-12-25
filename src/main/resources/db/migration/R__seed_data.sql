@@ -302,6 +302,18 @@ UPDATE skill SET rarity = 'RARE' WHERE name IN ('회전 베기', '화염구', '�
 UPDATE skill SET rarity = 'EPIC' WHERE name IN ('처형', '헬파이어') AND rarity <> 'EPIC';
 
 -- =========================================================
+-- 영웅 장비의 고유 효과 번호 (EquipmentTrait.code). 여기에 적지 않은 장비는 0(없음)
+-- 예전 special_effect 값은 읽는 곳이 없었으므로 여기서 다시 정한다
+-- =========================================================
+UPDATE weapon SET special_effect = CASE name WHEN '정화의 대검' THEN 1 WHEN '심연의 철퇴' THEN 2 WHEN '멸망의 지팡이' THEN 3 ELSE 0 END;
+UPDATE armor SET special_effect = CASE name WHEN '기사단 판금 갑옷' THEN 4 WHEN '천상의 판금 갑옷' THEN 5 ELSE 0 END;
+UPDATE helmet SET special_effect = CASE name WHEN '악마의 가면' THEN 6 WHEN '광륜의 투구' THEN 7 ELSE 0 END;
+-- 치명타 확률은 이제 특성으로 따로 보여 준다 (설명에 두 번 적지 않는다)
+UPDATE weapon SET description = '가볍고 날카롭다' WHERE name = '암살자의 단검' AND description <> '가볍고 날카롭다';
+UPDATE weapon SET description = '천상으로 향하던 순례자의 짧은 칼' WHERE name = '순례자의 단검' AND description <> '천상으로 향하던 순례자의 짧은 칼';
+UPDATE weapon SET description = '붉게 달아오른 칼날' WHERE name = '마계 군주의 단검' AND description <> '붉게 달아오른 칼날';
+
+-- =========================================================
 -- 몬스터 기본 스탯 (필드 강도 시스템: 스테이지 x 난이도)
 -- difficulty: 0=EASY, 1=NORMAL, 2=HARD, 3=HELL
 --

@@ -1,9 +1,12 @@
 package com.renovandelve.game.engine;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.Rarity;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.List;
 
 /**
  * 상점 재고 (Redis 저장).
@@ -22,4 +25,7 @@ public class ShopStockItem {
 
     /** 장비의 능력치 보너스 (무기: 공격, 갑옷: 방어, 투구: 최대 HP). 장비가 아니면 null */
     private Integer bonus;
+
+    /** 장비의 특색. 장비가 아니면 null */
+    private List<EquipmentTrait> traits;
 }

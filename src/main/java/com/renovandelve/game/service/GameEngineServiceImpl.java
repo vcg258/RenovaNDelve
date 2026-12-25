@@ -23,7 +23,8 @@ import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import com.renovandelve.catalog.domain.relicentity.RelicEntity;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.catalog.domain.skillentity.Target;
-import com.renovandelve.catalog.domain.weaponentity.Type;
+import com.renovandelve.catalog.domain.EquipmentTrait;
+import com.renovandelve.catalog.domain.consumableentity.Type;
 import com.renovandelve.catalog.dto.ConsumableDTO;
 import com.renovandelve.catalog.dto.MonsterDTO;
 import com.renovandelve.catalog.dto.RelicDTO;
@@ -50,6 +51,7 @@ import com.renovandelve.game.dto.response.TurnResultDTO;
 import com.renovandelve.game.mapper.GameMapper;
 import com.renovandelve.game.engine.Alignment;
 import com.renovandelve.game.engine.DemonContract;
+import com.renovandelve.game.engine.EquipmentEffects;
 import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.game.engine.KingdomState;
 import com.renovandelve.game.engine.EncounterChoice;
@@ -133,7 +135,6 @@ public class GameEngineServiceImpl implements GameEngineService {
     /** 스테이지당 노드 수. 마지막 노드가 보스 */
     public static final int NODES_PER_STAGE = 10;
     private static final double BASE_CRIT_CHANCE = 0.08;
-    private static final double DAGGER_CRIT_BONUS = 0.15;
     private static final double PLAYER_GUARD_MULTIPLIER = 0.4; // 방어 태세: 받는 피해 60% 감소
     private static final int PASS_COOLDOWN_TICKS = 2;          // 숨 고르기: 쿨타임이 줄어드는 턴 수
     private static final double BOSS_REST_HEAL_RATIO = 0.35;   // 모닥불 휴식 회복량 (최대 HP 비율)
@@ -285,7 +286,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             session.setStory(ai.story());
             session.setWraithId(null);
             session.setMonsters(monsters);
-            session.setExtraActionUsed(false); // 새 전투: 각성의 "한 번 더"가 다시 열린다
+            session.beginBattle(); // 각성, 연계, 첫 턴 판정을 새 전투에 맞춘다
             session.setChoices(new ArrayList<>());
             gameSessionService.save(session);
 
@@ -361,31 +362,46 @@ public class GameEngineServiceImpl implements GameEngineService {
         SkillEntity skill = slot.getSkill();
         RelicEffects effects = relicEffects(gameState);
         SkillSynergies synergies = skillSynergies(gameState);
+        EquipmentEffects equipment = EquipmentEffects.of(gameState.getGameEquipment());
         log.add("[%s] 사용!".formatted(skill.getName()));
 
         int attack = (int) Math.round((character.getAttack() + session.getTempAtkBonus())
-                * effects.getAttackMultiplier() * gameState.alignment().attackMultiplier());
+                * effects.getAttackMultiplier() * gameState.alignment().attackMultiplier()
+                * equipment.attackMultiplier(character.getCurrentHp(), character.getMaxHp()));
         int monsterHpBefore = totalMonsterHp(session);
-        double critChance = BASE_CRIT_CHANCE + effects.getCritBonus() + daggerCritBonus(gameState);
+        double critChance = BASE_CRIT_CHANCE + effects.getCritBonus() + equipment.critBonus();
 
         List<SessionMonster> targets = resolveTargets(session, skill, request.targetKeys());
         long aliveBefore = aliveCount(session);
 
+        // 검: 직전과 다른 스킬이면 더 세게 들어간다
+        double skillChange = equipment.skillChangeMultiplier(session.getLastSkillId(), skill.getSkillId());
+        if (skillChange > 1.0) log.add("%s! 흐름을 이어 더 깊이 벤다".formatted(EquipmentTrait.FLOW.title()));
+        session.setLastSkillId(skill.getSkillId());
+
         // 1) 플레이어 공격
         battleService.applyPlayerAttack(skill, attack, critChance,
-                effects.getSkillDamageMultiplier() * synergies.skillDamageMultiplier(skill),
+                effects.getSkillDamageMultiplier() * synergies.skillDamageMultiplier(skill) * skillChange,
                 effects.getBleedMultiplier() + synergies.getBleedMultiplierBonus(),
-                effects.getCritBleedStacks(), synergies, targets, log);
+                effects.getCritBleedStacks(), synergies, equipment, targets, log);
+        if (skill.getTarget() != Target.EnemyAll && equipment.aftershockRatio() > 0) {
+            battleService.applyAftershock(targets, session.getMonsters(), monsterHpBefore - totalMonsterHp(session),
+                    equipment.aftershockRatio(), log);
+        }
         lifesteal(gameState, character, monsterHpBefore - totalMonsterHp(session), log);
+        long aliveAfterHit = aliveCount(session);
+        healOnKill(gameState, character, equipment, aliveBefore - aliveAfterHit, log);
 
         if (battleService.isAllMonsterDead(session.getMonsters())) {
             return processVictory(gameState, session, character, effects, log);
         }
 
+        StatusEffect statusEffect = StatusEffect.ofCode(skill.getStatusEffect());
         // 2) 상태이상 부여 + 쿨타임 갱신 + 도트 피해
-        battleService.applyStatusEffect(skill, synergies.extraStacks(StatusEffect.ofCode(skill.getStatusEffect())), targets, log);
+        battleService.applyStatusEffect(skill, synergies.extraStacks(statusEffect) + equipment.extraStacks(statusEffect), targets, log);
         battleService.updateCoolTimes(slots, slot.getSlotId(), effects.getCooldownReduction());
         battleService.applyDotDamage(session.getMonsters(), log);
+        healOnKill(gameState, character, equipment, aliveAfterHit - aliveCount(session), log);
 
         if (battleService.isAllMonsterDead(session.getMonsters())) {
             return processVictory(gameState, session, character, effects, log);
@@ -453,6 +469,12 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         // 공격을 포기하는 대신: 받는 피해 감소 + 모든 스킬 쿨타임 1턴 진행
         battleService.updateCoolTimes(gameState.getGameSkillSlot(), null, effects.getCooldownReduction());
+        EquipmentEffects equipment = EquipmentEffects.of(gameState.getGameEquipment());
+        if (equipment.guardCooldownTicks() > 0) {
+            battleService.tickCooldowns(gameState.getGameSkillSlot(), equipment.guardCooldownTicks());
+            log.add("%s: 모든 스킬 쿨타임이 %d턴 더 줄었다".formatted(EquipmentTrait.FOCUS.title(), equipment.guardCooldownTicks()));
+        }
+        healByRatio(gameState, character, equipment.guardHealRatio(), EquipmentTrait.VEIL, log);
         battleService.applyDotDamage(session.getMonsters(), log);
 
         if (battleService.isAllMonsterDead(session.getMonsters())) {
@@ -1146,9 +1168,34 @@ public class GameEngineServiceImpl implements GameEngineService {
         log.add("마계의 낙인이 피를 들이킨다. HP %d 회복".formatted(healed));
     }
 
-    /** 회복량 계산. 서약 '옅은 피'가 걸려 있으면 모든 회복이 절반이 된다 */
+    /** 정화의 대검: 쓰러뜨린 적의 수만큼 회복한다 */
+    private void healOnKill(GameStateEntity gameState, GameCharacterEntity character, EquipmentEffects equipment,
+                            long kills, List<String> log) {
+        if (kills > 0) healByRatio(gameState, character, equipment.killHealRatio() * kills, EquipmentTrait.PURGE, log);
+    }
+
+    /**
+     * 장비 특색으로 최대 HP의 일부를 회복한다. 비율이 0이거나 HP가 가득 찼으면 아무 일도 없다.
+     *
+     * @param gameState 게임
+     * @param character 캐릭터
+     * @param ratio     최대 HP 비율
+     * @param trait     회복시키는 특색 (기록용)
+     * @param log       전투 기록
+     */
+    private void healByRatio(GameStateEntity gameState, GameCharacterEntity character, double ratio,
+                             EquipmentTrait trait, List<String> log) {
+        if (ratio <= 0 || character.getCurrentHp() >= character.getMaxHp()) return;
+        int healed = healing(gameState, Math.max(1, (int) Math.round(character.getMaxHp() * ratio)));
+        character.heal(healed);
+        log.add("%s: HP %d 회복".formatted(trait.title(), healed));
+    }
+
+    /** 회복량 계산. 서약 '옅은 피'는 모든 회복을 절반으로, 악마의 가면은 정해진 비율만큼 줄인다 */
     private int healing(GameStateEntity gameState, int amount) {
-        return pacts(gameState).contains(Pact.THIN_BLOOD) ? Math.max(1, amount / 2) : amount;
+        double multiplier = EquipmentEffects.of(gameState.getGameEquipment()).healingMultiplier();
+        int healed = pacts(gameState).contains(Pact.THIN_BLOOD) ? Math.max(1, amount / 2) : amount;
+        return multiplier == 1.0 ? healed : Math.max(1, (int) Math.round(healed * multiplier));
     }
 
     /** 재입고 비용: 횟수마다 오르고, 깊은 스테이지일수록 물가가 비싸다 */
@@ -1174,20 +1221,6 @@ public class GameEngineServiceImpl implements GameEngineService {
                 monster.getBuffs().merge(BattleServiceImpl.BUFF_STUN, 1, Integer::sum);
             }
         }
-    }
-
-    /**
-     * 단검을 들었으면 치명타 확률이 오른다.
-     *
-     * @param gameState 게임
-     * @return 추가 치명타 확률 (단검이 아니면 0)
-     */
-    private double daggerCritBonus(GameStateEntity gameState) {
-        GameEquipmentEntity equipment = gameState.getGameEquipment();
-        if (equipment != null && equipment.getWeapon() != null && equipment.getWeapon().getType() == Type.DAGGER) {
-            return DAGGER_CRIT_BONUS;
-        }
-        return 0.0;
     }
 
     /**
@@ -1423,9 +1456,13 @@ public class GameEngineServiceImpl implements GameEngineService {
         battleService.applyEnrage(session.getMonsters(), log);
 
         int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus();
+        EquipmentEffects equipment = EquipmentEffects.of(gameState.getGameEquipment());
+        double equipmentMultiplier = equipment.damageTakenMultiplier(aliveCount(session), session.getBattleTurns(),
+                character.getCurrentHp(), character.getMaxHp());
         int damage = battleService.monsterAttackDamage(session.getMonsters(), defense,
-                effects.getFlatDamageReduction(),
-                incomingMultiplier * gameState.alignment().damageTakenMultiplier(), log);
+                effects.getFlatDamageReduction(), equipment,
+                incomingMultiplier * gameState.alignment().damageTakenMultiplier() * equipmentMultiplier, log);
+        session.setBattleTurns(session.getBattleTurns() + 1);
         character.takeDamage(damage);
         stats(session).recordTurn();
         stats(session).recordDamageTaken(damage);
@@ -1452,9 +1489,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             log.add("불사조의 깃털이 타오르며 되살아났다! (HP 50% 회복)");
             return true;
         }
-        // 무기 종류 Type을 이미 import했으므로 이름이 같은 소모품 효과 Type은 경로를 붙여 쓴다
-        Optional<GameConsumableInventoryEntity> phoenix =
-                gameState.findConsumableByEffect(com.renovandelve.catalog.domain.consumableentity.Type.RESURRECTION);
+        Optional<GameConsumableInventoryEntity> phoenix = gameState.findConsumableByEffect(Type.RESURRECTION);
         if (phoenix.isPresent()) {
             gameState.consume(phoenix.get());
             character.revive();
@@ -1496,7 +1531,9 @@ public class GameEngineServiceImpl implements GameEngineService {
         }
         totalScore = (int) (totalScore * multiplier * Pact.scoreMultiplier(pacts(gameState)));
         Alignment alignment = gameState.alignment();
-        totalGold = (int) (totalGold * multiplier * effects.getGoldMultiplier() * alignment.goldMultiplier());
+        EquipmentEffects equipment = EquipmentEffects.of(gameState.getGameEquipment());
+        totalGold = (int) (totalGold * multiplier * effects.getGoldMultiplier() * alignment.goldMultiplier()
+                * equipment.goldMultiplier());
         // 고른 길은 경험치에도 걸린다 (v0.9.0: 위험한 길의 보상이 골드·점수뿐이라 실제 전투력으로 이어지지 않았다)
         totalExp = (int) Math.round(totalExp * path.rewardMultiplier());
         totalExp = (int) Math.round(totalExp * effects.getExpMultiplier());
@@ -1513,10 +1550,11 @@ public class GameEngineServiceImpl implements GameEngineService {
         int levelUps = character.gainExp(totalExp);
         log.add("승리! 점수 +%d, 골드 +%d, 경험치 +%d".formatted(totalScore, totalGold, totalExp));
         if (effects.getVictoryHeal() > 0) {
-            int healed = Math.min(effects.getVictoryHeal(), character.getMaxHp() - character.getCurrentHp());
-            character.heal(effects.getVictoryHeal());
+            int healed = Math.min(healing(gameState, effects.getVictoryHeal()), character.getMaxHp() - character.getCurrentHp());
+            character.heal(healed);
             if (healed > 0) log.add("유물의 가호로 HP %d 회복".formatted(healed));
         }
+        healByRatio(gameState, character, equipment.victoryHealRatio(), EquipmentTrait.MEDITATION, log);
         if (path.rewardNote() != null) {
             log.add(path.rewardNote()); // 고른 길이 보상에 반영됐음을 드러낸다
         }
@@ -2244,7 +2282,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setStory(story);
         session.setWraithId(wraith.getWraithId());
         session.setMonsters(monsters);
-        session.setExtraActionUsed(false); // 새 전투: 각성의 "한 번 더"가 다시 열린다
+        session.beginBattle(); // 각성, 연계, 첫 턴 판정을 새 전투에 맞춘다
         session.setChoices(new ArrayList<>());
         gameSessionService.save(session);
         log.info("망령 출현 gameStateId={} wraithId={} stage={} node={}",
@@ -2418,7 +2456,8 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (stock == null) return List.of();
         GameEquipmentEntity equipped = gameState.getGameEquipment();
         return stock.stream()
-                .map(item -> gameMapper.toShopItemDTO(item, currentBonus(item.getItemType(), equipped)))
+                .map(item -> gameMapper.toShopItemDTO(item, currentBonus(item.getItemType(), equipped),
+                        currentTraits(item.getItemType(), equipped)))
                 .toList();
     }
 
@@ -2434,6 +2473,22 @@ public class GameEngineServiceImpl implements GameEngineService {
             case "WEAPON" -> equipped == null || equipped.getWeapon() == null ? 0 : equipped.getWeapon().getAtkBonus();
             case "ARMOR" -> equipped == null || equipped.getArmor() == null ? 0 : equipped.getArmor().getDefBonus();
             case "HELMET" -> equipped == null || equipped.getHelmet() == null ? 0 : equipped.getHelmet().getHpBonus();
+            default -> null;
+        };
+    }
+
+    /**
+     * 착용 중인 같은 부위 장비의 특색. 장비가 아닌 진열품이면 null, 그 부위가 비어 있으면 빈 목록.
+     *
+     * @param itemType 진열품 종류
+     * @param equipped 장비 슬롯 (없을 수 있음)
+     * @return 특색 목록
+     */
+    private List<EquipmentTrait> currentTraits(String itemType, GameEquipmentEntity equipped) {
+        return switch (itemType) {
+            case "WEAPON" -> equipped == null || equipped.getWeapon() == null ? List.of() : equipped.getWeapon().traits();
+            case "ARMOR" -> equipped == null || equipped.getArmor() == null ? List.of() : equipped.getArmor().traits();
+            case "HELMET" -> equipped == null || equipped.getHelmet() == null ? List.of() : equipped.getHelmet().traits();
             default -> null;
         };
     }

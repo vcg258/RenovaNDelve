@@ -1,5 +1,6 @@
 package com.renovandelve.ai.tools;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.game.engine.StatusEffect;
 import com.renovandelve.game.engine.MonsterIntent;
 import com.renovandelve.game.domain.GameCharacterEntity;
@@ -295,9 +296,9 @@ public class PlayerContextTools {
     private String describeEquipment(GameEquipmentEntity equipment) {
         if (equipment == null) return "없음";
         return "무기: %s / 갑옷: %s / 투구: %s".formatted(
-                equipment.getWeapon() == null ? "없음" : equipment.getWeapon().getName() + "(공격 +" + equipment.getWeapon().getAtkBonus() + ")",
-                equipment.getArmor() == null ? "없음" : equipment.getArmor().getName() + "(방어 +" + equipment.getArmor().getDefBonus() + ")",
-                equipment.getHelmet() == null ? "없음" : equipment.getHelmet().getName() + "(최대 HP +" + equipment.getHelmet().getHpBonus() + ")");
+                equipment.getWeapon() == null ? "없음" : equipment.getWeapon().getName() + "(공격 +" + equipment.getWeapon().getAtkBonus() + traitText(equipment.getWeapon().traits()) + ")",
+                equipment.getArmor() == null ? "없음" : equipment.getArmor().getName() + "(방어 +" + equipment.getArmor().getDefBonus() + traitText(equipment.getArmor().traits()) + ")",
+                equipment.getHelmet() == null ? "없음" : equipment.getHelmet().getName() + "(최대 HP +" + equipment.getHelmet().getHpBonus() + traitText(equipment.getHelmet().traits()) + ")");
     }
 
     /**
@@ -318,7 +319,19 @@ public class PlayerContextTools {
             default -> { return ""; }
         }
         int diff = item.getBonus() - current;
-        return ", %s +%d (지금 착용 중 +%d, 사면 %s%d)".formatted(stat, item.getBonus(), current, diff >= 0 ? "+" : "", diff);
+        return ", %s +%d%s (지금 착용 중 +%d, 사면 %s%d)".formatted(stat, item.getBonus(), traitText(item.getTraits()),
+                current, diff >= 0 ? "+" : "", diff);
+    }
+
+    /**
+     * 장비의 특색을 능력치 뒤에 붙일 문구로.
+     *
+     * @param traits 특색 (예전 세션의 진열품에는 없어 null일 수 있음)
+     * @return 예: ", 급소: 치명타 확률 +15%"
+     */
+    private static String traitText(List<EquipmentTrait> traits) {
+        if (traits == null) return "";
+        return traits.stream().map(t -> ", " + t.title() + ": " + t.description()).collect(Collectors.joining());
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.renovandelve.game.service;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
+import com.renovandelve.catalog.domain.weaponentity.Type;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
 import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
@@ -168,5 +170,19 @@ class ShopServiceImplTest {
         when(h.getName()).thenReturn("투구" + id);
         when(h.getHpBonus()).thenReturn(bonus);
         return h;
+    }
+
+    @Test
+    @DisplayName("장비 진열품은 특색을 싣고, 장비가 아닌 진열품에는 없다")
+    void equipmentCarriesTraits() {
+        when(weaponRepository.findAll()).thenReturn(List.of(WeaponEntity.builder().weaponId(10L).name("멸망의 지팡이")
+                .type(Type.STAFF).specialEffect(EquipmentTrait.RUIN.code()).atkBonus(20).rarity(Rarity.COMMON).build()));
+        when(gameState.getGameEquipment()).thenReturn(null);
+
+        List<ShopStockItem> stock = shopService.generateStock(gameState);
+
+        assertThat(stock).filteredOn(i -> i.getItemType().equals("WEAPON"))
+                .allSatisfy(i -> assertThat(i.getTraits()).containsExactly(EquipmentTrait.AMPLIFY, EquipmentTrait.RUIN));
+        assertThat(stock).filteredOn(i -> i.getBonus() == null).allMatch(i -> i.getTraits() == null);
     }
 }
