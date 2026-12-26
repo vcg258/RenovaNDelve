@@ -75,6 +75,7 @@ import static org.mockito.Mockito.when;
         "spring.datasource.url=${RD_SIM_DB_URL}",
         "spring.datasource.password=${RD_SIM_DB_PASSWORD}",
         "spring.data.redis.port=${RD_SIM_REDIS_PORT:6380}",
+        "renovaNDelve.ai.daily-limit=0", // 시뮬레이션이 상한을 써 버리면 정해 둔 노드 대신 폴백이 나온다
         "spring.datasource.hikari.maximum-pool-size=16",
         "renovaNDelve.game.special-node-chance=${RD_SIM_SPECIAL_CHANCE:0.30}", // 0이면 특수 노드 없이 비교
         "logging.level.root=WARN",
