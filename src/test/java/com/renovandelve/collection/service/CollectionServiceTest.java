@@ -23,6 +23,8 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.renovandelve.member.mapper.MemberMapperImpl;
 
+import java.util.Set;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -66,6 +68,23 @@ class CollectionServiceTest {
 
         assertThat(collectionService.registerSkill(member, skill)).isEmpty();
         verify(collectionSkillRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("종류별로 도감에 있는 ID를 돌려준다. 미획득 표시를 하지 않는 종류(소모품)는 비어 있다")
+    void collectedIdsByItemType() {
+        when(collectionWeaponRepository.findWeaponIdsByMember(member)).thenReturn(Set.of(1L));
+        when(collectionArmorRepository.findArmorIdsByMember(member)).thenReturn(Set.of(2L));
+        when(collectionHelmetRepository.findHelmetIdsByMember(member)).thenReturn(Set.of(3L));
+        when(collectionSkillRepository.findSkillIdsByMember(member)).thenReturn(Set.of(4L));
+        when(collectionRelicRepository.findRelicIdsByMember(member)).thenReturn(Set.of(5L));
+
+        assertThat(collectionService.collectedIds(member, "WEAPON")).containsExactly(1L);
+        assertThat(collectionService.collectedIds(member, "ARMOR")).containsExactly(2L);
+        assertThat(collectionService.collectedIds(member, "HELMET")).containsExactly(3L);
+        assertThat(collectionService.collectedIds(member, "SKILL")).containsExactly(4L);
+        assertThat(collectionService.collectedIds(member, "RELIC")).containsExactly(5L);
+        assertThat(collectionService.collectedIds(member, "CONSUMABLE")).isEmpty();
     }
 
     @Test

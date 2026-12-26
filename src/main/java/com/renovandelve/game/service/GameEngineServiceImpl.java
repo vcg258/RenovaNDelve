@@ -78,6 +78,7 @@ import com.renovandelve.catalog.repository.SkillRepository;
 import com.renovandelve.ai.service.AsyncPrefetchService;
 import com.renovandelve.ai.service.MonsterRagService;
 import com.renovandelve.ai.service.WraithVoiceService;
+import com.renovandelve.collection.service.CollectionService;
 import com.renovandelve.ai.service.RunReviewService;
 import com.renovandelve.game.service.redis.GameSessionService;
 import com.renovandelve.ai.service.StageCacheService;
@@ -118,6 +119,7 @@ public class GameEngineServiceImpl implements GameEngineService {
     private final ChatMemory chatMemory;
     private final StageCacheService stageCacheService;
     private final SkillSlotService skillSlotService;
+    private final CollectionService collectionService;
     private final WraithService wraithService;
     private final WraithVoiceService wraithVoiceService;
     private final AsyncPrefetchService asyncPrefetchService;
@@ -199,7 +201,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         switch (session.getPhase()) {
             case GameSession.PHASE_BATTLE -> node = battleNode(session);
             case GameSession.PHASE_ENCOUNTER -> node = encounterNode(session, session.getStory());
-            case GameSession.PHASE_REWARD -> reward = toRewardView(session.getReward());
+            case GameSession.PHASE_REWARD -> reward = toRewardView(session.getReward(), gameState.getMember());
             case GameSession.PHASE_SHOP -> shop = toShopItems(session.getShop(), gameState);
             case GameSession.PHASE_GAMEOVER, GameSession.PHASE_CLEAR -> summary = buildSummary(gameState, session);
             default -> { /* EXPLORE */ }
@@ -658,7 +660,11 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         EncounterChoice choice = choices.get(request.choiceIndex());
         GameCharacterEntity character = character(gameState);
+        boolean newRelic = choice.getRefId() != null && !gameState.ownsRelic(choice.getRefId())
+                && !collectionService.collectedIds(gameState.getMember(), "RELIC").contains(choice.getRefId());
         String outcome = applyEncounterEffect(gameState, character, choice);
+        String firstRelic = newRelic && gameState.ownsRelic(choice.getRefId())
+                ? relicRepository.findById(choice.getRefId()).map(RelicEntity::getName).orElse(null) : null;
 
         // 선택이 성향으로 쌓이고, AI 대화 기록에 남아 다음 장면과 결말이 이 선택을 이어받는다
         Faction faction = Faction.parse(choice.getFaction());
@@ -677,14 +683,15 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (character.getCurrentHp() <= 0 && !tryRevive(gameState, character, new ArrayList<>())) {
             terminate(gameState, session, false);
             gameSessionService.save(session);
-            return new EncounterOutcomeDTO(outcome + " ... 치명적인 결과였다.", statusAssembler.toStatusDTO(gameState), session.getPhase());
+            return new EncounterOutcomeDTO(outcome + " ... 치명적인 결과였다.", statusAssembler.toStatusDTO(gameState),
+                    session.getPhase(), firstRelic);
         }
 
         session.setPhase(GameSession.PHASE_EXPLORE);
         session.setChoices(new ArrayList<>());
         gameSessionService.save(session);
 
-        return new EncounterOutcomeDTO(outcome, statusAssembler.toStatusDTO(gameState), session.getPhase());
+        return new EncounterOutcomeDTO(outcome, statusAssembler.toStatusDTO(gameState), session.getPhase(), firstRelic);
     }
 
     // 보상 / 상점
@@ -1648,7 +1655,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         gameSessionService.save(session);
 
         return wonResult(log, toBattleMonsterDTOs(session.getMonsters()),
-                statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward()), session.getPhase());
+                statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward(), gameState.getMember()), session.getPhase());
     }
 
     /**
@@ -1895,7 +1902,8 @@ public class GameEngineServiceImpl implements GameEngineService {
     }
 
     /**
-     * 유물을 얻는다. 같은 유물은 두 번 가질 수 없다.
+     * 유물을 얻고 도감에 등록한다. 같은 유물은 두 번 가질 수 없다.
+     * 원정이 끝날 때만 등록하면 도중에 제단에 바친 유물이 빠지고, 다음 상점에서 다시 미획득으로 보인다.
      *
      * @param gameState 게임
      * @param relicId   유물 ID
@@ -1907,6 +1915,7 @@ public class GameEngineServiceImpl implements GameEngineService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.ITEM_NOT_FOUND, "유물을 찾을 수 없습니다."));
         // cascade로도 저장되지만, 같은 응답에 담을 칸 ID를 지금 받기 위해 바로 저장한다
         gameRelicInventoryRepository.save(gameState.addRelic(relic));
+        collectionService.registerRelic(gameState.getMember(), relic);
     }
 
     /**
@@ -2033,7 +2042,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (form != null && relicPool.size() >= SpecialNode.HIDDEN_ROOM_RELICS
                 && !Integer.valueOf(stage).equals(session.getHiddenRoomStage())) {
             session.setHiddenRoomStage(stage);
-            return new SpecialOffer(SpecialNode.HIDDEN_ROOM, buildHiddenRoomChoices(form.getFaction(), relicPool));
+            return new SpecialOffer(SpecialNode.HIDDEN_ROOM, buildHiddenRoomChoices(form.getFaction(), relicPool, gameState.getMember()));
         }
         List<SpecialOffer> offers = new ArrayList<>();
         List<EncounterChoice> gamble = buildGambleChoices(gameState, relicPool);
@@ -2097,15 +2106,20 @@ public class GameEngineServiceImpl implements GameEngineService {
      *
      * @param faction   변신한 세력
      * @param relicPool 아직 없는 유물 (두 점 이상)
+     * @param member    회원 (도감에 없는 유물 표시용)
      * @return 선택지
      */
-    private List<EncounterChoice> buildHiddenRoomChoices(Faction faction, List<RelicEntity> relicPool) {
+    private List<EncounterChoice> buildHiddenRoomChoices(Faction faction, List<RelicEntity> relicPool,
+                                                         MemberEntity member) {
+        Set<Long> collected = collectionService.collectedIds(member, "RELIC");
         List<RelicEntity> pool = new ArrayList<>(relicPool);
         Collections.shuffle(pool, random);
         List<EncounterChoice> choices = new ArrayList<>();
         for (RelicEntity relic : pool.subList(0, SpecialNode.HIDDEN_ROOM_RELICS)) {
-            choices.add(choice(faction, "[%s]을(를) 집어 든다. %s".formatted(relic.getName(), relic.getEffectDesc()),
-                    "RELIC", 0, relic.getRelicId()));
+            EncounterChoice take = choice(faction, "[%s]%s 집어 든다. %s".formatted(relic.getName(),
+                    Josa.eulReul(relic.getName()), relic.getEffectDesc()), "RELIC", 0, relic.getRelicId());
+            take.setUncollected(!collected.contains(relic.getRelicId()));
+            choices.add(take);
         }
         // 변신한 자의 방에서 떠나는 것은 어느 쪽의 방식도 아니다. 성향이 오르지 않는다
         choices.add(choice(null, "아무것도 손대지 않고 나온다", "NOTHING", 0, null));
@@ -2405,7 +2419,8 @@ public class GameEngineServiceImpl implements GameEngineService {
         SpecialNode special = SpecialNode.find(type);
         String text = special != null ? special.getScene() : encounterText;
         return new NodeDTO(type, session.getStory(), null,
-                new EncounterDTO(text, choiceLabels(session), choiceFactions(session)),
+                new EncounterDTO(text, choiceLabels(session), choiceFactions(session),
+                        session.getChoices().stream().map(EncounterChoice::isUncollected).toList()),
                 null, session.getPathNote(), session.getContractNote());
     }
 
@@ -2435,14 +2450,22 @@ public class GameEngineServiceImpl implements GameEngineService {
      * 세션의 보상 후보 ID를 화면용 정보로 바꾼다.
      *
      * @param options 보상 후보
+     * @param member  회원 (도감에 없는 후보 표시용)
      * @return 화면용 보상, 없으면 null
      */
-    private RewardViewDTO toRewardView(RewardOptions options) {
+    private RewardViewDTO toRewardView(RewardOptions options, MemberEntity member) {
         if (options == null) return null;
         List<SkillInfoDTO> skills = catalogMapper.toSkillInfoDTOs(skillRepository.findAllById(options.getSkillIds()));
         List<RelicDTO> relics = catalogMapper.toRelicDTOs(relicRepository.findAllById(options.getRelicIds()));
         List<ConsumableDTO> consumables = catalogMapper.toConsumableDTOs(consumableRepository.findAllById(options.getConsumableIds()));
-        return new RewardViewDTO(options.getExp(), options.getGold(), skills, relics, consumables);
+        return new RewardViewDTO(options.getExp(), options.getGold(), skills, relics, consumables,
+                uncollected(options.getSkillIds(), collectionService.collectedIds(member, "SKILL")),
+                uncollected(options.getRelicIds(), collectionService.collectedIds(member, "RELIC")));
+    }
+
+    /** 도감에 없는 ID만 남긴다 */
+    private List<Long> uncollected(List<Long> ids, Set<Long> collected) {
+        return ids.stream().filter(id -> !collected.contains(id)).toList();
     }
 
     /**
@@ -2455,9 +2478,12 @@ public class GameEngineServiceImpl implements GameEngineService {
     private List<ShopItemDTO> toShopItems(List<ShopStockItem> stock, GameStateEntity gameState) {
         if (stock == null) return List.of();
         GameEquipmentEntity equipped = gameState.getGameEquipment();
+        Map<String, Set<Long>> collected = stock.stream().map(ShopStockItem::getItemType).distinct()
+                .collect(Collectors.toMap(type -> type, type -> collectionService.collectedIds(gameState.getMember(), type)));
         return stock.stream()
                 .map(item -> gameMapper.toShopItemDTO(item, currentBonus(item.getItemType(), equipped),
-                        currentTraits(item.getItemType(), equipped)))
+                        currentTraits(item.getItemType(), equipped),
+                        !"CONSUMABLE".equals(item.getItemType()) && !collected.get(item.getItemType()).contains(item.getItemId())))
                 .toList();
     }
 

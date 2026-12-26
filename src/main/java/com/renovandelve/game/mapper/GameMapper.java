@@ -127,11 +127,14 @@ public interface GameMapper {
      * @param item         진열품
      * @param currentBonus  지금 착용 중인 같은 부위 장비의 보너스 (장비가 아니면 null)
      * @param currentTraits 지금 착용 중인 같은 부위 장비의 특색 (장비가 아니면 null)
+     * @param uncollected   도감에 없는 항목인지
      * @return 화면용 진열품
      */
+    @Mapping(target = "uncollected", source = "uncollected")
     @Mapping(target = "currentBonus", source = "currentBonus")
     @Mapping(target = "currentTraits", source = "currentTraits")
-    ShopItemDTO toShopItemDTO(ShopStockItem item, Integer currentBonus, List<EquipmentTrait> currentTraits);
+    ShopItemDTO toShopItemDTO(ShopStockItem item, Integer currentBonus, List<EquipmentTrait> currentTraits,
+                              boolean uncollected);
 
     /**
      * 모험 기록 한 줄. 진행 중이면 결과는 PLAYING, 끝난 시각은 비운다.
