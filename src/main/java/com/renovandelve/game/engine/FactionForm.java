@@ -1,5 +1,8 @@
 package com.renovandelve.game.engine;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
 /**
  * 세력 변신. 단독 1위 세력의 가호가 {@link #FORM_TIER}단계에 닿으면 그 세력의 모습이 된다.
  *
@@ -8,6 +11,8 @@ package com.renovandelve.game.engine;
  *
  * 변신은 저장하지 않는다. {@link Alignment#form()}이 성향에서 계산하므로, 1위가 바뀌거나 동률이 되면 풀린다.
  */
+@Getter
+@RequiredArgsConstructor
 public enum FactionForm {
     /** 천상화: 방어 태세가 반격이 된다 */
     SERAPH(Faction.HEAVEN, "천상화"),
@@ -23,23 +28,10 @@ public enum FactionForm {
     /** 마계화: 쿨타임이 남은 스킬을 쓸 때 치르는 HP (최대 HP 대비, 올림) */
     public static final double FIEND_BLOOD_PRICE_RATIO = 0.06;
 
-    private final Faction faction;
-    private final String label;
-
-    FactionForm(Faction faction, String label) {
-        this.faction = faction;
-        this.label = label;
-    }
-
     /** 이 모습을 주는 세력 */
-    public Faction faction() {
-        return faction;
-    }
-
+    private final Faction faction;
     /** 화면에 보일 이름 */
-    public String label() {
-        return label;
-    }
+    private final String label;
 
     /** 화면과 안내자에게 보여 줄 규칙 설명. 수치는 상수에서 만든다 */
     public String rule() {

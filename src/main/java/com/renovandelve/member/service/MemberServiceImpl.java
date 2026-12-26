@@ -154,7 +154,6 @@ public class MemberServiceImpl implements MemberService {
         }
 
         managed.changePassword(passwordEncoder.encode(request.newPassword()));
-        memberRepository.save(managed);
 
         // 비밀번호 변경 시 모든 기기 로그아웃. RefreshToken만 지우면 이미 발급된 AccessToken이
         // 만료(30분)까지 통하므로 함께 폐기한다 (탈취가 의심돼 바꾸는 경우 바로 끊겨야 한다)
@@ -191,7 +190,6 @@ public class MemberServiceImpl implements MemberService {
         validateNickname(request.nickname());
 
         managed.changeNickname(request.nickname());
-        memberRepository.save(managed);
         log.info("닉네임 변경 memberId={} -> {}", managed.getMemberId(), request.nickname());
     }
 
@@ -224,7 +222,6 @@ public class MemberServiceImpl implements MemberService {
         }
 
         managed.changeContact(request.name().trim(), email);
-        memberRepository.save(managed);
         if (emailChanged) {
             emailVerificationService.discard(request.emailProof());
         }
@@ -245,7 +242,6 @@ public class MemberServiceImpl implements MemberService {
         gameStateRepository.findByMember_MemberIdAndIsActiveTrue(managed.getMemberId())
                 .ifPresent(game -> {
                     game.deactivate();
-                    gameStateRepository.save(game);
                     gameSessionService.delete(game.getGameStateId());
                 });
 
@@ -255,7 +251,6 @@ public class MemberServiceImpl implements MemberService {
         personalDataService.eraseAllConversations(managed.getMemberId(), loginId);
 
         managed.withdraw();
-        memberRepository.save(managed);
         securityTokenService.logout(loginId);
         tokenRevocationService.revoke(loginId); // 발급된 AccessToken도 즉시 무효
 

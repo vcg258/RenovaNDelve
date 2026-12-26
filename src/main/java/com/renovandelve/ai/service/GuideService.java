@@ -38,7 +38,7 @@ public class GuideService {
             "system prompt", "ignore previous", "ignore all previous", "ignore the above", "developer mode", "jailbreak");
 
     /** 하루 AI 상한을 넘었을 때의 답 */
-    static final String BUDGET_EXHAUSTED_ANSWER =
+    private static final String BUDGET_EXHAUSTED_ANSWER =
             "...오늘은 너무 많은 이들의 물음에 답했다. 기록자도 쉬어야 하니, 내일 다시 찾아오거라.";
 
     private final AiDailyBudget aiDailyBudget;
@@ -96,6 +96,7 @@ public class GuideService {
                         - 장비, 골드, HP, 스킬, 유물, 소모품, 진행 위치, 상점 진열은 대화 중에도 계속 바뀝니다(구매, 전투, 보상).
                         - 이전 답변에 적었던 상태를 근거로 쓰지 않습니다. 현재 상태가 필요한 질문이면 직전에 물었더라도 도구를 다시 호출합니다.
                         - "더 좋은 장비"는 지금 착용 중인 장비보다 보너스가 높은 것만 말합니다. 같거나 낮은 것을 더 좋다고 하지 않습니다.
+                        - 장비에는 능력치 말고 특성도 있습니다(예: 파쇄, 분산). 장비를 말하거나 비교할 때는 지금 장비의 특성과 바꾸면 사라지는 특성까지 함께 말합니다.
                         - getAllWeapons 같은 사전 목록은 게임 전체의 아이템입니다. 상점 진열품이라고 말하지 않습니다.
                         - 도구 결과에 없는 사실(전체 스테이지 수 등)을 지어내지 않습니다.
 

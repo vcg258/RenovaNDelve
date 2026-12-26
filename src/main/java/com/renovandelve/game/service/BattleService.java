@@ -3,6 +3,7 @@ package com.renovandelve.game.service;
 import com.renovandelve.game.dto.response.BattleKeywordDTO;
 import com.renovandelve.game.domain.GameSkillSlotEntity;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
+import com.renovandelve.game.engine.EquipmentEffects;
 import com.renovandelve.game.engine.SessionMonster;
 import com.renovandelve.game.engine.SkillSynergies;
 
@@ -35,7 +36,7 @@ public interface BattleService {
      */
     void applyPlayerAttack(SkillEntity skill, int attack, double critChance, double damageMultiplier,
                            double bleedMultiplier, int critBleedStacks, SkillSynergies synergies,
-                           List<SessionMonster> targets, List<String> log);
+                           EquipmentEffects equipment, List<SessionMonster> targets, List<String> log);
 
     /**
      * 스킬의 상태이상 부여
@@ -75,7 +76,19 @@ public interface BattleService {
      * @param incomingMultiplier 플레이어가 받는 피해 배율 (방어 태세 중이면 1.0 미만)
      */
     int monsterAttackDamage(List<SessionMonster> monsters, int defense, int flatReduction,
-                            double incomingMultiplier, List<String> log);
+                            EquipmentEffects equipment, double incomingMultiplier, List<String> log);
+
+    /**
+     * 심연의 철퇴의 여진. 단일 공격으로 준 피해의 일부가 맞지 않은 적에게 번진다 (방어 무시).
+     *
+     * @param targets  직접 맞은 대상
+     * @param monsters 전투 중인 모든 몬스터
+     * @param dealt    직접 준 피해
+     * @param ratio    번지는 비율
+     * @param log      전투 기록
+     */
+    void applyAftershock(List<SessionMonster> targets, List<SessionMonster> monsters, int dealt, double ratio,
+                         List<String> log);
 
     /**
      * 다음 턴 행동 예고 결정. 전투 시작 시와 몬스터 턴이 끝날 때마다 호출한다.

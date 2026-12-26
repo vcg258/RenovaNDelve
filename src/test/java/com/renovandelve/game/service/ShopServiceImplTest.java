@@ -1,5 +1,7 @@
 package com.renovandelve.game.service;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
+import com.renovandelve.catalog.domain.weaponentity.Type;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
 import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
@@ -15,7 +17,6 @@ import com.renovandelve.game.engine.ShopStockItem;
 import com.renovandelve.catalog.domain.Rarity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -69,7 +70,7 @@ class ShopServiceImplTest {
         when(helmetRepository.findAll()).thenReturn(List.of(cap));
     }
 
-    @RepeatedTest(10)
+    @Test
     @DisplayName("착용 중인 장비는 진열하지 않는다 (부위의 유일한 장비를 끼고 있으면 그 부위는 비운다)")
     void excludesEquippedGear() {
         GameEquipmentEntity equipment = mock(GameEquipmentEntity.class);
@@ -77,16 +78,19 @@ class ShopServiceImplTest {
         when(equipment.getArmor()).thenReturn(cloth);
         when(gameState.getGameEquipment()).thenReturn(equipment);
 
-        List<ShopStockItem> stock = shopService.generateStock(gameState);
+        // 진열은 무작위라 여러 번 확인한다
+        for (int i = 0; i < 10; i++) {
+            List<ShopStockItem> stock = shopService.generateStock(gameState);
 
-        assertThat(stock).filteredOn(i -> i.getItemType().equals("WEAPON"))
-                .singleElement().satisfies(i -> {
-                    assertThat(i.getItemId()).isEqualTo(2L);
-                    assertThat(i.getBonus()).isEqualTo(8);
-                });
-        assertThat(stock).noneMatch(i -> i.getItemType().equals("ARMOR"));
-        assertThat(stock).filteredOn(i -> i.getItemType().equals("HELMET"))
-                .singleElement().satisfies(i -> assertThat(i.getBonus()).isEqualTo(10));
+            assertThat(stock).filteredOn(item -> item.getItemType().equals("WEAPON"))
+                    .singleElement().satisfies(item -> {
+                        assertThat(item.getItemId()).isEqualTo(2L);
+                        assertThat(item.getBonus()).isEqualTo(8);
+                    });
+            assertThat(stock).noneMatch(item -> item.getItemType().equals("ARMOR"));
+            assertThat(stock).filteredOn(item -> item.getItemType().equals("HELMET"))
+                    .singleElement().satisfies(item -> assertThat(item.getBonus()).isEqualTo(10));
+        }
     }
 
     @Test
@@ -135,6 +139,22 @@ class ShopServiceImplTest {
 
         assertThat(after).isEqualTo((int) Math.round(before * 0.85));
     }
+
+    @Test
+    @DisplayName("장비 진열품은 특색을 싣고, 장비가 아닌 진열품에는 없다")
+    void equipmentCarriesTraits() {
+        when(weaponRepository.findAll()).thenReturn(List.of(WeaponEntity.builder().weaponId(10L).name("멸망의 지팡이")
+                .type(Type.STAFF).specialEffect((short) EquipmentTrait.RUIN.getCode()).atkBonus(20).rarity(Rarity.COMMON).build()));
+        when(gameState.getGameEquipment()).thenReturn(null);
+
+        List<ShopStockItem> stock = shopService.generateStock(gameState);
+
+        assertThat(stock).filteredOn(i -> i.getItemType().equals("WEAPON"))
+                .allSatisfy(i -> assertThat(i.getTraits()).containsExactly(EquipmentTrait.AMPLIFY, EquipmentTrait.RUIN));
+        assertThat(stock).filteredOn(i -> i.getBonus() == null).allMatch(i -> i.getTraits() == null);
+    }
+
+    // 헬퍼 메서드
 
     private int countEpicWeapons(int stage) {
         when(gameState.getCurrentStage()).thenReturn(stage);

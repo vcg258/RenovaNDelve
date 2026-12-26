@@ -34,15 +34,6 @@ class GameStateEntityFactoryTest {
     private final SkillEntity basic = SkillEntity.builder().skillId(1L).name("기본 공격").basic(true).build();
     private final RelicEntity relic = RelicEntity.builder().relicId(1L).name("낡은 부적").build();
 
-    private GameStateEntity start(Set<Pact> pacts) {
-        return start(pacts, Origin.WANDERER);
-    }
-
-    private GameStateEntity start(Set<Pact> pacts, Origin origin) {
-        return GameStateEntity.start(MemberEntity.social("s-1"), Difficulty.HARD, 40, pacts, KingdomState.BALANCE,
-                origin, sword, mail, cap, List.of(basic), List.of(relic));
-    }
-
     @Test
     @DisplayName("원정 시작: 출신이 능력치·성향·골드에 붙고 기록된다")
     void startAppliesOrigin() {
@@ -50,12 +41,12 @@ class GameStateEntityFactoryTest {
         assertThat(paladin.getOrigin()).isEqualTo("PALADIN");
         assertThat(paladin.getHeavenAffinity()).isEqualTo(Origin.STARTING_AFFINITY);
         assertThat(paladin.getAbyssAffinity()).isZero();
-        assertThat(paladin.character().getMaxHp()).isEqualTo(GameCharacterEntity.BASE_MAX_HP + 20 + Origin.PALADIN.maxHpDelta());
+        assertThat(paladin.character().getMaxHp()).isEqualTo(GameCharacterEntity.BASE_MAX_HP + 20 + Origin.PALADIN.getMaxHpDelta());
         assertThat(paladin.character().getCurrentHp()).isEqualTo(paladin.character().getMaxHp());
-        assertThat(paladin.character().getAttack()).isEqualTo(GameCharacterEntity.BASE_ATTACK + 5 + Origin.PALADIN.attackDelta());
+        assertThat(paladin.character().getAttack()).isEqualTo(GameCharacterEntity.BASE_ATTACK + 5 + Origin.PALADIN.getAttackDelta());
 
         GameStateEntity mercenary = start(Set.of(), Origin.MERCENARY);
-        assertThat(mercenary.getGold()).isEqualTo(GameStateEntity.STARTING_GOLD + Origin.MERCENARY.goldBonus());
+        assertThat(mercenary.getGold()).isEqualTo(GameStateEntity.STARTING_GOLD + Origin.MERCENARY.getGoldBonus());
         assertThat(mercenary.getHumanAffinity()).isEqualTo(Origin.STARTING_AFFINITY);
 
         GameStateEntity wanderer = start(Set.of(), Origin.WANDERER);
@@ -163,5 +154,16 @@ class GameStateEntityFactoryTest {
         assertThat(member.getPolicyVersion()).isEqualTo("2026-11-14");
         assertThat(member.getRole().name()).isEqualTo("USER");
         assertThat(MemberEntity.admin("admin", "hash").getRole().name()).isEqualTo("ADMIN");
+    }
+
+    // 헬퍼 메서드
+
+    private GameStateEntity start(Set<Pact> pacts) {
+        return start(pacts, Origin.WANDERER);
+    }
+
+    private GameStateEntity start(Set<Pact> pacts, Origin origin) {
+        return GameStateEntity.start(MemberEntity.social("s-1"), Difficulty.HARD, 40, pacts, KingdomState.BALANCE,
+                origin, sword, mail, cap, List.of(basic), List.of(relic));
     }
 }

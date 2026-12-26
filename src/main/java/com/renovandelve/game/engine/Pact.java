@@ -1,5 +1,7 @@
 package com.renovandelve.game.engine;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import com.renovandelve.global.exception.BusinessException;
 import com.renovandelve.global.exception.ErrorCode;
 import java.util.ArrayList;
@@ -16,6 +18,8 @@ import java.util.stream.Collectors;
  * 난이도(EASY~HELL)가 "전체를 한 번에 올리는 손잡이"라면, 서약은 어느 부분을 어렵게 할지 직접 고르는 손잡이다.
  * 익숙해진 플레이어가 같은 콘텐츠에서 새 목표를 스스로 만들 수 있고, 고른 만큼 랭킹 점수로 보상받는다.
  */
+@Getter
+@RequiredArgsConstructor
 public enum Pact {
     IRON_FOE("강철의 적", "모든 적의 HP +20%", 0.15),
     FURY("들끓는 분노", "모든 적의 공격력 +15%", 0.15),
@@ -23,42 +27,12 @@ public enum Pact {
     THIN_BLOOD("옅은 피", "모든 회복량이 절반", 0.15),
     WRATHFUL_LORDS("분노한 군주", "보스가 처음부터 격노 상태", 0.10);
 
+    /** 서약 이름 */
     private final String title;
+    /** 서약이 거는 제약 설명 */
     private final String description;
+    /** 이 서약의 점수 보너스 비율 (0.15 = +15%) */
     private final double scoreBonus;
-
-    Pact(String title, String description, double scoreBonus) {
-        this.title = title;
-        this.description = description;
-        this.scoreBonus = scoreBonus;
-    }
-
-    /**
-     * 서약 이름.
-     *
-     * @return 이름
-     */
-    public String title() {
-        return title;
-    }
-
-    /**
-     * 서약이 거는 제약 설명.
-     *
-     * @return 설명
-     */
-    public String description() {
-        return description;
-    }
-
-    /**
-     * 이 서약의 점수 보너스 비율 (0.15 = +15%).
-     *
-     * @return 보너스 비율
-     */
-    public double scoreBonus() {
-        return scoreBonus;
-    }
 
     /** 요청으로 들어온 코드 목록 -> 서약 집합. 알 수 없는 코드는 거부한다 */
     public static Set<Pact> fromCodes(Collection<String> codes) {
@@ -97,7 +71,7 @@ public enum Pact {
 
     /** 점수 배율 = 1 + 고른 서약의 보너스 합 */
     public static double scoreMultiplier(Collection<Pact> pacts) {
-        return 1.0 + pacts.stream().mapToDouble(Pact::scoreBonus).sum();
+        return 1.0 + pacts.stream().mapToDouble(Pact::getScoreBonus).sum();
     }
 
     /**
@@ -107,6 +81,6 @@ public enum Pact {
      * @return 이름 목록
      */
     public static List<String> titles(Collection<Pact> pacts) {
-        return new ArrayList<>(pacts.stream().map(Pact::title).toList());
+        return new ArrayList<>(pacts.stream().map(Pact::getTitle).toList());
     }
 }

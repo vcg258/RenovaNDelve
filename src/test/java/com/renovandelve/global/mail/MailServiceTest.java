@@ -32,19 +32,6 @@ class MailServiceTest {
     static final GreenMailExtension greenMail = new GreenMailExtension(ServerSetupTest.SMTP)
             .withConfiguration(GreenMailConfiguration.aConfig().withUser("sender@example.com", "sender", "secret"));
 
-    private JavaMailSenderImpl senderTo(int port) {
-        JavaMailSenderImpl sender = new JavaMailSenderImpl();
-        sender.setHost("127.0.0.1");
-        sender.setPort(port);
-        sender.setUsername("sender");
-        sender.setPassword("secret");
-        sender.setDefaultEncoding("UTF-8");
-        sender.getJavaMailProperties().put("mail.smtp.auth", "true");
-        sender.getJavaMailProperties().put("mail.smtp.connectiontimeout", "2000");
-        sender.getJavaMailProperties().put("mail.smtp.timeout", "2000");
-        return sender;
-    }
-
     @Test
     @DisplayName("SMTP로 메일이 전송된다: 받는 사람, 보내는 사람, 제목, 텍스트 + HTML 본문(한글과 링크)")
     void sendsMailOverSmtp() throws Exception {
@@ -67,18 +54,6 @@ class MailServiceTest {
         String html = partOf(received[0], "text/html");
         assertThat(text).contains("새 비밀번호를 정해주세요").contains(link);
         assertThat(html).contains("<h1").contains("href=\"" + link + "\"");
-    }
-
-    /** 여러 겹의 multipart 안에서 처음 나오는 해당 형식의 본문 */
-    private static String partOf(Part part, String type) throws Exception {
-        if (part.isMimeType(type)) return part.getContent().toString();
-        if (part.getContent() instanceof Multipart multipart) {
-            for (int i = 0; i < multipart.getCount(); i++) {
-                String found = partOf(multipart.getBodyPart(i), type);
-                if (found != null) return found;
-            }
-        }
-        return null;
     }
 
     @Test
@@ -126,5 +101,32 @@ class MailServiceTest {
         assertThat(MailService.resolveFrom(null, "myid@naver.com", "smtp.naver.com")).isEqualTo("myid@naver.com");
         assertThat(MailService.resolveFrom("noreply@game.com", "myid", "smtp.naver.com")).isEqualTo("noreply@game.com");
         assertThat(MailService.resolveFrom("", "", "smtp.naver.com")).isEmpty();
+    }
+
+    // 헬퍼 메서드
+
+    private JavaMailSenderImpl senderTo(int port) {
+        JavaMailSenderImpl sender = new JavaMailSenderImpl();
+        sender.setHost("127.0.0.1");
+        sender.setPort(port);
+        sender.setUsername("sender");
+        sender.setPassword("secret");
+        sender.setDefaultEncoding("UTF-8");
+        sender.getJavaMailProperties().put("mail.smtp.auth", "true");
+        sender.getJavaMailProperties().put("mail.smtp.connectiontimeout", "2000");
+        sender.getJavaMailProperties().put("mail.smtp.timeout", "2000");
+        return sender;
+    }
+
+    /** 여러 겹의 multipart 안에서 처음 나오는 해당 형식의 본문 */
+    private static String partOf(Part part, String type) throws Exception {
+        if (part.isMimeType(type)) return part.getContent().toString();
+        if (part.getContent() instanceof Multipart multipart) {
+            for (int i = 0; i < multipart.getCount(); i++) {
+                String found = partOf(multipart.getBodyPart(i), type);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 }

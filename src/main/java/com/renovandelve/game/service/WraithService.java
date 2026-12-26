@@ -39,7 +39,7 @@ public class WraithService {
     /** 망령의 이름. 화면은 이 이름으로 망령 스프라이트를 고른다 */
     public static final String WRAITH_NAME = "전생의 망령";
     /** 같은 스테이지 강적보다 조금 더 단단하다 */
-    static final double HP_MULTIPLIER = 1.25;
+    private static final double HP_MULTIPLIER = 1.25;
     static final int SCORE_REWARD = 200;
     private static final int MAX_SKILLS = 3;
 

@@ -30,9 +30,9 @@ import java.util.List;
 public class KingdomService {
 
     /** 정세를 계산하는 기간 */
-    static final Duration WINDOW = Duration.ofDays(7);
+    private static final Duration WINDOW = Duration.ofDays(7);
     /** 계산 결과를 다시 쓰는 시간 */
-    static final Duration CACHE_TTL = Duration.ofMinutes(10);
+    private static final Duration CACHE_TTL = Duration.ofMinutes(10);
 
     private final GameStateRepository gameStateRepository;
 
@@ -98,7 +98,7 @@ public class KingdomService {
     }
 
     private static KingdomDTO of(KingdomState state, double heaven, double abyss, double human, int players) {
-        return new KingdomDTO(state.name(), state.title(), state.description(), state.effects(),
+        return new KingdomDTO(state.name(), state.getTitle(), state.getDescription(), state.effects(),
                 (int) Math.round(heaven * 100), (int) Math.round(abyss * 100), (int) Math.round(human * 100), players,
                 (int) WINDOW.toDays(), (int) Math.round(KingdomState.DOMINANT_SHARE * 100),
                 (int) Math.round(KingdomState.LEAD_MARGIN * 100));

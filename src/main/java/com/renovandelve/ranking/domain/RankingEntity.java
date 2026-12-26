@@ -17,9 +17,9 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Table(name = "ranking",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"member_id", "difficulty"}), // TODO 같은 회원 동일 난이도 중복 삽입 방지로 넣음 의논 필요
+        uniqueConstraints = @UniqueConstraint(columnNames = {"member_id", "difficulty"}),
         indexes = {
-        @Index(name = "idx_ranking_member_member_id", columnList = "member_id"), // TODO 위 의논 거리 확정나면 제거
+        @Index(name = "idx_ranking_member_member_id", columnList = "member_id"),
         @Index(name = "idx_ranking_game_state_game_state_id", columnList = "game_state_id")
 })
 public class RankingEntity {

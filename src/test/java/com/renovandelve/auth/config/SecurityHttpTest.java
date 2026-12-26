@@ -18,8 +18,6 @@ import com.renovandelve.member.service.CurrentMemberService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -29,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.renovandelve.game.service.GameAnalyticsService;
 import com.renovandelve.member.service.ActivityService;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -76,10 +75,6 @@ class SecurityHttpTest {
     @BeforeEach
     void currentSession() {
         when(loginSessionService.check(any(), any())).thenReturn(LoginSessionService.Check.CURRENT);
-    }
-
-    private String bearer(String role) {
-        return "Bearer " + jwtUtil.generateToken(TokenClaims.access(1L, "tester", role, "sid-1"), 5);
     }
 
     @Test
@@ -174,12 +169,13 @@ class SecurityHttpTest {
                 .andExpect(status().isNotFound());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"/api/game/keywords", "/%61pi/game/keywords", "/ap%69/rag", "/%61%70%69/ranking"})
+    @Test
     @DisplayName("경로를 퍼센트 인코딩해도 /api 아래는 로그인이 필요하다")
-    void encodedApiPathNeedsLogin(String path) throws Exception {
-        mockMvc.perform(get(URI.create(path)))
-                .andExpect(status().isUnauthorized());
+    void encodedApiPathNeedsLogin() throws Exception {
+        for (String path : List.of("/api/game/keywords", "/%61pi/game/keywords", "/ap%69/rag", "/%61%70%69/ranking")) {
+            mockMvc.perform(get(URI.create(path)))
+                    .andExpect(status().isUnauthorized());
+        }
     }
 
     @Test
@@ -191,14 +187,15 @@ class SecurityHttpTest {
         mockMvc.perform(get(encoded).header("Authorization", bearer("ADMIN"))).andExpect(status().isOk());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"/api/auth/login", "/api/auth/l%6Fgin", "/%61pi/auth/login"})
+    @Test
     @DisplayName("경로를 퍼센트 인코딩해도 로그인 요청 제한에 걸린다")
-    void encodedLoginPathIsRateLimited(String path) throws Exception {
+    void encodedLoginPathIsRateLimited() throws Exception {
         when(rateLimitService.retryAfterSeconds(eq("login"), any(), anyInt(), any())).thenReturn(30L);
-        mockMvc.perform(post(URI.create(path)).contentType("application/json")
-                        .content("{\"loginId\":\"tester\",\"password\":\"x\"}"))
-                .andExpect(status().isTooManyRequests());
+        for (String path : List.of("/api/auth/login", "/api/auth/l%6Fgin", "/%61pi/auth/login")) {
+            mockMvc.perform(post(URI.create(path)).contentType("application/json")
+                            .content("{\"loginId\":\"tester\",\"password\":\"x\"}"))
+                    .andExpect(status().isTooManyRequests());
+        }
     }
 
     @Test
@@ -206,5 +203,11 @@ class SecurityHttpTest {
     void contentSecurityPolicyHeader() throws Exception {
         mockMvc.perform(get("/api/admin/stats").header("Authorization", bearer("ADMIN")))
                 .andExpect(header().string("Content-Security-Policy", SecurityConfig.CONTENT_SECURITY_POLICY));
+    }
+
+    // 헬퍼 메서드
+
+    private String bearer(String role) {
+        return "Bearer " + jwtUtil.generateToken(TokenClaims.access(1L, "tester", role, "sid-1"), 5);
     }
 }

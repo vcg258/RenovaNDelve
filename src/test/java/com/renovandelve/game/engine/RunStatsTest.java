@@ -12,14 +12,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class RunStatsTest {
 
-    private SessionMonster monster(int maxHp, int currentHp, int type) {
-        SessionMonster monster = new SessionMonster();
-        monster.setMaxHp(maxHp);
-        monster.setCurrentHp(currentHp);
-        monster.setMonsterType((short) type);
-        return monster;
-    }
-
     @Test
     @DisplayName("이긴 전투: 적이 잃은 HP만큼 준 피해로 세고, 등급별 처치 수를 나눠 센다")
     void countsVictory() {
@@ -63,5 +55,15 @@ class RunStatsTest {
 
         assertThat(stats.getDamageTaken()).isEqualTo(12);
         assertThat(stats.getGoldFromBattles()).isEqualTo(40);
+    }
+
+    // 헬퍼 메서드
+
+    private SessionMonster monster(int maxHp, int currentHp, int type) {
+        SessionMonster monster = new SessionMonster();
+        monster.setMaxHp(maxHp);
+        monster.setCurrentHp(currentHp);
+        monster.setMonsterType((short) type);
+        return monster;
     }
 }

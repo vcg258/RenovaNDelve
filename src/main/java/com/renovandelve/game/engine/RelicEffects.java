@@ -49,7 +49,7 @@ public class RelicEffects {
             if (name != null) owned.add(name);
         }
 
-        // ===== 단일 유물 효과 =====
+        // 단일 유물 효과
         for (String name : owned) {
             switch (name) {
                 case "행운의 반지" -> effects.goldMultiplier += 0.25;
@@ -83,7 +83,7 @@ public class RelicEffects {
             }
         }
 
-        // ===== 조합 시너지 =====
+        // 조합 시너지
         // 피의 사냥: 치명타가 상처를 찢어 출혈을 남긴다
         if (owned.contains("핏빛 반지") && owned.contains("사냥꾼의 눈")) {
             effects.critBleedStacks += 2;

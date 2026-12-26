@@ -26,15 +26,6 @@ import static org.mockito.Mockito.when;
  */
 class KingdomServiceTest {
 
-    private static AffinitySumRow row(long memberId, long heaven, long abyss, long human) {
-        return new AffinitySumRow() {
-            public Long getMemberId() { return memberId; }
-            public Long getHeaven() { return heaven; }
-            public Long getAbyss() { return abyss; }
-            public Long getHuman() { return human; }
-        };
-    }
-
     @Test
     @DisplayName("한 세력이 40% 이상이고 2위보다 10%p 앞서야 정세를 쥔다")
     void decideNeedsShareAndLead() {
@@ -105,5 +96,16 @@ class KingdomServiceTest {
         assertThat(KingdomState.parse(null)).isNull();
         assertThat(KingdomState.parse("NOPE")).isNull();
         assertThat(KingdomState.parse("ABYSS_WIDENING")).isEqualTo(KingdomState.ABYSS_WIDENING);
+    }
+
+    // 헬퍼 메서드
+
+    private static AffinitySumRow row(long memberId, long heaven, long abyss, long human) {
+        return new AffinitySumRow() {
+            public Long getMemberId() { return memberId; }
+            public Long getHeaven() { return heaven; }
+            public Long getAbyss() { return abyss; }
+            public Long getHuman() { return human; }
+        };
     }
 }

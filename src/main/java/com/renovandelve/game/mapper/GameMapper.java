@@ -1,5 +1,6 @@
 package com.renovandelve.game.mapper;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.mapper.CatalogMapper;
 import com.renovandelve.game.domain.ChronicleChapterEntity;
 import com.renovandelve.game.domain.GameCharacterEntity;
@@ -124,11 +125,13 @@ public interface GameMapper {
      * 세션의 진열품을 화면용으로 옮긴다.
      *
      * @param item         진열품
-     * @param currentBonus 지금 착용 중인 같은 부위 장비의 보너스 (장비가 아니면 null)
+     * @param currentBonus  지금 착용 중인 같은 부위 장비의 보너스 (장비가 아니면 null)
+     * @param currentTraits 지금 착용 중인 같은 부위 장비의 특색 (장비가 아니면 null)
      * @return 화면용 진열품
      */
     @Mapping(target = "currentBonus", source = "currentBonus")
-    ShopItemDTO toShopItemDTO(ShopStockItem item, Integer currentBonus);
+    @Mapping(target = "currentTraits", source = "currentTraits")
+    ShopItemDTO toShopItemDTO(ShopStockItem item, Integer currentBonus, List<EquipmentTrait> currentTraits);
 
     /**
      * 모험 기록 한 줄. 진행 중이면 결과는 PLAYING, 끝난 시각은 비운다.
@@ -183,8 +186,8 @@ public interface GameMapper {
      * @param breakCost 파기 비용
      * @return 화면용 계약
      */
-    @Mapping(target = "boon", expression = "java(contract.boon().title())")
-    @Mapping(target = "hint", expression = "java(contract.clause().hint())")
+    @Mapping(target = "boon", expression = "java(contract.boon().getTitle())")
+    @Mapping(target = "hint", expression = "java(contract.clause().getHint())")
     ContractDTO toContractDTO(DemonContract contract, boolean breakable, int breakCost);
 
     /**
@@ -205,8 +208,8 @@ public interface GameMapper {
      * @return 화면용 출신
      */
     default OriginDTO toOriginDTO(Origin origin, boolean unlocked) {
-        return new OriginDTO(origin.name(), origin.label(), origin.effect(), origin.condition(),
-                origin.affinityFaction() == null ? null : origin.affinityFaction().name(), origin.budgetBonus(), unlocked);
+        return new OriginDTO(origin.name(), origin.getLabel(), origin.effect(), origin.condition(),
+                origin.getFaction() == null ? null : origin.getFaction().name(), origin.getBudgetBonus(), unlocked);
     }
 
     /**
@@ -216,7 +219,7 @@ public interface GameMapper {
      * @return 화면용 서약
      */
     default PactDTO toPactDTO(Pact pact) {
-        return new PactDTO(pact.name(), pact.title(), pact.description(), (int) Math.round(pact.scoreBonus() * 100));
+        return new PactDTO(pact.name(), pact.getTitle(), pact.getDescription(), (int) Math.round(pact.getScoreBonus() * 100));
     }
 
     /**
@@ -239,13 +242,13 @@ public interface GameMapper {
      * @return 화면용 모습, 없으면 null
      */
     default AlignmentDTO.FormInfo toFormInfo(FactionForm form) {
-        return form == null ? null : new AlignmentDTO.FormInfo(form.name(), form.label(), form.rule());
+        return form == null ? null : new AlignmentDTO.FormInfo(form.name(), form.getLabel(), form.rule());
     }
 
     /** @return 세 세력의 경향, 단계별 가호, 헌신 보상 (규칙 상수에서 만든다) */
     private static List<AlignmentDTO.FactionInfo> factionTable() {
         return Arrays.stream(Faction.values())
-                .map(faction -> new AlignmentDTO.FactionInfo(faction.name(), faction.label(), faction.tendency(),
+                .map(faction -> new AlignmentDTO.FactionInfo(faction.name(), faction.getLabel(), faction.getTendency(),
                         IntStream.rangeClosed(1, Alignment.MAX_TIER)
                                 .mapToObj(tier -> new AlignmentDTO.TierInfo(tier, Alignment.TIER_THRESHOLDS[tier - 1],
                                         Alignment.blessingText(faction, tier)))
@@ -253,7 +256,7 @@ public interface GameMapper {
                         "성향 %d를 넘긴 뒤에는 고를 때마다 %s".formatted(Alignment.TIER_THRESHOLDS[Alignment.MAX_TIER - 1],
                                 Alignment.devotionText(faction)),
                         "성향 %d에 닿으면 %s: %s".formatted(Alignment.TIER_THRESHOLDS[FactionForm.FORM_TIER - 1],
-                                FactionForm.of(faction).label(), FactionForm.of(faction).rule())))
+                                FactionForm.of(faction).getLabel(), FactionForm.of(faction).rule())))
                 .toList();
     }
 }

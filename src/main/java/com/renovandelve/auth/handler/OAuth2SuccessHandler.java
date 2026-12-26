@@ -11,6 +11,7 @@ import com.renovandelve.member.repository.MemberRepository;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -23,22 +24,13 @@ import java.time.Duration;
 import java.util.Map;
 
 @Slf4j
+@RequiredArgsConstructor
 public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
     private final JwtUtil jwtUtil;
     private final SecurityTokenService securityTokenService;
     private final RefreshCookieFactory refreshCookieFactory;
     private final MemberRepository memberRepository;
     private final LoginSessionService loginSessionService;
-
-    public OAuth2SuccessHandler(JwtUtil jwtUtil, SecurityTokenService securityTokenService,
-                                RefreshCookieFactory refreshCookieFactory, MemberRepository memberRepository,
-                                LoginSessionService loginSessionService) {
-        this.memberRepository = memberRepository;
-        this.loginSessionService = loginSessionService;
-        this.jwtUtil = jwtUtil;
-        this.securityTokenService = securityTokenService;
-        this.refreshCookieFactory = refreshCookieFactory;
-    }
 
     /**
      * 구글 로그인 성공 시 토큰을 발급한다 (미완성 기능: 소셜 회원은 loginId가 없다).

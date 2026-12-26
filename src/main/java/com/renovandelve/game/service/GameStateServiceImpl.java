@@ -142,7 +142,6 @@ public class GameStateServiceImpl implements GameStateService {
         gameStateRepository.findByMember_MemberIdAndIsActiveTrue(member.getMemberId())
                 .ifPresent(old -> {
                     old.deactivate();
-                    gameStateRepository.save(old);
                     gameSessionService.delete(old.getGameStateId());
                     log.info("기존 게임 세션 종료 gameStateId={}", old.getGameStateId());
                 });
@@ -177,7 +176,7 @@ public class GameStateServiceImpl implements GameStateService {
         int cost = weapon.getScoreCost() + armor.getScoreCost() + helmet.getScoreCost()
                 + skills.stream().mapToInt(SkillEntity::getCost).sum()
                 + relics.stream().mapToInt(RelicEntity::getScoreCost).sum();
-        int budget = STARTING_BUDGET + bonusBudget(member) + origin.budgetBonus();
+        int budget = STARTING_BUDGET + bonusBudget(member) + origin.getBudgetBonus();
         if (cost > budget) {
             throw new BusinessException(ErrorCode.BUDGET_EXCEEDED, cost, budget);
         }
@@ -207,7 +206,6 @@ public class GameStateServiceImpl implements GameStateService {
         gameStateRepository.findByMember_MemberIdAndIsActiveTrue(member.getMemberId())
                 .ifPresent(gameState -> {
                     gameState.deactivate();
-                    gameStateRepository.save(gameState);
                     gameSessionService.delete(gameState.getGameStateId());
                     log.info("게임 포기 gameStateId={}", gameState.getGameStateId());
                 });
@@ -257,7 +255,7 @@ public class GameStateServiceImpl implements GameStateService {
         }
         Endings endings = endings(member);
         if (!origin.unlocked(endings.factions(), endings.neutral())) {
-            throw new BusinessException(ErrorCode.ORIGIN_LOCKED, origin.label(), origin.condition());
+            throw new BusinessException(ErrorCode.ORIGIN_LOCKED, origin.getLabel(), origin.condition());
         }
     }
 

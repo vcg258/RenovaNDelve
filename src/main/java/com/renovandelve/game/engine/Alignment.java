@@ -203,6 +203,6 @@ public record Alignment(int heaven, int abyss, int human) {
     public String describe() {
         Faction dominant = dominant();
         return "천상 %d / 마계 %d / 인간 %d%s".formatted(heaven, abyss, human,
-                dominant == null ? " (아직 어느 쪽에도 기울지 않음)" : " (" + dominant.label() + " 쪽으로 기울었음)");
+                dominant == null ? " (아직 어느 쪽에도 기울지 않음)" : " (" + dominant.getLabel() + " 쪽으로 기울었음)");
     }
 }

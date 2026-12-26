@@ -55,7 +55,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Map<String, String>> handleBusiness(BusinessException e) {
         ErrorCode code = e.getErrorCode();
-        return ResponseEntity.status(code.status()).body(body(code.name(), e.getMessage()));
+        return ResponseEntity.status(code.getStatus()).body(body(code.name(), e.getMessage()));
     }
 
     /** 경로·쿼리 값의 타입이 맞지 않는 요청 (숫자 자리에 글자 등) */

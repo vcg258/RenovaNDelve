@@ -48,16 +48,16 @@ public class GameAnalyticsService {
     /** 하루에 이만큼 이상 원정을 시작하면 살펴본다 (매크로·리롤 의심) */
     static final int BURST_GAMES_PER_DAY = 15;
     /** 포기가 이만큼 이상이고 끝난 원정 중 비율이 아래 이상이면 살펴본다 (좋은 시작만 골라 하는 리롤) */
-    static final int ABANDON_MIN = 5;
-    static final double ABANDON_RATIO = 0.7;
+    private static final int ABANDON_MIN = 5;
+    private static final double ABANDON_RATIO = 0.7;
     /** 50개 노드를 이보다 빨리 클리어하면 살펴본다 (AI 서사 생성만으로도 이보다 오래 걸린다) */
     static final Duration FAST_CLEAR = Duration.ofMinutes(15);
     /** 같은 난이도에서 점수·골드가 평균 + 표준편차 x 이만큼을 넘으면 살펴본다 */
-    static final double OUTLIER_SIGMA = 3.0;
+    private static final double OUTLIER_SIGMA = 3.0;
     /** 이상치 판정에 필요한 최소 표본 */
-    static final int OUTLIER_MIN_SAMPLES = 10;
+    private static final int OUTLIER_MIN_SAMPLES = 10;
     /** 화면에 보내는 최대 건수 */
-    static final int ANOMALY_LIMIT = 100;
+    private static final int ANOMALY_LIMIT = 100;
 
     private static final DateTimeFormatter DAY_LABEL = DateTimeFormatter.ofPattern("MM-dd");
 
@@ -85,10 +85,10 @@ public class GameAnalyticsService {
     public TrendDTO trend(StatsRange range) {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime start = range.start(now.toLocalDate());
-        int buckets = (int) range.bucket().between(start, now) + 1;
+        int buckets = (int) range.getBucket().between(start, now) + 1;
 
         List<Bucket> slots = new ArrayList<>();
-        for (int i = 0; i < buckets; i++) slots.add(new Bucket(start.plus(i, range.bucket())));
+        for (int i = 0; i < buckets; i++) slots.add(new Bucket(start.plus(i, range.getBucket())));
 
         Set<Long> activeAll = new HashSet<>();
         for (MemberActivityRow row : memberActivityRepository.findActivitySince(start)) {
@@ -284,15 +284,15 @@ public class GameAnalyticsService {
      */
     private static int index(StatsRange range, LocalDateTime start, LocalDateTime at, int buckets) {
         if (at == null || at.isBefore(start)) return -1;
-        int i = (int) range.bucket().between(start, at);
+        int i = (int) range.getBucket().between(start, at);
         return i < buckets ? i : -1;
     }
 
     /** 끝난 원정의 결과별 수 */
     private static final class Outcomes {
-        long cleared, defeated, abandoned;
+        private long cleared, defeated, abandoned;
 
-        void add(String result) {
+        private void add(String result) {
             switch (result) {
                 case "CLEAR" -> cleared++;
                 case "DEFEAT" -> defeated++;
@@ -303,23 +303,20 @@ public class GameAnalyticsService {
     }
 
     /** 추이 그래프의 구간 하나 */
+    @RequiredArgsConstructor
     private static final class Bucket {
-        final LocalDateTime at;
-        final Set<Long> activeMembers = new HashSet<>();
-        final Outcomes outcomes = new Outcomes();
-        long joined, started;
-
-        Bucket(LocalDateTime at) {
-            this.at = at;
-        }
+        private final LocalDateTime at;
+        private final Set<Long> activeMembers = new HashSet<>();
+        private final Outcomes outcomes = new Outcomes();
+        private long joined, started;
     }
 
     /** 원정 현황의 난이도 한 줄 */
     private static final class Tally {
-        final Outcomes outcomes = new Outcomes();
-        long started, playing;
+        private final Outcomes outcomes = new Outcomes();
+        private long started, playing;
 
-        void addAll(Tally other) {
+        private void addAll(Tally other) {
             started += other.started;
             playing += other.playing;
             outcomes.cleared += other.outcomes.cleared;

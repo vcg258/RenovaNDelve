@@ -106,7 +106,7 @@ public class RunReviewService {
     }
 
     /** 모델에게 근거로 넘길 사실 목록. 서버가 가진 확정 값만 담는다. */
-    String describe(GameStateEntity gameState, GameSession session, boolean cleared) {
+    private String describe(GameStateEntity gameState, GameSession session, boolean cleared) {
         StringBuilder sb = new StringBuilder();
         sb.append("- 결과: ").append(cleared ? "클리어" : "사망").append('\n');
         sb.append("- 난이도: ").append(gameState.getDifficulty()).append('\n');

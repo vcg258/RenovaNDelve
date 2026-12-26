@@ -55,11 +55,7 @@ class MemberContactTest {
         when(memberRepository.save(any(MemberEntity.class))).thenAnswer(call -> call.getArgument(0));
     }
 
-    private SignupRequest signup(String name, String email) {
-        return new SignupRequest("hero01", "password123", "용사", name, email, "proof", true, true, true);
-    }
-
-    /* ==================== 가입 ==================== */
+    // 가입
 
     @Test
     @DisplayName("가입: 이메일 인증을 하지 않았으면 중복 확인보다 먼저 거부한다 (중복 여부가 드러나지 않게)")
@@ -127,14 +123,7 @@ class MemberContactTest {
         assertThat(validator.validate(signup("Kim Yongsa", "hero@example.com"))).isEmpty();
     }
 
-    /* ==================== 내 정보에서 등록 / 변경 ==================== */
-
-    private MemberEntity existingMember(String email) {
-        MemberEntity member = MemberEntity.builder().memberId(7L).loginId("hero01")
-                .passwordHash(passwordEncoder.encode("password123")).email(email).build();
-        when(memberRepository.findById(7L)).thenReturn(Optional.of(member));
-        return member;
-    }
+    // 내 정보에서 등록 / 변경
 
     @Test
     @DisplayName("이름·이메일이 없던 기존 계정이 현재 비밀번호를 확인하고 등록한다")
@@ -196,7 +185,7 @@ class MemberContactTest {
         assertThat(member.getName()).isEqualTo("김전사");
     }
 
-    /* ==================== 탈퇴 ==================== */
+    // 탈퇴
 
     @Test
     @DisplayName("탈퇴하면 이름과 이메일이 지워진다 (같은 이메일로 재가입 가능)")
@@ -209,5 +198,18 @@ class MemberContactTest {
         assertThat(member.getName()).isNull();
         assertThat(member.getEmail()).isNull();
         assertThat(member.getLoginId()).isEqualTo("withdrawn_7");
+    }
+
+    // 헬퍼 메서드
+
+    private SignupRequest signup(String name, String email) {
+        return new SignupRequest("hero01", "password123", "용사", name, email, "proof", true, true, true);
+    }
+
+    private MemberEntity existingMember(String email) {
+        MemberEntity member = MemberEntity.builder().memberId(7L).loginId("hero01")
+                .passwordHash(passwordEncoder.encode("password123")).email(email).build();
+        when(memberRepository.findById(7L)).thenReturn(Optional.of(member));
+        return member;
     }
 }

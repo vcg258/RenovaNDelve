@@ -1,5 +1,7 @@
 package com.renovandelve.sim;
 
+import com.renovandelve.catalog.domain.EquipmentTrait;
+import com.renovandelve.catalog.dto.EquipmentTraitDTO;
 import com.renovandelve.game.engine.Origin;
 import com.renovandelve.catalog.domain.Rarity;
 
@@ -32,6 +34,7 @@ import com.renovandelve.game.service.GameEngineService;
 import com.renovandelve.game.service.GameStateService;
 import com.renovandelve.member.domain.MemberEntity;
 
+import java.util.function.Function;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -96,7 +99,7 @@ class BotRunner {
                     case "REWARD" -> reward(view.reward());
                     case "SHOP" -> shop();
                     // RD_SIM_VOW=true면 회복이 필요 없을 때 단련 대신 자기 세력에 서원한다 (성향을 한쪽으로 모으는 플레이어)
-                    case "REST" -> engine.chooseRest(member, hpRatio() < policy.restHealBelow ? "HEAL" : VOW ? policy.faction : "TRAIN");
+                    case "REST" -> engine.chooseRest(member, hpRatio() < policy.getRestHealBelow() ? "HEAL" : VOW ? policy.getFaction() : "TRAIN");
                     case "GAMEOVER", "CLEAR", "NONE" -> { return finish(); }
                     default -> throw new IllegalStateException("알 수 없는 단계 " + view.phase());
                 }
@@ -126,20 +129,20 @@ class BotRunner {
         return result;
     }
 
-    /* ==================== 원정 준비 ==================== */
+    // 원정 준비
 
     /** 예산 안에서 무기 → 갑옷 → 투구 → 스킬 순으로 가장 비싼 것을 산다 (비싼 것이 좋다고 본다) */
     private NewGameRequest setup(SetupOptionsDTO options) {
         if (build != BotBuild.NONE) return buildSetup(options);
-        int budget = options.budget() + origin.budgetBonus();
+        int budget = options.budget() + origin.getBudgetBonus();
         var locked = options.locked();
-        WeaponDTO weapon = best(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(),
+        WeaponDTO weapon = best(gearFirst(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(), WeaponDTO::traits),
                 WeaponDTO::scoreCost, (int) (budget * 0.35));
         budget -= weapon == null ? 0 : weapon.scoreCost();
-        ArmorDTO armor = best(options.armors().stream().filter(a -> !locked.armors().contains(a.armorId())).toList(),
+        ArmorDTO armor = best(gearFirst(options.armors().stream().filter(a -> !locked.armors().contains(a.armorId())).toList(), ArmorDTO::traits),
                 ArmorDTO::scoreCost, (int) (options.budget() * 0.25));
         budget -= armor == null ? 0 : armor.scoreCost();
-        HelmetDTO helmet = best(options.helmets().stream().filter(h -> !locked.helmets().contains(h.helmetId())).toList(),
+        HelmetDTO helmet = best(gearFirst(options.helmets().stream().filter(h -> !locked.helmets().contains(h.helmetId())).toList(), HelmetDTO::traits),
                 HelmetDTO::scoreCost, (int) (options.budget() * 0.15));
         budget -= helmet == null ? 0 : helmet.scoreCost();
         List<Long> skills = new ArrayList<>();
@@ -167,7 +170,7 @@ class BotRunner {
      */
     private NewGameRequest buildSetup(SetupOptionsDTO options) {
         var locked = options.locked();
-        int budget = options.budget() + origin.budgetBonus();
+        int budget = options.budget() + origin.getBudgetBonus();
         int skillBudget = (int) (budget * 0.6);
         List<SkillInfoDTO> chosen = new ArrayList<>();
         List<Long> skills = new ArrayList<>();
@@ -181,15 +184,15 @@ class BotRunner {
             skills.add(pick.skillId());
             skillBudget -= pick.cost();
             budget -= pick.cost();
-            if (build.weaponFirst) break;
+            if (build.isWeaponFirst()) break;
         }
-        WeaponDTO weapon = best(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(),
-                WeaponDTO::scoreCost, build.weaponFirst ? budget : (int) (budget * 0.55));
+        WeaponDTO weapon = best(gearFirst(options.weapons().stream().filter(w -> !locked.weapons().contains(w.weaponId())).toList(), WeaponDTO::traits),
+                WeaponDTO::scoreCost, build.isWeaponFirst() ? budget : (int) (budget * 0.55));
         budget -= weapon == null ? 0 : weapon.scoreCost();
-        ArmorDTO armor = best(options.armors().stream().filter(a -> !locked.armors().contains(a.armorId())).toList(),
+        ArmorDTO armor = best(gearFirst(options.armors().stream().filter(a -> !locked.armors().contains(a.armorId())).toList(), ArmorDTO::traits),
                 ArmorDTO::scoreCost, (int) (budget * 0.6));
         budget -= armor == null ? 0 : armor.scoreCost();
-        HelmetDTO helmet = best(options.helmets().stream().filter(h -> !locked.helmets().contains(h.helmetId())).toList(),
+        HelmetDTO helmet = best(gearFirst(options.helmets().stream().filter(h -> !locked.helmets().contains(h.helmetId())).toList(), HelmetDTO::traits),
                 HelmetDTO::scoreCost, budget);
         return new NewGameRequest(difficulty, weapon == null ? null : weapon.weaponId(),
                 armor == null ? null : armor.armorId(), helmet == null ? null : helmet.helmetId(),
@@ -201,14 +204,45 @@ class BotRunner {
                 .max(Comparator.comparingInt(cost)).orElse(null);
     }
 
-    /* ==================== 탐험 ==================== */
+    // 장비 종류
+
+    /** 고집하는 장비 종류의 특성 (null이면 숫자만 보고 고른다) */
+    private EquipmentTrait gear;
+
+    /**
+     * 이 종류의 장비만 고집한다 (종류별 특성의 세기를 비교하는 데 쓴다).
+     *
+     * @param gear 종류 특성, 없으면 null
+     * @return 이 봇
+     */
+    BotRunner withGear(EquipmentTrait gear) {
+        this.gear = gear;
+        return this;
+    }
+
+    /** 고집하는 종류가 후보에 있으면 그 종류만 남긴다 (다른 부위면 그대로) */
+    private <T> List<T> gearFirst(List<T> items, Function<T, List<EquipmentTraitDTO>> traits) {
+        List<T> matching = items.stream().filter(i -> hasGear(traits.apply(i))).toList();
+        return matching.isEmpty() ? items : matching;
+    }
+
+    private boolean hasGear(List<EquipmentTraitDTO> traits) {
+        return gear != null && traits != null && traits.stream().anyMatch(t -> t.title().equals(gear.getTitle()));
+    }
+
+    /** 고집하는 종류를 이미 착용했으면 같은 종류로만 바꾼다 */
+    private boolean keepsGear(ShopItemDTO item) {
+        return !hasGear(item.currentTraits()) || hasGear(item.traits());
+    }
+
+    // 탐험
 
     private void explore() {
         // 체력이 낮으면 탐험 중에 물약을 마신다
         if (hpRatio() < 0.5 && drinkPotion()) return;
         String path = "SAFE";
-        if (policy.dangerPath && hpRatio() > 0.6) path = "DANGER";
-        else if (policy.ambushWhenHurt && (policy == BotPolicy.AMBUSH_ONLY || hpRatio() < 0.45)) path = "AMBUSH";
+        if (policy.isDangerPath() && hpRatio() > 0.6) path = "DANGER";
+        else if (policy.isAmbushWhenHurt() && (policy == BotPolicy.AMBUSH_ONLY || hpRatio() < 0.45)) path = "AMBUSH";
         result.nodesVisited++;
         double hpBefore = hpRatio();
         NodeDTO node = engine.nextNode(member, path);
@@ -223,7 +257,7 @@ class BotRunner {
         }
     }
 
-    /* ==================== 전투 ==================== */
+    // 전투
 
     private void battleTurn() {
         List<BattleMonsterDTO> alive = monsters.stream().filter(m -> m.currentHp() > 0).toList();
@@ -237,7 +271,7 @@ class BotRunner {
         int incoming = expectedIncoming(alive);
         int hp = status.getCharacterDTO().getCurrentHp();
         // 사람처럼 막는다: 위험한 턴에만, 그리고 두 턴 연속으로는 막지 않는다 (막기만 하면 전투가 끝나지 않는다)
-        boolean danger = incoming >= hp * policy.guardIfIncomingOver && !guardedLastTurn;
+        boolean danger = incoming >= hp * policy.getGuardIfIncomingOver() && !guardedLastTurn;
         GameSkillSlotDTO skill = bestReadySkill(alive.size());
 
         // 마계화: 체력이 넉넉하면 쿨타임이 남은 더 센 스킬을 피의 대가로 쓴다
@@ -326,7 +360,7 @@ class BotRunner {
         return coefficient * hits * targets / Math.max(1, skill.cooldown() * 0.5 + 0.5) + skill.effectStack() * 0.2;
     }
 
-    /* ==================== 스킬 조합 ==================== */
+    // 스킬 조합
 
     /** 시너지 하나의 값. 스킬 위력(대개 1~3)과 같은 단위로 본다 */
     private static final double SYNERGY_WEIGHT = 1.5;
@@ -334,7 +368,7 @@ class BotRunner {
     /** 스킬 점수: 위력 + (조합을 보는 봇이면) 이 스킬로 새로 켜지는 시너지 */
     private double skillScore(SkillInfoDTO skill, List<SkillInfoDTO> owned) {
         double power = skillPower(skill) + build.bonus(skill);
-        if (!policy.seekSynergy) return power;
+        if (!policy.isSeekSynergy()) return power;
         List<SkillInfoDTO> after = new ArrayList<>(owned);
         after.add(skill);
         return power + SYNERGY_WEIGHT * (synergyCount(after) - synergyCount(owned));
@@ -365,7 +399,7 @@ class BotRunner {
                 sk.cooldown(), sk.statusEffect(), sk.effectStack(), sk.description(), sk.basic(), sk.rarity());
     }
 
-    /* ==================== 가호 ==================== */
+    // 가호
 
     /** 원정 중 한 번이라도 켜진 스킬 시너지를 모은다 (끝난 뒤의 상태에는 스킬 정보가 없다) */
     private void trackSynergies() {
@@ -383,25 +417,25 @@ class BotRunner {
         if (result.tier3AtNode < 0 && status.getAlignment().tier() >= 3) result.tier3AtNode = result.nodesVisited;
     }
 
-    /* ==================== 조우 ==================== */
+    // 조우
 
     private void encounter(NodeDTO node) {
         List<String> factions = node.encounter() == null ? List.of() : node.encounter().factions();
         int choice;
         if ("CONTRACT".equals(node.nodeType())) {
-            boolean sign = policy.signContracts;
+            boolean sign = policy.isSignContracts();
             choice = sign ? 0 : 1;
             if (sign) result.contracts++;
         } else {
             // 자기 세력의 선택지가 없으면(특수 노드) 마지막 선택지(떠나기)를 고른다
-            int own = factions.indexOf(policy.faction);
+            int own = factions.indexOf(policy.getFaction());
             choice = own >= 0 ? own : Math.max(0, factions.size() - 1);
             if (result.tier3AtNode >= 0) result.encountersAfterTier3++;
         }
         engine.chooseEncounter(member, new EncounterChoiceRequest(choice));
     }
 
-    /* ==================== 보상 / 상점 ==================== */
+    // 보상 / 상점
 
     private void reward(RewardViewDTO reward) {
         if (reward == null) {
@@ -429,7 +463,7 @@ class BotRunner {
         List<GameSkillSlotDTO> slots = status.getSkillSlotDTO();
         Long replace = null;
         int max = status.getMaxSkillSlots() == 0 ? 8 : status.getMaxSkillSlots();
-        if (slots.size() >= max && policy.seekSynergy) {
+        if (slots.size() >= max && policy.isSeekSynergy()) {
             // 조합을 보는 봇: 바꾼 뒤의 (스킬 위력 합 + 시너지) 가 가장 큰 칸과 바꾸고, 나아지지 않으면 배우지 않는다
             List<SkillInfoDTO> owned = ownedSkills();
             double before = loadoutValue(owned);
@@ -476,7 +510,7 @@ class BotRunner {
             int gold = status.getStateDTO().getGold();
             boolean affordable = item.price() <= gold - (isPotionName(item) ? 0 : reserve);
             boolean buy = affordable && switch (item.itemType()) {
-                case "WEAPON", "ARMOR", "HELMET" -> item.bonus() != null && item.bonus() > nullToZero(item.currentBonus());
+                case "WEAPON", "ARMOR", "HELMET" -> item.bonus() != null && item.bonus() > nullToZero(item.currentBonus()) && keepsGear(item);
                 case "RELIC" -> true;
                 case "CONSUMABLE" -> potionCount() < 2 && isPotionName(item);
                 default -> false;
@@ -546,7 +580,7 @@ class BotRunner {
         return item.name() != null && item.name().contains("회복");
     }
 
-    /* ==================== 소모품 ==================== */
+    // 소모품
 
     private boolean hasPotion() {
         return potionCount() > 0;

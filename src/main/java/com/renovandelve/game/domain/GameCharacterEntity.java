@@ -70,12 +70,12 @@ public class GameCharacterEntity { //제외
      * @return 레벨 1 캐릭터
      */
     public static GameCharacterEntity start(GameStateEntity gameState, GameEquipmentEntity equipment, Origin origin) {
-        int maxHp = BASE_MAX_HP + equipment.helmetBonus() + origin.maxHpDelta();
+        int maxHp = BASE_MAX_HP + equipment.helmetBonus() + origin.getMaxHpDelta();
         return GameCharacterEntity.builder()
                 .gameState(gameState)
                 .maxHp(maxHp)
                 .currentHp(maxHp)
-                .attack(BASE_ATTACK + equipment.weaponBonus() + origin.attackDelta())
+                .attack(BASE_ATTACK + equipment.weaponBonus() + origin.getAttackDelta())
                 .defense(BASE_DEFENSE + equipment.armorBonus())
                 .build();
     }

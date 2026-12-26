@@ -6,6 +6,7 @@ import com.google.gson.JsonSyntaxException;
 import com.renovandelve.auth.exception.RefreshTokenException;
 import com.renovandelve.auth.exception.enums.ErrorCase;
 import com.renovandelve.auth.handler.LoginSuccessHandler;
+import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.member.repository.MemberRepository;
 import com.renovandelve.auth.service.redis.LoginSessionService;
 import com.renovandelve.auth.service.redis.SecurityTokenService;
@@ -19,6 +20,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -42,6 +44,7 @@ import java.util.Map;
  * - typ=refresh 인 토큰만 재발급에 사용할 수 있다
  */
 @Slf4j
+@RequiredArgsConstructor
 public class RefreshTokenFilter extends OncePerRequestFilter {
     private final String refreshPath;
     private final JwtUtil jwtUtil;
@@ -49,19 +52,6 @@ public class RefreshTokenFilter extends OncePerRequestFilter {
     private final MemberRepository memberRepository;
     private final RefreshCookieFactory refreshCookieFactory;
     private final LoginSessionService loginSessionService;
-
-    public RefreshTokenFilter(String refreshPath, JwtUtil jwtUtil,
-                              SecurityTokenService securityTokenService,
-                              MemberRepository memberRepository,
-                              RefreshCookieFactory refreshCookieFactory,
-                              LoginSessionService loginSessionService) {
-        this.refreshPath = refreshPath;
-        this.jwtUtil = jwtUtil;
-        this.securityTokenService = securityTokenService;
-        this.memberRepository = memberRepository;
-        this.refreshCookieFactory = refreshCookieFactory;
-        this.loginSessionService = loginSessionService;
-    }
 
     /**
      * /api/auth/refresh 요청만 처리한다. RefreshToken 쿠키를 검증하고 Redis 값과 대조한 뒤,
@@ -130,7 +120,8 @@ public class RefreshTokenFilter extends OncePerRequestFilter {
 
         // 계정 상태/권한을 매 재발급 시점에 다시 확인
         // -> 운영자가 계정을 정지시키면 다음 재발급부터 즉시 차단되고, 권한 변경도 반영된다.
-        var member = memberRepository.findByLoginId(loginId).orElse(null);
+        Long memberId = TokenClaims.memberId(refreshClaims);
+        MemberEntity member = memberId == null ? null : memberRepository.findById(memberId).orElse(null);
         if (member == null || member.getStatus() == null || !member.getStatus().canLogin()) {
             log.info("정지/탈퇴 계정의 토큰 재발급 차단 loginId={}", loginId);
             securityTokenService.logout(loginId);

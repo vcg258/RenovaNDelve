@@ -17,22 +17,27 @@ public record SetupUnlocks(Set<Long> weapons, Set<Long> armors, Set<Long> helmet
         return rarity == null || rarity == Rarity.COMMON;
     }
 
+    /** @return 이 무기를 고를 수 있으면 true */
     public boolean weapon(Long id, Rarity rarity) {
         return openByDefault(rarity) || weapons.contains(id);
     }
 
+    /** @return 이 갑옷을 고를 수 있으면 true */
     public boolean armor(Long id, Rarity rarity) {
         return openByDefault(rarity) || armors.contains(id);
     }
 
+    /** @return 이 투구를 고를 수 있으면 true */
     public boolean helmet(Long id, Rarity rarity) {
         return openByDefault(rarity) || helmets.contains(id);
     }
 
+    /** @return 이 스킬을 고를 수 있으면 true */
     public boolean skill(Long id, Rarity rarity) {
         return openByDefault(rarity) || skills.contains(id);
     }
 
+    /** @return 이 유물을 고를 수 있으면 true */
     public boolean relic(Long id, Rarity rarity) {
         return openByDefault(rarity) || relics.contains(id);
     }
