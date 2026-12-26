@@ -4,7 +4,7 @@
 
 **플레이: https://renovandelve.duckdns.org**
 
-**현재 버전: v0.11.0 (베타)** · 버전별 변경 내역은 [CHANGELOG.md](CHANGELOG.md) · 밸런스 측정은 [docs/balance.md](docs/balance.md)
+**현재 버전: v0.12.0 (베타)** · 버전별 변경 내역은 [CHANGELOG.md](CHANGELOG.md) · 밸런스 측정은 [docs/balance.md](docs/balance.md)
 
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot_3.5-6DB33F?style=flat&logo=spring-boot&logoColor=white)
 ![Java](https://img.shields.io/badge/Java_21-ED8B00?style=flat&logo=openjdk&logoColor=white)
@@ -112,6 +112,7 @@ AI가 장면과 선택지 문구를 쓰고, 결과는 서버가 세력 성격대
 | v0.9.0 | 밸런스 조정 | 봇 시뮬레이션으로 난이도별 클리어율을 맞춤 |
 | v0.10.0 | 인벤토리와 함께 배포 | 소모품 묶음·인벤토리 창·상점 장비 비교, 프론트와 백엔드를 jar 하나로 |
 | v0.11.0 | 리뷰 후속 정리와 구조 정리 | 지난 리뷰 지적 처리, JPA 통일, 엔티티 정적 팩토리, 커스텀 예외(`ErrorCode`) |
+| v0.12.0 | 운영 배포와 콘텐츠 확장 | 자동 배포와 보안 보강, 장비 등급과 특성, 세력 변신·출신·특수 노드, 도트 전투 이펙트 |
 
 ### v0.1.0 — 팀 프로젝트 (2026-05, 약 한 달)
 
@@ -198,6 +199,15 @@ AI가 장면과 선택지 문구를 쓰고, 결과는 서버가 세력 성격대
 - 엔티티는 이름 있는 정적 팩토리로만 만들고(`MemberEntity.register`, `GameStateEntity.start` 등), 장비 교체·계약 파기·랭킹 갱신 규칙을 엔티티로 옮겼습니다. DTO에는 값만 둡니다
 - 비즈니스 오류는 `BusinessException`과 `ErrorCode`로 관리하고, 오류 응답에 `code`가 붙습니다
 - 빈 DB에 마이그레이션을 적용해 엔티티와 대조하는 테스트(Testcontainers)와 계층 의존 방향 테스트(ArchUnit)를 넣었습니다
+
+### v0.12.0 — 운영 배포와 콘텐츠 확장 (2026-12-26, #23 ~ #72 / #18 ~ #75)
+
+- **운영 배포**: Docker와 GitHub Actions로 `main`에 병합하면 서버에 자동 배포합니다. DB는 매일 백업합니다
+- **콘텐츠**: 장비·스킬·유물에 등급을 붙이고 종류를 두 배 안팎으로 늘렸습니다. 장비는 종류마다 특성이, 영웅 장비 7종에는 고유 효과가 있습니다
+- **세력**: 가호 2단계의 변신, 결말을 보면 열리는 출신, 세력별 특수 노드. 메인 화면은 마지막 원정에서 기운 세력의 장면을 보여 줍니다
+- **성장과 밸런스**: 도감에 등록한 것만 원정 준비에서 고르고, 도감이 늘수록 시작 포인트가 늘어납니다. 봇 시뮬레이션으로 조합과 난이도를 다시 맞췄습니다 ([docs/balance.md](docs/balance.md))
+- **화면**: 스킬마다 다른 도트 이펙트, 프롤로그와 기본 안내, 휴대폰에서 스크롤 없이 진행하는 전투, 운영 콘솔의 이용 통계
+- **계정과 보안**: 이메일 인증, 동시 접속 차단, 로그인 상태 유지, 경로 판단 우회 차단, 하루 AI 호출 상한, 취약점이 있는 라이브러리 업데이트
 
 ---
 

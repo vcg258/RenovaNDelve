@@ -19,7 +19,7 @@ DB와 Redis는 compose 내부 네트워크에서만 보인다. 스키마는 첫 
 
 배포 순서: 프론트 `dev` → `main` 병합, 그다음 백엔드 `dev` → `main` 병합. 프론트만 바뀌었으면 프론트 `main` 병합만으로 배포된다. 두 배포가 겹치면 차례로 실행된다(같은 동시 실행 그룹).
 
-이미지 태그는 `버전-백엔드커밋-프론트커밋`(예: `0.11.0-839834e-a1b2c3d`), `버전`, `latest` 세 개다. 서버 `.env`의 `APP_TAG`에는 첫 번째 태그가 들어가므로, 되돌릴 때는 `APP_TAG`를 이전 태그로 바꾸고 `docker compose up -d app`.
+이미지 태그는 `버전-백엔드커밋-프론트커밋`(예: `0.12.0-839834e-a1b2c3d`), `버전`, `latest` 세 개다. 서버 `.env`의 `APP_TAG`에는 첫 번째 태그가 들어가므로, 되돌릴 때는 `APP_TAG`를 이전 태그로 바꾸고 `docker compose up -d app`.
 
 | 등록 위치 | 이름 |
 |---|---|
@@ -44,7 +44,7 @@ $env:VITE_OPERATOR_CONTACT = "문의 이메일"
 ARM 서버용 이미지를 만들어 올린다. `VERSION`은 `build.gradle`의 version과 같아야 한다.
 
 ```powershell
-docker buildx build --platform linux/arm64 --build-arg VERSION=0.11.0 -t vcg258/renova-delve:0.11.0 -t vcg258/renova-delve:latest --push .
+docker buildx build --platform linux/arm64 --build-arg VERSION=0.12.0 -t vcg258/renova-delve:0.12.0 -t vcg258/renova-delve:latest --push .
 ```
 
 ## 2. 서버 준비 (처음 한 번)

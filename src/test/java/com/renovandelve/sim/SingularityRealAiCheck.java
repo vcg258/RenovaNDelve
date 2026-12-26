@@ -50,6 +50,7 @@ import static org.mockito.Mockito.when;
         "spring.datasource.url=${RD_SIM_DB_URL}",
         "spring.datasource.password=${RD_SIM_DB_PASSWORD}",
         "spring.data.redis.port=${RD_SIM_REDIS_PORT:6380}",
+        "renovaNDelve.ai.daily-limit=0", // 시뮬레이션이 상한을 써 버리면 정해 둔 노드 대신 폴백이 나온다
         "logging.level.root=WARN",
         "spring.jpa.show-sql=false",
 })
