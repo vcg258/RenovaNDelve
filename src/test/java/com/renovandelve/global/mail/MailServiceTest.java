@@ -7,7 +7,10 @@ import com.icegreen.greenmail.util.ServerSetupTest;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import jakarta.mail.Multipart;
 import jakarta.mail.Part;
@@ -92,6 +95,18 @@ class MailServiceTest {
 
         Mockito.verify(sender, Mockito.times(2))
                 .send(ArgumentMatchers.any(MimeMessage.class));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("제목에 든 인증 코드는 로그에 남기지 않는다")
+    void doesNotLogVerificationCode(CapturedOutput output) {
+        MailService mailService = new MailService(senderTo(greenMail.getSmtp().getPort()),
+                "sender", "smtp.example.com", "sender@example.com");
+
+        mailService.send("hero@example.com", MailTemplates.verificationCode("482913", 10));
+
+        assertThat(output.getAll()).contains("발송 완료").doesNotContain("482913");
     }
 
     @Test

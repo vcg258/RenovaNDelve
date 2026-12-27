@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
  *   SMTP 설정이 없어도 서버는 기동돼야 하고, 메일이 필요한 기능만 동작하지 않아야 한다.
  * - 발송은 비동기다. SMTP 응답을 기다리면 요청이 느려질 뿐 아니라,
  *   "메일을 보낸 경우에만 응답이 늦다"는 차이로 계정 존재 여부가 드러난다.
- * - 본문(재설정 링크 포함)과 받는 사람 주소 전체는 로그에 남기지 않는다.
+ * - 본문(재설정 링크 포함)과 제목의 인증 코드, 받는 사람 주소 전체는 로그에 남기지 않는다.
  * - 본문은 텍스트와 HTML을 함께 보낸다(multipart/alternative). 문구와 HTML은 {@link MailTemplates}.
  */
 @Slf4j
@@ -76,7 +76,7 @@ public class MailService {
      */
     @Async
     public void send(String to, MailContent content) {
-        String subject = content.subject();
+        String subject = content.subject().replaceAll("\\d{6}", "******"); // 로그용. 인증 코드가 제목에 들어 있다
         if (!isConfigured()) {
             log.warn("[메일] SMTP 미설정으로 발송 생략 to={} subject={}", EmailNormalizer.mask(to), subject);
             return;
@@ -87,7 +87,7 @@ public class MailService {
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(from);
             helper.setTo(to);
-            helper.setSubject(subject);
+            helper.setSubject(content.subject());
             helper.setText(content.text(), content.html());
         } catch (MessagingException e) {
             log.error("[메일] 메일을 만들지 못했습니다 to={} subject={} 원인={}", EmailNormalizer.mask(to), subject, e.getMessage());

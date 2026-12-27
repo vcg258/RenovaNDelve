@@ -14,6 +14,8 @@ public record RewardViewDTO(
         int gold,
         List<SkillInfoDTO> skills,
         List<RelicDTO> relics,
-        List<ConsumableDTO> consumables
+        List<ConsumableDTO> consumables,
+        List<Long> uncollectedSkillIds, // 후보 중 도감에 없는 스킬 (미획득 표시)
+        List<Long> uncollectedRelicIds  // 후보 중 도감에 없는 유물
 ) {
 }
