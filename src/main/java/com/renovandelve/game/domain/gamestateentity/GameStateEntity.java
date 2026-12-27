@@ -241,6 +241,16 @@ public class GameStateEntity { //제외
     }
 
     /**
+     * 보스 노드에 있으면 한 걸음 물러난다. 세션이 사라져 보스를 쓰러뜨렸는지 알 수 없을 때 쓴다.
+     * 그대로 나아가면 싸우지 않은 보스를 건너뛰고, 마지막 스테이지에서는 없는 스테이지로 넘어간다.
+     */
+    public void returnBeforeBoss() {
+        if (this.currentNodeId != null && this.currentNodeId >= 10) {
+            this.currentNodeId = 9L;
+        }
+    }
+
+    /**
      * 다음 노드로 이동. 10노드를 넘기면 다음 스테이지 1노드로 이동한다.
      */
     public void moveToNextNode() {

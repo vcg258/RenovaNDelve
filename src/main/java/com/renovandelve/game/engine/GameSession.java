@@ -1,6 +1,7 @@
 package com.renovandelve.game.engine;
 
 import com.renovandelve.ai.dto.response.RunReviewDTO;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -50,6 +51,12 @@ public class GameSession {
     private int battleTurns;         // 이번 전투에서 지나간 턴 수 (철모의 대비). 새 전투에 들어가면 0
     private Integer hiddenRoomStage; // 숨겨진 방을 마지막으로 본 스테이지 (스테이지마다 한 번). 없으면 null
     private RunStats stats = new RunStats(); // 원정 통계 (결과 화면용). 예전 세션에는 없어 빈 값으로 시작한다
+
+    /** @return 원정이 끝난 세션이면 true (결과 화면과 회고에만 쓴다) */
+    @JsonIgnore
+    public boolean isFinished() {
+        return PHASE_GAMEOVER.equals(phase) || PHASE_CLEAR.equals(phase);
+    }
 
     /** 새 전투에 들어갈 때 전투 하나 동안만 유효한 값을 처음으로 되돌린다 */
     public void beginBattle() {

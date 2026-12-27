@@ -162,6 +162,8 @@ public class GameEngineServiceImpl implements GameEngineService {
     /** 조우에서 특수 노드가 나올 확률 (설정 renovaNDelve.game.special-node-chance, 기본 0.30). 테스트에서 0 / 1로 고정한다 */
     @Value("${renovaNDelve.game.special-node-chance:" + SpecialNode.OFFER_CHANCE + "}")
     double specialNodeChance = SpecialNode.OFFER_CHANCE;
+    /** AI가 결말을 쓰지 못했을 때의 요약 */
+    private static final String DEFAULT_NARRATIVE = "천상과 마계 사이, 폐허가 된 왕궁을 헤매던 한 인간의 이야기는 여기서 막을 내렸다.";
     /** 망령 기록에 옮겨 둘 선택 줄 수 */
     private static final int WRAITH_MEMORY_LINES = 3;
     private static final String CHOICE_PREFIX = "[플레이어의 선택]";
@@ -239,6 +241,9 @@ public class GameEngineServiceImpl implements GameEngineService {
         requirePhase(session, GameSession.PHASE_EXPLORE, "지금은 이동할 수 없습니다.");
         PathChoice path = PathChoice.parse(pathValue);
 
+        if (gameSessionService.get(gameState.getGameStateId()) == null) {
+            gameState.returnBeforeBoss(); // 세션이 없으면 보스를 쓰러뜨렸다는 기록도 없다
+        }
         gameState.moveToNextNode();
         session.setContractNote(tickDebt(gameState));
 
@@ -260,7 +265,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             remember(gameState, kingdom.chronicleLine());
         }
 
-        AsyncStageResponseDTO ai = generateNodeContent(stage, node, conversationId);
+        AsyncStageResponseDTO ai = generateNodeContent(stage, node, conversationId, member.getMemberId());
 
         // 보스 노드(10노드)는 무조건 전투.
         // AI가 인카운터를 돌려주거나 몬스터 목록이 비어 있어도 랜덤 보스로 강제 전환한다.
@@ -742,7 +747,7 @@ public class GameEngineServiceImpl implements GameEngineService {
     }
 
     /**
-     * 상점 진열품. 처음 들어왔을 때 한 번 뽑아 세션에 둔다.
+     * 상점 진열품. 진열은 상점에 들어갈 때 끝나 있고, 여기서는 읽기만 한다.
      *
      * @param member 로그인 회원
      * @return 진열품 목록
@@ -754,10 +759,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         GameSession session = gameSessionService.getOrCreate(gameState.getGameStateId());
         requirePhase(session, GameSession.PHASE_SHOP, "상점 이용 단계가 아닙니다.");
 
-        if (session.getShop() == null || session.getShop().isEmpty()) {
-            session.setShop(shopService.generateStock(gameState));
-            gameSessionService.save(session);
-        }
         return toShopItems(session.getShop(), gameState);
     }
 
@@ -838,7 +839,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         }
         // 하루 AI 상한을 넘었으면 이번에는 회고를 만들지 않는다. 시도한 것으로 남기지 않아 상한이 풀린 뒤 다시 열면 만들어진다
         // (연대기의 장은 다음 원정을 시작할 때 서버가 사실만으로 채운다)
-        if (!aiDailyBudget.tryAcquire("런 회고")) {
+        if (!aiDailyBudget.tryAcquire("런 회고", member.getMemberId())) {
             return null;
         }
 
@@ -934,18 +935,23 @@ public class GameEngineServiceImpl implements GameEngineService {
     // 종료 요약
 
     /**
-     * 가장 최근 원정의 요약 (끝난 원정 포함).
+     * 가장 최근에 끝난 원정의 요약. 저장된 결과를 읽기만 한다.
+     * 예전에는 진행 중에도 부를 수 있었고, AI 요약을 기다린 뒤 읽어 둔 세션을 다시 저장해 그 사이의 진행을 되돌렸다.
      *
      * @param member 로그인 회원
      * @return 요약
+     * @throws BusinessException 원정 기록이 없거나 아직 진행 중이면
      */
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public GameSummaryDTO getSummary(MemberEntity member) {
         GameStateEntity gameState = gameStateRepository
                 .findTopByMember_MemberIdOrderByCreatedAtDesc(member.getMemberId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.GAME_RECORD_NOT_FOUND));
         GameSession session = gameSessionService.getOrCreate(gameState.getGameStateId());
+        if (gameState.getIsActive()) {
+            throw new BusinessException(ErrorCode.INVALID_PHASE, "아직 끝나지 않은 원정입니다.", session.getPhase());
+        }
         return buildSummary(gameState, session);
     }
 
@@ -1233,9 +1239,9 @@ public class GameEngineServiceImpl implements GameEngineService {
     /**
      * AI(RAG) 노드 생성. 실패 시 서버 자체 폴백으로 게임 진행을 보장한다.
      */
-    private AsyncStageResponseDTO generateNodeContent(int stage, int node, String conversationId) {
-        // 서비스 전체의 하루 AI 상한을 넘으면 AI를 부르지 않고 바로 아래 폴백으로 간다
-        Optional<AsyncStageResponseDTO> generated = aiDailyBudget.tryAcquire("노드 생성")
+    private AsyncStageResponseDTO generateNodeContent(int stage, int node, String conversationId, Long memberId) {
+        // 회원 몫이나 서비스 전체의 하루 AI 상한을 넘으면 AI를 부르지 않고 바로 아래 폴백으로 간다
+        Optional<AsyncStageResponseDTO> generated = aiDailyBudget.tryAcquire("노드 생성", memberId)
                 ? aiCallRunner.call(() -> monsterRagService.chat(stage, node, conversationId), aiNodeBudgetSeconds,
                         "노드 생성 stage=%d node=%d".formatted(stage, node))
                 : Optional.empty();
@@ -2280,7 +2286,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setContractNote(joinNotes(session.getContractNote(), applyContractToBattle(gameState, monsters, "WRAITH")));
         battleService.rollIntents(monsters);
 
-        String story = wraithAppearance(wraith);
+        String story = wraithAppearance(wraith, gameState.getMember().getMemberId());
         remember(gameState, "[플레이어의 선택] 스테이지 %d에서 지난 원정에 쓰러진 자신의 망령과 마주쳤다.".formatted(stage));
         try {
             stageCacheService.delete(conversationId, stage, node);
@@ -2307,11 +2313,12 @@ public class GameEngineServiceImpl implements GameEngineService {
     /**
      * 망령의 등장 장면. 시간 상한을 넘기면 정해진 문장을 쓴다.
      *
-     * @param wraith 망령
+     * @param wraith   망령
+     * @param memberId 회원 ID (하루 AI 몫을 세는 기준)
      * @return 장면
      */
-    private String wraithAppearance(WraithEntity wraith) {
-        Optional<String> text = aiDailyBudget.tryAcquire("망령 장면")
+    private String wraithAppearance(WraithEntity wraith, Long memberId) {
+        Optional<String> text = aiDailyBudget.tryAcquire("망령 장면", memberId)
                 ? aiCallRunner.call(() -> wraithVoiceService.appearance(wraith), WRAITH_VOICE_BUDGET_SECONDS, "망령 장면")
                 : Optional.empty();
         if (text.isPresent() && !text.get().isBlank()) return text.get();
@@ -2329,26 +2336,25 @@ public class GameEngineServiceImpl implements GameEngineService {
             return monsterRagService.genarateGameOverStory(conversationId(gameState));
         } catch (Exception e) {
             log.warn("AI 서사 요약 실패: {}", e.getMessage());
-            return "천상과 마계 사이, 폐허가 된 왕궁을 헤매던 한 인간의 이야기는 여기서 막을 내렸다.";
+            return DEFAULT_NARRATIVE;
         }
     }
 
     /**
-     * 원정 요약을 만든다. 결말 요약이 아직 없으면 이때 만들어 세션에 둔다.
+     * 원정 요약을 만든다. 결말 요약이 남아 있지 않으면 정해진 문장을 쓴다.
      *
      * @param gameState 게임
      * @param session   게임 세션
      * @return 요약
      */
     private GameSummaryDTO buildSummary(GameStateEntity gameState, GameSession session) {
-        boolean cleared = GameSession.PHASE_CLEAR.equals(session.getPhase());
+        boolean cleared = "CLEAR".equals(gameState.getResult());
         int level = gameState.getGameCharacter() == null ? 1
                 : gameState.getGameCharacter().stream().findFirst().map(GameCharacterEntity::getLevel).orElse(1);
         String narrative = session.getSummaryNarrative();
         if (narrative == null || narrative.isBlank()) {
-            narrative = generateNarrative(gameState);
-            session.setSummaryNarrative(narrative);
-            gameSessionService.save(session);
+            // 하루가 지나 세션이 사라졌거나 포기한 원정이다. 조회할 때마다 AI를 부르지 않고 정해진 문장을 쓴다
+            narrative = cleared ? endingLine(gameState.alignment()) : DEFAULT_NARRATIVE;
         }
         return gameMapper.toGameSummaryDTO(gameState, cleared, level, narrative,
                 gameMapper.toRunStatsDTO(session.getStats() == null ? new RunStats() : session.getStats()));

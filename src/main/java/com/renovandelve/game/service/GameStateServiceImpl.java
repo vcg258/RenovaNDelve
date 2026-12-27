@@ -188,7 +188,7 @@ public class GameStateServiceImpl implements GameStateService {
 
         // 노드 세션 초기화 (EXPLORE)
         gameSessionService.delete(gameState.getGameStateId());
-        gameSessionService.getOrCreate(gameState.getGameStateId());
+        gameSessionService.save(gameSessionService.getOrCreate(gameState.getGameStateId()));
 
         log.info("새 게임 준비 완료 gameStateId={} cost={}", gameState.getGameStateId(), cost);
         return gameState;
