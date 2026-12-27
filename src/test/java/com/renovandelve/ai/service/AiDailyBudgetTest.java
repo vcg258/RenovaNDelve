@@ -43,6 +43,24 @@ class AiDailyBudgetTest {
     }
 
     @Test
+    @DisplayName("한 회원은 전체의 5분의 1까지만 쓴다. 넘으면 모두의 몫은 건드리지 않고 false")
+    void memberShare() {
+        when(rateLimitService.retryAfterSeconds("ai:day:member", "7", 600, Duration.ofDays(1))).thenReturn(3600L);
+
+        assertThat(new AiDailyBudget(rateLimitService, 3000).tryAcquire("노드 생성", 7L)).isFalse();
+        verify(rateLimitService, never()).retryAfterSeconds(eq("ai:day"), anyString(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("회원 몫이 남아 있으면 전체 상한을 이어서 센다")
+    void memberShareThenGlobal() {
+        when(rateLimitService.retryAfterSeconds(anyString(), anyString(), anyInt(), any())).thenReturn(0L);
+
+        assertThat(new AiDailyBudget(rateLimitService, 3000).tryAcquire("노드 생성", 7L)).isTrue();
+        verify(rateLimitService).retryAfterSeconds("ai:day", "all", 3000, Duration.ofDays(1));
+    }
+
+    @Test
     @DisplayName("0 이하로 설정하면 세지 않고 항상 허용한다")
     void disabled() {
         assertThat(new AiDailyBudget(rateLimitService, 0).tryAcquire("노드 생성")).isTrue();

@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * 상한을 넘으면 AI를 부르지 않고 각 기능의 폴백을 쓴다. 게임은 멈추지 않는다
  * (몬스터는 무작위, 서사는 기본 문장, 안내자는 쉬는 중 안내, 회고는 생략).
+ * 게임 진행에 쓰는 호출은 회원별 몫도 함께 센다.
  * 창은 첫 호출부터 24시간이다(자정 기준이 아니다). 0 이하로 설정하면 상한을 두지 않는다.
  */
 @Slf4j
@@ -24,6 +25,9 @@ import java.util.concurrent.atomic.AtomicLong;
 public class AiDailyBudget {
     private static final String BUCKET = "ai:day";
     private static final String SUBJECT = "all";
+    private static final String MEMBER_BUCKET = "ai:day:member";
+    /** 한 회원이 하루에 쓸 수 있는 몫 (전체 상한의 1/5). 한 사람이 모두의 상한을 바닥내지 못하게 한다 */
+    private static final int MEMBER_SHARE_DIVISOR = 5;
     private static final Duration WINDOW = Duration.ofDays(1);
     /** 상한 초과 경고 로그를 이 간격보다 자주 남기지 않는다 */
     private static final long WARN_INTERVAL_MILLIS = Duration.ofMinutes(10).toMillis();
@@ -36,6 +40,23 @@ public class AiDailyBudget {
                          @Value("${renovaNDelve.ai.daily-limit:3000}") int dailyLimit) {
         this.rateLimitService = rateLimitService;
         this.dailyLimit = dailyLimit;
+    }
+
+    /**
+     * 회원의 몫과 전체 상한을 함께 확인하고 AI 호출 한 번을 쓴다. 회원 몫을 넘었으면 전체 상한은 세지 않는다.
+     *
+     * @param label    로그에 남길 호출 종류
+     * @param memberId 회원 ID
+     * @return 호출해도 되면 true
+     */
+    public boolean tryAcquire(String label, Long memberId) {
+        if (dailyLimit <= 0) return true;
+        int share = Math.max(1, dailyLimit / MEMBER_SHARE_DIVISOR);
+        if (rateLimitService.retryAfterSeconds(MEMBER_BUCKET, String.valueOf(memberId), share, WINDOW) > 0) {
+            log.debug("[AI 하루 상한] 회원 몫 {}회를 넘어 폴백을 씁니다. memberId={} 호출={}", share, memberId, label);
+            return false;
+        }
+        return tryAcquire(label);
     }
 
     /**

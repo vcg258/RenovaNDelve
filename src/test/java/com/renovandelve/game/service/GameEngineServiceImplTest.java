@@ -36,6 +36,7 @@ import com.renovandelve.catalog.dto.MonsterDTO;
 import com.renovandelve.game.dto.request.EncounterChoiceRequest;
 import com.renovandelve.ai.dto.response.AsyncStageResponseDTO;
 import com.renovandelve.ai.dto.response.Encounter;
+import com.renovandelve.game.dto.response.GameSummaryDTO;
 import com.renovandelve.game.dto.response.NodeDTO;
 import com.renovandelve.game.dto.response.RewardViewDTO;
 import com.renovandelve.game.dto.response.ShopItemDTO;
@@ -90,6 +91,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -148,13 +150,14 @@ class GameEngineServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        when(aiDailyBudget.tryAcquire(anyString())).thenReturn(true);
+        when(aiDailyBudget.tryAcquire(anyString(), anyLong())).thenReturn(true);
         member = mock(MemberEntity.class);
         when(member.getMemberId()).thenReturn(1L);
 
         session = new GameSession();
         session.setGameStateId(GAME_ID);
         when(gameSessionService.getOrCreate(GAME_ID)).thenReturn(session);
+        when(gameSessionService.get(GAME_ID)).thenReturn(session);
         when(monsterBaseStatusRepository.findByStageAndDifficulty(any(Short.class), any(Short.class)))
                 .thenReturn(Optional.empty());
         engine.contractOfferChance = 0; // 계약 제안은 계약 테스트에서만 켠다
@@ -200,7 +203,7 @@ class GameEngineServiceImplTest {
     @DisplayName("서비스 전체의 하루 AI 상한을 넘으면 AI를 부르지 않고 폴백으로 노드를 만든다")
     void dailyAiBudgetExhaustedSkipsAi() {
         activeGame(1, 9);
-        when(aiDailyBudget.tryAcquire(anyString())).thenReturn(false);
+        when(aiDailyBudget.tryAcquire(anyString(), anyLong())).thenReturn(false);
         when(monsterService.getRandomMonsterBoss()).thenReturn(List.of(monster("유혹의 마왕", 2)));
 
         NodeDTO node = engine.nextNode(member, "SAFE");
@@ -755,6 +758,74 @@ class GameEngineServiceImplTest {
 
         assertThat(result.result()).isEqualTo("LOSE");
         assertThat(session.getPhase()).isEqualTo(GameSession.PHASE_GAMEOVER);
+    }
+
+    // 단계 되감기와 건너뛰기 막기
+
+    @Test
+    @DisplayName("진행 중인 원정의 요약은 거부하고 세션을 건드리지 않는다 (옛 세션을 다시 저장하면 받은 전리품을 또 받을 수 있다)")
+    void summaryOfRunningGameIsRejected() {
+        GameStateEntity gameState = activeGame(1, 3);
+        when(gameStateRepository.findTopByMember_MemberIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.of(gameState));
+        session.setPhase(GameSession.PHASE_REWARD);
+
+        assertThatThrownBy(() -> engine.getSummary(member)).isInstanceOf(BusinessException.class);
+
+        verify(monsterRagService, never()).genarateGameOverStory(anyString());
+        verify(gameSessionService, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("끝난 원정의 요약은 저장된 결과로 만들고 AI를 부르거나 세션을 저장하지 않는다")
+    void summaryOfFinishedGameOnlyReads() {
+        GameStateEntity gameState = activeGame(5, 10);
+        gameState.finish(true);
+        when(gameStateRepository.findTopByMember_MemberIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.of(gameState));
+        // 하루가 지나 세션이 사라진 상태: getOrCreate는 빈 세션을 준다
+
+        GameSummaryDTO summary = engine.getSummary(member);
+
+        assertThat(summary.cleared()).isTrue();
+        assertThat(summary.narrative()).isNotBlank();
+        verify(monsterRagService, never()).genarateGameOverStory(anyString());
+        verify(gameSessionService, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("보스 노드에서 세션이 사라졌으면 다음 스테이지로 넘어가지 않고 보스전을 다시 연다")
+    void lostSessionDoesNotSkipTheBoss() {
+        GameStateEntity gameState = activeGame(5, 10);
+        when(gameSessionService.get(GAME_ID)).thenReturn(null);
+        when(monsterService.getRandomMonsterBoss()).thenReturn(List.of(monster("악마화된 왕", 2)));
+
+        NodeDTO node = engine.nextNode(member, "SAFE");
+
+        assertThat(node.nodeType()).isEqualTo("BOSS");
+        assertThat(gameState.getCurrentStage()).isEqualTo(5);
+        assertThat(gameState.getCurrentNodeId()).isEqualTo(10L);
+    }
+
+    @Test
+    @DisplayName("보스를 쓰러뜨리고 세션이 남아 있으면 다음 스테이지로 내려간다")
+    void keptSessionMovesOnAfterTheBoss() {
+        GameStateEntity gameState = activeGame(1, 10);
+        when(monsterService.getRandomMonsterNormal()).thenReturn(List.of(monster("고블린", 0)));
+
+        engine.nextNode(member, "SAFE");
+
+        assertThat(gameState.getCurrentStage()).isEqualTo(2);
+        assertThat(gameState.getCurrentNodeId()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("상점 조회는 세션을 저장하지 않는다")
+    void readingShopDoesNotWrite() {
+        activeGame(1, 3);
+        session.setPhase(GameSession.PHASE_SHOP);
+
+        assertThat(engine.getShop(member)).isEmpty();
+
+        verify(gameSessionService, never()).save(any());
     }
 
     // 레노바 연대기
@@ -1600,7 +1671,7 @@ class GameEngineServiceImplTest {
         GameCharacterEntity character = GameCharacterEntity.builder()
                 .currentHp(50).maxHp(50).attack(10).defense(3).build();
         GameStateEntity gameState = GameStateEntity.builder()
-                .gameStateId(GAME_ID).currentStage(stage).currentNodeId(node)
+                .gameStateId(GAME_ID).currentStage(stage).currentNodeId(node).member(member)
                 .gameCharacter(new ArrayList<>(List.of(character)))
                 .build();
         when(gameStateRepository.findByMember_MemberIdAndIsActiveTrue(1L)).thenReturn(Optional.of(gameState));

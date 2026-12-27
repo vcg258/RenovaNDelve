@@ -131,9 +131,7 @@ public class WraithService {
      * @param wraith  망령
      */
     public static void dress(SessionMonster monster, WraithEntity wraith) {
-        int hp = Math.max(1, (int) Math.round(monster.getMaxHp() * HP_MULTIPLIER));
-        monster.setMaxHp(hp);
-        monster.setCurrentHp(hp);
+        monster.scaleHp(HP_MULTIPLIER);
         monster.setName(WRAITH_NAME);
         monster.setMonsterId(null);
         monster.setScoreReward(SCORE_REWARD);
