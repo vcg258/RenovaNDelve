@@ -31,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 회원 도감 등록. 상점 구매, 스킬 습득, 원정 종료가 모두 이 서비스로 등록한다.
@@ -47,6 +48,25 @@ public class CollectionService {
     private final CollectionRelicRepository collectionRelicRepository;
     private final CollectionConsumableRepository collectionConsumableRepository;
     private final CollectionMapper collectionMapper;
+
+    /**
+     * 회원의 도감에 있는 항목 ID. 상점과 전리품이 미획득 항목을 가려내는 데 쓴다.
+     *
+     * @param member   회원
+     * @param itemType WEAPON / ARMOR / HELMET / SKILL / RELIC
+     * @return 등록한 ID (미획득을 표시하지 않는 종류면 빈 집합)
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> collectedIds(MemberEntity member, String itemType) {
+        return switch (itemType) {
+            case "WEAPON" -> collectionWeaponRepository.findWeaponIdsByMember(member);
+            case "ARMOR" -> collectionArmorRepository.findArmorIdsByMember(member);
+            case "HELMET" -> collectionHelmetRepository.findHelmetIdsByMember(member);
+            case "SKILL" -> collectionSkillRepository.findSkillIdsByMember(member);
+            case "RELIC" -> collectionRelicRepository.findRelicIdsByMember(member);
+            default -> Set.of();
+        };
+    }
 
     /**
      * 스킬를 도감에 등록한다. 이미 있으면 건너뛴다.

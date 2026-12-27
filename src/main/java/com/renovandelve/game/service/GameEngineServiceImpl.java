@@ -78,6 +78,7 @@ import com.renovandelve.catalog.repository.SkillRepository;
 import com.renovandelve.ai.service.AsyncPrefetchService;
 import com.renovandelve.ai.service.MonsterRagService;
 import com.renovandelve.ai.service.WraithVoiceService;
+import com.renovandelve.collection.service.CollectionService;
 import com.renovandelve.ai.service.RunReviewService;
 import com.renovandelve.game.service.redis.GameSessionService;
 import com.renovandelve.ai.service.StageCacheService;
@@ -118,6 +119,7 @@ public class GameEngineServiceImpl implements GameEngineService {
     private final ChatMemory chatMemory;
     private final StageCacheService stageCacheService;
     private final SkillSlotService skillSlotService;
+    private final CollectionService collectionService;
     private final WraithService wraithService;
     private final WraithVoiceService wraithVoiceService;
     private final AsyncPrefetchService asyncPrefetchService;
@@ -160,6 +162,8 @@ public class GameEngineServiceImpl implements GameEngineService {
     /** 조우에서 특수 노드가 나올 확률 (설정 renovaNDelve.game.special-node-chance, 기본 0.30). 테스트에서 0 / 1로 고정한다 */
     @Value("${renovaNDelve.game.special-node-chance:" + SpecialNode.OFFER_CHANCE + "}")
     double specialNodeChance = SpecialNode.OFFER_CHANCE;
+    /** AI가 결말을 쓰지 못했을 때의 요약 */
+    private static final String DEFAULT_NARRATIVE = "천상과 마계 사이, 폐허가 된 왕궁을 헤매던 한 인간의 이야기는 여기서 막을 내렸다.";
     /** 망령 기록에 옮겨 둘 선택 줄 수 */
     private static final int WRAITH_MEMORY_LINES = 3;
     private static final String CHOICE_PREFIX = "[플레이어의 선택]";
@@ -199,7 +203,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         switch (session.getPhase()) {
             case GameSession.PHASE_BATTLE -> node = battleNode(session);
             case GameSession.PHASE_ENCOUNTER -> node = encounterNode(session, session.getStory());
-            case GameSession.PHASE_REWARD -> reward = toRewardView(session.getReward());
+            case GameSession.PHASE_REWARD -> reward = toRewardView(session.getReward(), gameState.getMember());
             case GameSession.PHASE_SHOP -> shop = toShopItems(session.getShop(), gameState);
             case GameSession.PHASE_GAMEOVER, GameSession.PHASE_CLEAR -> summary = buildSummary(gameState, session);
             default -> { /* EXPLORE */ }
@@ -237,6 +241,9 @@ public class GameEngineServiceImpl implements GameEngineService {
         requirePhase(session, GameSession.PHASE_EXPLORE, "지금은 이동할 수 없습니다.");
         PathChoice path = PathChoice.parse(pathValue);
 
+        if (gameSessionService.get(gameState.getGameStateId()) == null) {
+            gameState.returnBeforeBoss(); // 세션이 없으면 보스를 쓰러뜨렸다는 기록도 없다
+        }
         gameState.moveToNextNode();
         session.setContractNote(tickDebt(gameState));
 
@@ -258,7 +265,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             remember(gameState, kingdom.chronicleLine());
         }
 
-        AsyncStageResponseDTO ai = generateNodeContent(stage, node, conversationId);
+        AsyncStageResponseDTO ai = generateNodeContent(stage, node, conversationId, member.getMemberId());
 
         // 보스 노드(10노드)는 무조건 전투.
         // AI가 인카운터를 돌려주거나 몬스터 목록이 비어 있어도 랜덤 보스로 강제 전환한다.
@@ -279,15 +286,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             session.setContractNote(joinNotes(session.getContractNote(), applyContractToBattle(gameState, monsters, nodeType)));
             battleService.rollIntents(monsters); // 첫 턴 행동 예고
 
-            session.setPhase(GameSession.PHASE_BATTLE);
-            session.setPath(path.name());
-            session.setPathNote(path.battleNote());
-            session.setNodeType(nodeType);
-            session.setStory(ai.story());
-            session.setWraithId(null);
-            session.setMonsters(monsters);
-            session.beginBattle(); // 각성, 연계, 첫 턴 판정을 새 전투에 맞춘다
-            session.setChoices(new ArrayList<>());
+            session.enterBattle(nodeType, ai.story(), monsters, null, path);
             gameSessionService.save(session);
 
             return battleNode(session);
@@ -314,15 +313,10 @@ public class GameEngineServiceImpl implements GameEngineService {
             }
         }
 
-        session.setPhase(GameSession.PHASE_ENCOUNTER);
-        session.setPath(PathChoice.SAFE.name()); // 조우 이벤트에는 길 선택이 영향을 주지 않는다
         // 고른 길이 무시된 것을 숨기지 않는다 (효과가 적용되지 않은 것처럼 보인다는 플레이 피드백)
-        session.setPathNote(path == PathChoice.SAFE ? null
-                : "%s을 골랐지만 싸움이 벌어지지 않았다. 조우에서는 길의 효과가 적용되지 않는다.".formatted(path.getTitle()));
-        session.setNodeType(encounterType);
-        session.setStory(ai.story() != null ? ai.story() : encounter.text());
-        session.setMonsters(new ArrayList<>());
-        session.setChoices(choices);
+        String pathNote = path == PathChoice.SAFE ? null
+                : "%s을 골랐지만 싸움이 벌어지지 않았다. 조우에서는 길의 효과가 적용되지 않는다.".formatted(path.getTitle());
+        session.enterEncounter(encounterType, ai.story() != null ? ai.story() : encounter.text(), choices, pathNote);
         gameSessionService.save(session);
 
         return encounterNode(session, encounterText);
@@ -563,10 +557,7 @@ public class GameEngineServiceImpl implements GameEngineService {
                 .formatted(gameState.getCurrentStage(), foe, Josa.eulReul(foe)));
 
         gameState.resetSkillCooldowns();
-        session.setTempAtkBonus(0);
-        session.setTempDefBonus(0);
-        session.setMonsters(new ArrayList<>());
-        session.setPhase(GameSession.PHASE_EXPLORE);
+        session.leaveNode(GameSession.PHASE_EXPLORE);
         gameSessionService.save(session);
 
         return fledResult(log, statusAssembler.toStatusDTO(gameState), session.getPhase());
@@ -658,7 +649,11 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         EncounterChoice choice = choices.get(request.choiceIndex());
         GameCharacterEntity character = character(gameState);
+        boolean newRelic = choice.getRefId() != null && !gameState.ownsRelic(choice.getRefId())
+                && !collectionService.collectedIds(gameState.getMember(), "RELIC").contains(choice.getRefId());
         String outcome = applyEncounterEffect(gameState, character, choice);
+        String firstRelic = newRelic && gameState.ownsRelic(choice.getRefId())
+                ? relicRepository.findById(choice.getRefId()).map(RelicEntity::getName).orElse(null) : null;
 
         // 선택이 성향으로 쌓이고, AI 대화 기록에 남아 다음 장면과 결말이 이 선택을 이어받는다
         Faction faction = Faction.parse(choice.getFaction());
@@ -677,14 +672,14 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (character.getCurrentHp() <= 0 && !tryRevive(gameState, character, new ArrayList<>())) {
             terminate(gameState, session, false);
             gameSessionService.save(session);
-            return new EncounterOutcomeDTO(outcome + " ... 치명적인 결과였다.", statusAssembler.toStatusDTO(gameState), session.getPhase());
+            return new EncounterOutcomeDTO(outcome + " ... 치명적인 결과였다.", statusAssembler.toStatusDTO(gameState),
+                    session.getPhase(), firstRelic);
         }
 
-        session.setPhase(GameSession.PHASE_EXPLORE);
-        session.setChoices(new ArrayList<>());
+        session.finishEncounter();
         gameSessionService.save(session);
 
-        return new EncounterOutcomeDTO(outcome, statusAssembler.toStatusDTO(gameState), session.getPhase());
+        return new EncounterOutcomeDTO(outcome, statusAssembler.toStatusDTO(gameState), session.getPhase(), firstRelic);
     }
 
     // 보상 / 상점
@@ -725,17 +720,14 @@ public class GameEngineServiceImpl implements GameEngineService {
         }
 
         // 상점 오픈
-        session.setReward(null);
-        session.setPhase(GameSession.PHASE_SHOP);
-        session.setShop(shopService.generateStock(gameState));
-        session.setShopRerolls(0);
+        session.openShop(shopService.generateStock(gameState));
         gameSessionService.save(session);
 
         return statusAssembler.toStatusDTO(gameState);
     }
 
     /**
-     * 상점 진열품. 처음 들어왔을 때 한 번 뽑아 세션에 둔다.
+     * 상점 진열품. 진열은 상점에 들어갈 때 끝나 있고, 여기서는 읽기만 한다.
      *
      * @param member 로그인 회원
      * @return 진열품 목록
@@ -747,10 +739,6 @@ public class GameEngineServiceImpl implements GameEngineService {
         GameSession session = gameSessionService.getOrCreate(gameState.getGameStateId());
         requirePhase(session, GameSession.PHASE_SHOP, "상점 이용 단계가 아닙니다.");
 
-        if (session.getShop() == null || session.getShop().isEmpty()) {
-            session.setShop(shopService.generateStock(gameState));
-            gameSessionService.save(session);
-        }
         return toShopItems(session.getShop(), gameState);
     }
 
@@ -799,8 +787,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         // 비용은 서버가 계산한다. 골드가 부족하면 deductGold가 예외를 던지고 재고는 그대로 남는다.
         gameState.deductGold(rerollCost(gameState, session));
 
-        session.setShop(shopService.generateStock(gameState));
-        session.setShopRerolls(session.getShopRerolls() + 1);
+        session.restockShop(shopService.generateStock(gameState));
         gameSessionService.save(session);
 
         return getView(member);
@@ -831,7 +818,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         }
         // 하루 AI 상한을 넘었으면 이번에는 회고를 만들지 않는다. 시도한 것으로 남기지 않아 상한이 풀린 뒤 다시 열면 만들어진다
         // (연대기의 장은 다음 원정을 시작할 때 서버가 사실만으로 채운다)
-        if (!aiDailyBudget.tryAcquire("런 회고")) {
+        if (!aiDailyBudget.tryAcquire("런 회고", member.getMemberId())) {
             return null;
         }
 
@@ -864,12 +851,7 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         // 보스를 쓰러뜨린 직후에는 다음 구역으로 내려가기 전 모닥불에 들른다
         long node = gameState.getCurrentNodeId() == null ? 0 : gameState.getCurrentNodeId();
-        session.setPhase(node >= NODES_PER_STAGE ? GameSession.PHASE_REST : GameSession.PHASE_EXPLORE);
-        session.setMonsters(new ArrayList<>());
-        session.setChoices(new ArrayList<>());
-        session.setShop(new ArrayList<>());
-        session.setTempAtkBonus(0);
-        session.setTempDefBonus(0);
+        session.leaveNode(node >= NODES_PER_STAGE ? GameSession.PHASE_REST : GameSession.PHASE_EXPLORE);
         gameSessionService.save(session);
 
         return getView(member);
@@ -927,18 +909,23 @@ public class GameEngineServiceImpl implements GameEngineService {
     // 종료 요약
 
     /**
-     * 가장 최근 원정의 요약 (끝난 원정 포함).
+     * 가장 최근에 끝난 원정의 요약. 저장된 결과를 읽기만 한다.
+     * 예전에는 진행 중에도 부를 수 있었고, AI 요약을 기다린 뒤 읽어 둔 세션을 다시 저장해 그 사이의 진행을 되돌렸다.
      *
      * @param member 로그인 회원
      * @return 요약
+     * @throws BusinessException 원정 기록이 없거나 아직 진행 중이면
      */
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public GameSummaryDTO getSummary(MemberEntity member) {
         GameStateEntity gameState = gameStateRepository
                 .findTopByMember_MemberIdOrderByCreatedAtDesc(member.getMemberId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.GAME_RECORD_NOT_FOUND));
         GameSession session = gameSessionService.getOrCreate(gameState.getGameStateId());
+        if (gameState.getIsActive()) {
+            throw new BusinessException(ErrorCode.INVALID_PHASE, "아직 끝나지 않은 원정입니다.", session.getPhase());
+        }
         return buildSummary(gameState, session);
     }
 
@@ -1125,16 +1112,13 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (pacts.isEmpty()) return;
         for (SessionMonster monster : monsters) {
             if (pacts.contains(Pact.IRON_FOE)) {
-                int hp = Math.max(1, (int) Math.round(monster.getMaxHp() * 1.2));
-                monster.setMaxHp(hp);
-                monster.setCurrentHp(hp);
+                monster.scaleHp(1.2);
             }
             if (pacts.contains(Pact.FURY)) {
-                monster.setAtk(Math.max(1, (int) Math.round(monster.getAtk() * 1.15)));
+                monster.scaleAttack(1.15);
             }
             if (pacts.contains(Pact.WRATHFUL_LORDS) && monster.getMonsterType() == 2) {
-                monster.setEnraged(true);
-                monster.setAtk(Math.max(1, (int) Math.round(monster.getAtk() * 1.3)));
+                monster.enrage(BattleServiceImpl.ENRAGE_ATK_MULTIPLIER);
             }
         }
     }
@@ -1144,12 +1128,10 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (kingdom == null) return;
         for (SessionMonster monster : monsters) {
             if (kingdom.getEnemyHpMultiplier() != 1.0) {
-                int hp = Math.max(1, (int) Math.round(monster.getMaxHp() * kingdom.getEnemyHpMultiplier()));
-                monster.setMaxHp(hp);
-                monster.setCurrentHp(hp);
+                monster.scaleHp(kingdom.getEnemyHpMultiplier());
             }
             if (kingdom.getEnemyAttackMultiplier() != 1.0) {
-                monster.setAtk(Math.max(1, (int) Math.round(monster.getAtk() * kingdom.getEnemyAttackMultiplier())));
+                monster.scaleAttack(kingdom.getEnemyAttackMultiplier());
             }
         }
     }
@@ -1212,10 +1194,8 @@ public class GameEngineServiceImpl implements GameEngineService {
     private void applyPath(List<SessionMonster> monsters, PathChoice path) {
         for (SessionMonster monster : monsters) {
             if (path.getEnemyMultiplier() != 1.0) {
-                int hp = Math.max(1, (int) Math.round(monster.getMaxHp() * path.getEnemyMultiplier()));
-                monster.setMaxHp(hp);
-                monster.setCurrentHp(hp);
-                monster.setAtk(Math.max(1, (int) Math.round(monster.getAtk() * path.getEnemyMultiplier())));
+                monster.scaleHp(path.getEnemyMultiplier());
+                monster.scaleAttack(path.getEnemyMultiplier());
             }
             if (path.isAmbush()) {
                 monster.getBuffs().merge(BattleServiceImpl.BUFF_STUN, 1, Integer::sum);
@@ -1226,9 +1206,9 @@ public class GameEngineServiceImpl implements GameEngineService {
     /**
      * AI(RAG) 노드 생성. 실패 시 서버 자체 폴백으로 게임 진행을 보장한다.
      */
-    private AsyncStageResponseDTO generateNodeContent(int stage, int node, String conversationId) {
-        // 서비스 전체의 하루 AI 상한을 넘으면 AI를 부르지 않고 바로 아래 폴백으로 간다
-        Optional<AsyncStageResponseDTO> generated = aiDailyBudget.tryAcquire("노드 생성")
+    private AsyncStageResponseDTO generateNodeContent(int stage, int node, String conversationId, Long memberId) {
+        // 회원 몫이나 서비스 전체의 하루 AI 상한을 넘으면 AI를 부르지 않고 바로 아래 폴백으로 간다
+        Optional<AsyncStageResponseDTO> generated = aiDailyBudget.tryAcquire("노드 생성", memberId)
                 ? aiCallRunner.call(() -> monsterRagService.chat(stage, node, conversationId), aiNodeBudgetSeconds,
                         "노드 생성 stage=%d node=%d".formatted(stage, node))
                 : Optional.empty();
@@ -1591,9 +1571,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         // 쿨타임 초기화
         gameState.resetSkillCooldowns();
 
-        // 임시 버프 해제
-        session.setTempAtkBonus(0);
-        session.setTempDefBonus(0);
+        session.clearBattleBonus();
 
         boolean cleared = stage >= FINAL_STAGE && node >= NODES_PER_STAGE;
         if (cleared) {
@@ -1620,11 +1598,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             log.add(recoveredRelicId == null
                     ? "계약서의 작은 글씨가 타오른다: 전리품은 그의 몫이다. 붉은 손이 전리품을 거둬 간다. (계약 종료)"
                     : "계약서의 작은 글씨가 타오른다: 전리품은 그의 몫이다. 붉은 손이 낯익은 유물까지 거둬 간다. (계약 종료)");
-            session.setPathNote(null);
-            session.setReward(null);
-            session.setPhase(GameSession.PHASE_SHOP);
-            session.setShop(shopService.generateStock(gameState));
-            session.setShopRerolls(0);
+            session.openShop(shopService.generateStock(gameState));
             gameSessionService.save(session);
             return wonResult(log, toBattleMonsterDTOs(session.getMonsters()),
                     statusAssembler.toStatusDTO(gameState), null, session.getPhase());
@@ -1642,13 +1616,11 @@ public class GameEngineServiceImpl implements GameEngineService {
             relicIds.add(0, recoveredRelicId);
             reward.setRelicIds(relicIds);
         }
-        session.setReward(reward);
-        session.setPathNote(null);
-        session.setPhase(GameSession.PHASE_REWARD);
+        session.offerReward(reward);
         gameSessionService.save(session);
 
         return wonResult(log, toBattleMonsterDTOs(session.getMonsters()),
-                statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward()), session.getPhase());
+                statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward(), gameState.getMember()), session.getPhase());
     }
 
     /**
@@ -1895,7 +1867,8 @@ public class GameEngineServiceImpl implements GameEngineService {
     }
 
     /**
-     * 유물을 얻는다. 같은 유물은 두 번 가질 수 없다.
+     * 유물을 얻고 도감에 등록한다. 같은 유물은 두 번 가질 수 없다.
+     * 원정이 끝날 때만 등록하면 도중에 제단에 바친 유물이 빠지고, 다음 상점에서 다시 미획득으로 보인다.
      *
      * @param gameState 게임
      * @param relicId   유물 ID
@@ -1907,6 +1880,7 @@ public class GameEngineServiceImpl implements GameEngineService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.ITEM_NOT_FOUND, "유물을 찾을 수 없습니다."));
         // cascade로도 저장되지만, 같은 응답에 담을 칸 ID를 지금 받기 위해 바로 저장한다
         gameRelicInventoryRepository.save(gameState.addRelic(relic));
+        collectionService.registerRelic(gameState.getMember(), relic);
     }
 
     /**
@@ -2033,7 +2007,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (form != null && relicPool.size() >= SpecialNode.HIDDEN_ROOM_RELICS
                 && !Integer.valueOf(stage).equals(session.getHiddenRoomStage())) {
             session.setHiddenRoomStage(stage);
-            return new SpecialOffer(SpecialNode.HIDDEN_ROOM, buildHiddenRoomChoices(form.getFaction(), relicPool));
+            return new SpecialOffer(SpecialNode.HIDDEN_ROOM, buildHiddenRoomChoices(form.getFaction(), relicPool, gameState.getMember()));
         }
         List<SpecialOffer> offers = new ArrayList<>();
         List<EncounterChoice> gamble = buildGambleChoices(gameState, relicPool);
@@ -2097,15 +2071,20 @@ public class GameEngineServiceImpl implements GameEngineService {
      *
      * @param faction   변신한 세력
      * @param relicPool 아직 없는 유물 (두 점 이상)
+     * @param member    회원 (도감에 없는 유물 표시용)
      * @return 선택지
      */
-    private List<EncounterChoice> buildHiddenRoomChoices(Faction faction, List<RelicEntity> relicPool) {
+    private List<EncounterChoice> buildHiddenRoomChoices(Faction faction, List<RelicEntity> relicPool,
+                                                         MemberEntity member) {
+        Set<Long> collected = collectionService.collectedIds(member, "RELIC");
         List<RelicEntity> pool = new ArrayList<>(relicPool);
         Collections.shuffle(pool, random);
         List<EncounterChoice> choices = new ArrayList<>();
         for (RelicEntity relic : pool.subList(0, SpecialNode.HIDDEN_ROOM_RELICS)) {
-            choices.add(choice(faction, "[%s]을(를) 집어 든다. %s".formatted(relic.getName(), relic.getEffectDesc()),
-                    "RELIC", 0, relic.getRelicId()));
+            EncounterChoice take = choice(faction, "[%s]%s 집어 든다. %s".formatted(relic.getName(),
+                    Josa.eulReul(relic.getName()), relic.getEffectDesc()), "RELIC", 0, relic.getRelicId());
+            take.setUncollected(!collected.contains(relic.getRelicId()));
+            choices.add(take);
         }
         // 변신한 자의 방에서 떠나는 것은 어느 쪽의 방식도 아니다. 성향이 오르지 않는다
         choices.add(choice(null, "아무것도 손대지 않고 나온다", "NOTHING", 0, null));
@@ -2209,7 +2188,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (contract == null) return null;
         if (contract.clause() == DemonContract.Clause.SHADOW_PACT) {
             for (SessionMonster monster : monsters) {
-                monster.setAtk(Math.max(1, (int) Math.round(monster.getAtk() * DemonContract.SHADOW_ATTACK_MULTIPLIER)));
+                monster.scaleAttack(DemonContract.SHADOW_ATTACK_MULTIPLIER);
             }
             DemonContract next = contract.tick();
             gameState.bindContract(next.due() ? null : next);
@@ -2266,7 +2245,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         session.setContractNote(joinNotes(session.getContractNote(), applyContractToBattle(gameState, monsters, "WRAITH")));
         battleService.rollIntents(monsters);
 
-        String story = wraithAppearance(wraith);
+        String story = wraithAppearance(wraith, gameState.getMember().getMemberId());
         remember(gameState, "[플레이어의 선택] 스테이지 %d에서 지난 원정에 쓰러진 자신의 망령과 마주쳤다.".formatted(stage));
         try {
             stageCacheService.delete(conversationId, stage, node);
@@ -2275,15 +2254,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             log.warn("망령 노드의 프리페치 처리 실패: {}", e.getMessage());
         }
 
-        session.setPhase(GameSession.PHASE_BATTLE);
-        session.setPath(path.name());
-        session.setPathNote(path.battleNote());
-        session.setNodeType("WRAITH");
-        session.setStory(story);
-        session.setWraithId(wraith.getWraithId());
-        session.setMonsters(monsters);
-        session.beginBattle(); // 각성, 연계, 첫 턴 판정을 새 전투에 맞춘다
-        session.setChoices(new ArrayList<>());
+        session.enterBattle("WRAITH", story, monsters, wraith.getWraithId(), path);
         gameSessionService.save(session);
         log.info("망령 출현 gameStateId={} wraithId={} stage={} node={}",
                 gameState.getGameStateId(), wraith.getWraithId(), stage, node);
@@ -2293,11 +2264,12 @@ public class GameEngineServiceImpl implements GameEngineService {
     /**
      * 망령의 등장 장면. 시간 상한을 넘기면 정해진 문장을 쓴다.
      *
-     * @param wraith 망령
+     * @param wraith   망령
+     * @param memberId 회원 ID (하루 AI 몫을 세는 기준)
      * @return 장면
      */
-    private String wraithAppearance(WraithEntity wraith) {
-        Optional<String> text = aiDailyBudget.tryAcquire("망령 장면")
+    private String wraithAppearance(WraithEntity wraith, Long memberId) {
+        Optional<String> text = aiDailyBudget.tryAcquire("망령 장면", memberId)
                 ? aiCallRunner.call(() -> wraithVoiceService.appearance(wraith), WRAITH_VOICE_BUDGET_SECONDS, "망령 장면")
                 : Optional.empty();
         if (text.isPresent() && !text.get().isBlank()) return text.get();
@@ -2315,26 +2287,25 @@ public class GameEngineServiceImpl implements GameEngineService {
             return monsterRagService.genarateGameOverStory(conversationId(gameState));
         } catch (Exception e) {
             log.warn("AI 서사 요약 실패: {}", e.getMessage());
-            return "천상과 마계 사이, 폐허가 된 왕궁을 헤매던 한 인간의 이야기는 여기서 막을 내렸다.";
+            return DEFAULT_NARRATIVE;
         }
     }
 
     /**
-     * 원정 요약을 만든다. 결말 요약이 아직 없으면 이때 만들어 세션에 둔다.
+     * 원정 요약을 만든다. 결말 요약이 남아 있지 않으면 정해진 문장을 쓴다.
      *
      * @param gameState 게임
      * @param session   게임 세션
      * @return 요약
      */
     private GameSummaryDTO buildSummary(GameStateEntity gameState, GameSession session) {
-        boolean cleared = GameSession.PHASE_CLEAR.equals(session.getPhase());
+        boolean cleared = "CLEAR".equals(gameState.getResult());
         int level = gameState.getGameCharacter() == null ? 1
                 : gameState.getGameCharacter().stream().findFirst().map(GameCharacterEntity::getLevel).orElse(1);
         String narrative = session.getSummaryNarrative();
         if (narrative == null || narrative.isBlank()) {
-            narrative = generateNarrative(gameState);
-            session.setSummaryNarrative(narrative);
-            gameSessionService.save(session);
+            // 하루가 지나 세션이 사라졌거나 포기한 원정이다. 조회할 때마다 AI를 부르지 않고 정해진 문장을 쓴다
+            narrative = cleared ? endingLine(gameState.alignment()) : DEFAULT_NARRATIVE;
         }
         return gameMapper.toGameSummaryDTO(gameState, cleared, level, narrative,
                 gameMapper.toRunStatsDTO(session.getStats() == null ? new RunStats() : session.getStats()));
@@ -2405,7 +2376,8 @@ public class GameEngineServiceImpl implements GameEngineService {
         SpecialNode special = SpecialNode.find(type);
         String text = special != null ? special.getScene() : encounterText;
         return new NodeDTO(type, session.getStory(), null,
-                new EncounterDTO(text, choiceLabels(session), choiceFactions(session)),
+                new EncounterDTO(text, choiceLabels(session), choiceFactions(session),
+                        session.getChoices().stream().map(EncounterChoice::isUncollected).toList()),
                 null, session.getPathNote(), session.getContractNote());
     }
 
@@ -2435,14 +2407,22 @@ public class GameEngineServiceImpl implements GameEngineService {
      * 세션의 보상 후보 ID를 화면용 정보로 바꾼다.
      *
      * @param options 보상 후보
+     * @param member  회원 (도감에 없는 후보 표시용)
      * @return 화면용 보상, 없으면 null
      */
-    private RewardViewDTO toRewardView(RewardOptions options) {
+    private RewardViewDTO toRewardView(RewardOptions options, MemberEntity member) {
         if (options == null) return null;
         List<SkillInfoDTO> skills = catalogMapper.toSkillInfoDTOs(skillRepository.findAllById(options.getSkillIds()));
         List<RelicDTO> relics = catalogMapper.toRelicDTOs(relicRepository.findAllById(options.getRelicIds()));
         List<ConsumableDTO> consumables = catalogMapper.toConsumableDTOs(consumableRepository.findAllById(options.getConsumableIds()));
-        return new RewardViewDTO(options.getExp(), options.getGold(), skills, relics, consumables);
+        return new RewardViewDTO(options.getExp(), options.getGold(), skills, relics, consumables,
+                uncollected(options.getSkillIds(), collectionService.collectedIds(member, "SKILL")),
+                uncollected(options.getRelicIds(), collectionService.collectedIds(member, "RELIC")));
+    }
+
+    /** 도감에 없는 ID만 남긴다 */
+    private List<Long> uncollected(List<Long> ids, Set<Long> collected) {
+        return ids.stream().filter(id -> !collected.contains(id)).toList();
     }
 
     /**
@@ -2455,9 +2435,12 @@ public class GameEngineServiceImpl implements GameEngineService {
     private List<ShopItemDTO> toShopItems(List<ShopStockItem> stock, GameStateEntity gameState) {
         if (stock == null) return List.of();
         GameEquipmentEntity equipped = gameState.getGameEquipment();
+        Map<String, Set<Long>> collected = stock.stream().map(ShopStockItem::getItemType).distinct()
+                .collect(Collectors.toMap(type -> type, type -> collectionService.collectedIds(gameState.getMember(), type)));
         return stock.stream()
                 .map(item -> gameMapper.toShopItemDTO(item, currentBonus(item.getItemType(), equipped),
-                        currentTraits(item.getItemType(), equipped)))
+                        currentTraits(item.getItemType(), equipped),
+                        !"CONSUMABLE".equals(item.getItemType()) && !collected.get(item.getItemType()).contains(item.getItemId())))
                 .toList();
     }
 

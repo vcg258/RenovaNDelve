@@ -47,4 +47,33 @@ public class SessionMonster {
     public void damage(int amount) {
         this.currentHp = Math.max(0, this.currentHp - Math.max(0, amount));
     }
+
+    /**
+     * 전투를 시작하기 전에 최대 HP를 배율만큼 바꾸고 가득 채운다.
+     *
+     * @param multiplier 배율
+     */
+    public void scaleHp(double multiplier) {
+        this.maxHp = Math.max(1, (int) Math.round(maxHp * multiplier));
+        this.currentHp = this.maxHp;
+    }
+
+    /**
+     * 공격력을 배율만큼 바꾼다. 1 아래로는 내려가지 않는다.
+     *
+     * @param multiplier 배율
+     */
+    public void scaleAttack(double multiplier) {
+        this.atk = Math.max(1, (int) Math.round(atk * multiplier));
+    }
+
+    /**
+     * 격노한다.
+     *
+     * @param attackMultiplier 공격력 배율
+     */
+    public void enrage(double attackMultiplier) {
+        this.enraged = true;
+        scaleAttack(attackMultiplier);
+    }
 }

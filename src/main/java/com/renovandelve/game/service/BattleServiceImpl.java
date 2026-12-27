@@ -43,7 +43,8 @@ public class BattleServiceImpl implements BattleService {
     static final double BLEED_HP_RATIO = 0.001;
     /** 독 한 스택의 턴당 피해 = 적 최대 HP의 이 비율 (최소 1) */
     static final double POISON_HP_RATIO = 0.002;
-    private static final double ENRAGE_ATK_MULTIPLIER = 1.3;
+    /** 격노한 보스의 공격력 배율 (분노한 군주 서약도 같은 값을 쓴다) */
+    static final double ENRAGE_ATK_MULTIPLIER = 1.3;
     // 방어력이 공격력을 넘어서면 모든 피해가 1이 되어 후반 전투가 무의미해진다.
     // 공격력의 일정 비율은 방어력과 무관하게 항상 들어오도록 하한을 둔다.
     private static final double MIN_DAMAGE_RATIO = 0.15;
@@ -356,8 +357,7 @@ public class BattleServiceImpl implements BattleService {
         for (SessionMonster monster : monsters) {
             if (!monster.isAlive() || monster.getMonsterType() != 2 || monster.isEnraged()) continue;
             if (monster.getCurrentHp() * 2 <= monster.getMaxHp()) {
-                monster.setEnraged(true);
-                monster.setAtk((int) Math.round(monster.getAtk() * ENRAGE_ATK_MULTIPLIER));
+                monster.enrage(ENRAGE_ATK_MULTIPLIER);
                 log.add("%s%s 격노한다! 공격력이 크게 상승했다".formatted(monster.getName(), Josa.iGa(monster.getName())));
             }
         }

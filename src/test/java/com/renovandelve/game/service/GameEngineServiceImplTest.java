@@ -29,13 +29,18 @@ import com.renovandelve.game.dto.response.TurnResultDTO;
 import com.renovandelve.game.engine.Pact;
 import com.renovandelve.game.engine.RewardOptions;
 import com.renovandelve.game.engine.SessionMonster;
+import com.renovandelve.game.engine.ShopStockItem;
 import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import com.renovandelve.catalog.dto.MonsterDTO;
 import com.renovandelve.game.dto.request.EncounterChoiceRequest;
 import com.renovandelve.ai.dto.response.AsyncStageResponseDTO;
 import com.renovandelve.ai.dto.response.Encounter;
+import com.renovandelve.game.dto.response.GameSummaryDTO;
 import com.renovandelve.game.dto.response.NodeDTO;
+import com.renovandelve.game.dto.response.RewardViewDTO;
+import com.renovandelve.game.dto.response.ShopItemDTO;
+import com.renovandelve.collection.service.CollectionService;
 import com.renovandelve.game.engine.EncounterChoice;
 import com.renovandelve.game.engine.GameSession;
 import com.renovandelve.game.engine.SpecialNode;
@@ -75,6 +80,8 @@ import org.springframework.ai.chat.messages.Message;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
 import com.renovandelve.game.engine.Alignment;
 import com.renovandelve.game.engine.Faction;
 import org.mockito.Mockito;
@@ -84,6 +91,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -129,6 +137,7 @@ class GameEngineServiceImplTest {
     @Mock private ChatMemory chatMemory;
     @Mock private StageCacheService stageCacheService;
     @Mock private SkillSlotService skillSlotService;
+    @Mock private CollectionService collectionService;
     @Mock private WraithService wraithService;
     @Mock private WraithVoiceService wraithVoiceService;
     @Mock private AsyncPrefetchService asyncPrefetchService;
@@ -141,13 +150,14 @@ class GameEngineServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        when(aiDailyBudget.tryAcquire(anyString())).thenReturn(true);
+        when(aiDailyBudget.tryAcquire(anyString(), anyLong())).thenReturn(true);
         member = mock(MemberEntity.class);
         when(member.getMemberId()).thenReturn(1L);
 
         session = new GameSession();
         session.setGameStateId(GAME_ID);
         when(gameSessionService.getOrCreate(GAME_ID)).thenReturn(session);
+        when(gameSessionService.get(GAME_ID)).thenReturn(session);
         when(monsterBaseStatusRepository.findByStageAndDifficulty(any(Short.class), any(Short.class)))
                 .thenReturn(Optional.empty());
         engine.contractOfferChance = 0; // 계약 제안은 계약 테스트에서만 켠다
@@ -193,7 +203,7 @@ class GameEngineServiceImplTest {
     @DisplayName("서비스 전체의 하루 AI 상한을 넘으면 AI를 부르지 않고 폴백으로 노드를 만든다")
     void dailyAiBudgetExhaustedSkipsAi() {
         activeGame(1, 9);
-        when(aiDailyBudget.tryAcquire(anyString())).thenReturn(false);
+        when(aiDailyBudget.tryAcquire(anyString(), anyLong())).thenReturn(false);
         when(monsterService.getRandomMonsterBoss()).thenReturn(List.of(monster("유혹의 마왕", 2)));
 
         NodeDTO node = engine.nextNode(member, "SAFE");
@@ -748,6 +758,74 @@ class GameEngineServiceImplTest {
 
         assertThat(result.result()).isEqualTo("LOSE");
         assertThat(session.getPhase()).isEqualTo(GameSession.PHASE_GAMEOVER);
+    }
+
+    // 단계 되감기와 건너뛰기 막기
+
+    @Test
+    @DisplayName("진행 중인 원정의 요약은 거부하고 세션을 건드리지 않는다 (옛 세션을 다시 저장하면 받은 전리품을 또 받을 수 있다)")
+    void summaryOfRunningGameIsRejected() {
+        GameStateEntity gameState = activeGame(1, 3);
+        when(gameStateRepository.findTopByMember_MemberIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.of(gameState));
+        session.setPhase(GameSession.PHASE_REWARD);
+
+        assertThatThrownBy(() -> engine.getSummary(member)).isInstanceOf(BusinessException.class);
+
+        verify(monsterRagService, never()).genarateGameOverStory(anyString());
+        verify(gameSessionService, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("끝난 원정의 요약은 저장된 결과로 만들고 AI를 부르거나 세션을 저장하지 않는다")
+    void summaryOfFinishedGameOnlyReads() {
+        GameStateEntity gameState = activeGame(5, 10);
+        gameState.finish(true);
+        when(gameStateRepository.findTopByMember_MemberIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.of(gameState));
+        // 하루가 지나 세션이 사라진 상태: getOrCreate는 빈 세션을 준다
+
+        GameSummaryDTO summary = engine.getSummary(member);
+
+        assertThat(summary.cleared()).isTrue();
+        assertThat(summary.narrative()).isNotBlank();
+        verify(monsterRagService, never()).genarateGameOverStory(anyString());
+        verify(gameSessionService, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("보스 노드에서 세션이 사라졌으면 다음 스테이지로 넘어가지 않고 보스전을 다시 연다")
+    void lostSessionDoesNotSkipTheBoss() {
+        GameStateEntity gameState = activeGame(5, 10);
+        when(gameSessionService.get(GAME_ID)).thenReturn(null);
+        when(monsterService.getRandomMonsterBoss()).thenReturn(List.of(monster("악마화된 왕", 2)));
+
+        NodeDTO node = engine.nextNode(member, "SAFE");
+
+        assertThat(node.nodeType()).isEqualTo("BOSS");
+        assertThat(gameState.getCurrentStage()).isEqualTo(5);
+        assertThat(gameState.getCurrentNodeId()).isEqualTo(10L);
+    }
+
+    @Test
+    @DisplayName("보스를 쓰러뜨리고 세션이 남아 있으면 다음 스테이지로 내려간다")
+    void keptSessionMovesOnAfterTheBoss() {
+        GameStateEntity gameState = activeGame(1, 10);
+        when(monsterService.getRandomMonsterNormal()).thenReturn(List.of(monster("고블린", 0)));
+
+        engine.nextNode(member, "SAFE");
+
+        assertThat(gameState.getCurrentStage()).isEqualTo(2);
+        assertThat(gameState.getCurrentNodeId()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("상점 조회는 세션을 저장하지 않는다")
+    void readingShopDoesNotWrite() {
+        activeGame(1, 3);
+        session.setPhase(GameSession.PHASE_SHOP);
+
+        assertThat(engine.getShop(member)).isEmpty();
+
+        verify(gameSessionService, never()).save(any());
     }
 
     // 레노바 연대기
@@ -1477,14 +1555,123 @@ class GameEngineServiceImplTest {
         assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(33);
     }
 
+    // 미획득 표시
+
+    @Test
+    @DisplayName("전리품: 도감에 없는 스킬과 유물만 미획득으로 알려 준다")
+    void rewardMarksUncollected() {
+        activeGame(1, 3);
+        session.setPhase(GameSession.PHASE_REWARD);
+        RewardOptions options = new RewardOptions();
+        options.setSkillIds(new ArrayList<>(List.of(41L, 42L)));
+        options.setRelicIds(new ArrayList<>(List.of(7L, 8L)));
+        session.setReward(options);
+        when(collectionService.collectedIds(any(), eq("SKILL"))).thenReturn(Set.of(41L));
+        when(collectionService.collectedIds(any(), eq("RELIC"))).thenReturn(Set.of(8L));
+
+        RewardViewDTO reward = engine.getView(member).reward();
+
+        assertThat(reward.uncollectedSkillIds()).containsExactly(42L);
+        assertThat(reward.uncollectedRelicIds()).containsExactly(7L);
+    }
+
+    @Test
+    @DisplayName("상점: 도감에 없는 장비만 미획득이고, 소모품은 표시하지 않는다")
+    void shopMarksUncollected() {
+        activeGame(1, 3);
+        session.setPhase(GameSession.PHASE_SHOP);
+        session.setShop(new ArrayList<>(List.of(stock("WEAPON", 1L), stock("WEAPON", 2L), stock("CONSUMABLE", 3L))));
+        when(collectionService.collectedIds(any(), eq("WEAPON"))).thenReturn(Set.of(1L));
+
+        List<ShopItemDTO> shop = engine.getView(member).shop();
+
+        assertThat(shop).extracting(ShopItemDTO::uncollected).containsExactly(false, true, false);
+    }
+
+    @Test
+    @DisplayName("숨겨진 방: 이름을 보고 고르는 유물에만 미획득을 붙이고, 새로고침해도 남는다")
+    void hiddenRoomMarksUncollected() {
+        GameStateEntity gameState = activeGame(2, 1);
+        for (int i = 0; i < FORM; i++) gameState.gainAffinity(Faction.ABYSS);
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a"), relic(2L, "b")));
+        when(collectionService.collectedIds(any(), eq("RELIC"))).thenReturn(Set.of(1L));
+        specialEncounterAhead();
+
+        NodeDTO node = engine.nextNode(member, "SAFE");
+
+        List<Boolean> expected = session.getChoices().stream()
+                .map(choice -> Long.valueOf(2L).equals(choice.getRefId())).toList();
+        assertThat(node.encounter().uncollected()).isEqualTo(expected).contains(true);
+        assertThat(engine.getView(member).node().encounter().uncollected()).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("평범한 조우는 숨은 결과가 도감에 없는 유물이어도 미획득으로 드러내지 않는다")
+    void plainEncounterDoesNotLeakRelic() {
+        activeGame(1, 1);
+        when(relicRepository.findByRelicNotOwner(GAME_ID)).thenReturn(List.of(relic(1L, "a")));
+        when(monsterRagService.chat(1, 2, CONVERSATION_ID)).thenReturn(AsyncStageResponseDTO.encounter("서사",
+                new Encounter("상황", List.of("a", "b", "c"))));
+
+        for (int i = 0; i < 30; i++) {
+            session.setPhase(GameSession.PHASE_EXPLORE);
+            ReflectionTestUtils.setField(engine, "random", new Random(i));
+            activeGame(1, 1);
+            assertThat(engine.nextNode(member, "SAFE").encounter().uncollected()).containsOnly(false);
+        }
+    }
+
+    @Test
+    @DisplayName("전리품 유물은 얻는 순간 도감에 등록한다 (원정이 끝날 때까지 기다리지 않는다)")
+    void rewardRelicIsRegisteredAtOnce() {
+        activeGame(1, 3);
+        RelicEntity relic = relic(7L, "피의 성배");
+        when(relicRepository.findById(7L)).thenReturn(Optional.of(relic));
+        session.setPhase(GameSession.PHASE_REWARD);
+        RewardOptions options = new RewardOptions();
+        options.setRelicIds(new ArrayList<>(List.of(7L)));
+        session.setReward(options);
+
+        engine.selectReward(member, new RewardSelectRequest("RELIC", 7L, null));
+
+        verify(collectionService).registerRelic(any(), eq(relic));
+    }
+
+    @Test
+    @DisplayName("조우에서 도감에 없던 유물을 얻으면 그 이름을 최초 획득으로 알리고, 이미 있던 유물이면 알리지 않는다")
+    void encounterTellsFirstRelic() {
+        assertThat(takeEncounterRelic(Set.of())).isEqualTo("피의 성배");
+        assertThat(takeEncounterRelic(Set.of(7L))).isNull();
+    }
+
     // 헬퍼 메서드
+
+    /** 조우에서 유물(7번)을 얻고, 최초 획득으로 알린 이름을 돌려준다 */
+    private String takeEncounterRelic(Set<Long> collected) {
+        activeGame(1, 1);
+        when(relicRepository.findById(7L)).thenReturn(Optional.of(relic(7L, "피의 성배")));
+        when(collectionService.collectedIds(any(), eq("RELIC"))).thenReturn(collected);
+        session.setPhase(GameSession.PHASE_ENCOUNTER);
+        session.setStory("조우");
+        EncounterChoice take = choice("ABYSS", "RELIC");
+        take.setRefId(7L);
+        session.setChoices(new ArrayList<>(List.of(take)));
+        return engine.chooseEncounter(member, new EncounterChoiceRequest(0)).firstRelic();
+    }
+
+    private ShopStockItem stock(String type, long id) {
+        ShopStockItem item = new ShopStockItem();
+        item.setItemType(type);
+        item.setItemId(id);
+        return item;
+    }
 
     /** 진행 중인 게임을 하나 만들어 저장소가 돌려주게 한다 */
     private GameStateEntity activeGame(int stage, long node) {
         GameCharacterEntity character = GameCharacterEntity.builder()
                 .currentHp(50).maxHp(50).attack(10).defense(3).build();
         GameStateEntity gameState = GameStateEntity.builder()
-                .gameStateId(GAME_ID).currentStage(stage).currentNodeId(node)
+                .gameStateId(GAME_ID).currentStage(stage).currentNodeId(node).member(member)
                 .gameCharacter(new ArrayList<>(List.of(character)))
                 .build();
         when(gameStateRepository.findByMember_MemberIdAndIsActiveTrue(1L)).thenReturn(Optional.of(gameState));
