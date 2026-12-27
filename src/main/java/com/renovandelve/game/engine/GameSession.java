@@ -58,10 +58,95 @@ public class GameSession {
         return PHASE_GAMEOVER.equals(phase) || PHASE_CLEAR.equals(phase);
     }
 
-    /** 새 전투에 들어갈 때 전투 하나 동안만 유효한 값을 처음으로 되돌린다 */
-    public void beginBattle() {
-        extraActionUsed = false;
-        lastSkillId = null;
-        battleTurns = 0;
+    // 단계 전환 (함께 바꾸고 비워야 하는 값을 한곳에 둔다)
+
+    /**
+     * 전투에 들어간다. 각성·연계·첫 턴 판정처럼 전투 하나 동안만 유효한 값도 처음으로 되돌린다.
+     * 일시 강화는 비우지 않는다. 탐험 중에 쓴 소모품이 다음 전투에 걸리기 때문이다.
+     *
+     * @param nodeType 노드 종류 (BATTLE / ELITE / BOSS / WRAITH)
+     * @param story    서사
+     * @param monsters 적
+     * @param wraithId 상대가 망령이면 그 ID, 아니면 null
+     * @param path     고른 갈림길
+     */
+    public void enterBattle(String nodeType, String story, List<SessionMonster> monsters, Long wraithId,
+                            PathChoice path) {
+        this.phase = PHASE_BATTLE;
+        this.nodeType = nodeType;
+        this.story = story;
+        this.monsters = monsters;
+        this.wraithId = wraithId;
+        this.path = path.name();
+        this.pathNote = path.battleNote();
+        this.choices = new ArrayList<>();
+        this.extraActionUsed = false;
+        this.lastSkillId = null;
+        this.battleTurns = 0;
+    }
+
+    /**
+     * 조우에 들어간다. 조우에는 갈림길의 효과가 걸리지 않는다.
+     *
+     * @param nodeType 노드 종류 (ENCOUNTER / CONTRACT / 특수 노드)
+     * @param story    서사
+     * @param choices  선택지
+     * @param pathNote 고른 길이 적용되지 않았다는 안내 (없으면 null)
+     */
+    public void enterEncounter(String nodeType, String story, List<EncounterChoice> choices, String pathNote) {
+        this.phase = PHASE_ENCOUNTER;
+        this.nodeType = nodeType;
+        this.story = story;
+        this.choices = choices;
+        this.monsters = new ArrayList<>();
+        this.path = PathChoice.SAFE.name();
+        this.pathNote = pathNote;
+    }
+
+    /** 조우를 끝내고 탐험으로 돌아간다. 탐험 중에 쓴 일시 강화는 다음 전투까지 남는다 */
+    public void finishEncounter() {
+        this.phase = PHASE_EXPLORE;
+        this.choices = new ArrayList<>();
+    }
+
+    /** 전투가 끝나 일시 강화를 거둔다 */
+    public void clearBattleBonus() {
+        this.tempAtkBonus = 0;
+        this.tempDefBonus = 0;
+    }
+
+    /** @param reward 고를 수 있는 전리품 */
+    public void offerReward(RewardOptions reward) {
+        this.phase = PHASE_REWARD;
+        this.reward = reward;
+        this.pathNote = null;
+    }
+
+    /** @param stock 처음 진열할 상품 */
+    public void openShop(List<ShopStockItem> stock) {
+        this.phase = PHASE_SHOP;
+        this.reward = null;
+        this.pathNote = null;
+        this.shop = stock;
+        this.shopRerolls = 0;
+    }
+
+    /** @param stock 새로 진열할 상품. 재입고 횟수가 하나 늘어 다음 비용이 오른다 */
+    public void restockShop(List<ShopStockItem> stock) {
+        this.shop = stock;
+        this.shopRerolls++;
+    }
+
+    /**
+     * 노드를 마치고 떠난다. 적, 선택지, 진열품, 일시 강화를 모두 비운다.
+     *
+     * @param nextPhase 다음 단계 (탐험 또는 모닥불)
+     */
+    public void leaveNode(String nextPhase) {
+        this.phase = nextPhase;
+        this.monsters = new ArrayList<>();
+        this.choices = new ArrayList<>();
+        this.shop = new ArrayList<>();
+        clearBattleBonus();
     }
 }
