@@ -203,7 +203,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         switch (session.getPhase()) {
             case GameSession.PHASE_BATTLE -> node = battleNode(session);
             case GameSession.PHASE_ENCOUNTER -> node = encounterNode(session, session.getStory());
-            case GameSession.PHASE_REWARD -> reward = toRewardView(session.getReward(), gameState.getMember());
+            case GameSession.PHASE_REWARD -> reward = toRewardView(session.getReward(), gameState);
             case GameSession.PHASE_SHOP -> shop = toShopItems(session.getShop(), gameState);
             case GameSession.PHASE_GAMEOVER, GameSession.PHASE_CLEAR -> summary = buildSummary(gameState, session);
             default -> { /* EXPLORE */ }
@@ -372,6 +372,8 @@ public class GameEngineServiceImpl implements GameEngineService {
         double skillChange = equipment.skillChangeMultiplier(session.getLastSkillId(), skill.getSkillId());
         if (skillChange > 1.0) log.add("%s! 흐름을 이어 더 깊이 벤다".formatted(EquipmentTrait.FLOW.getTitle()));
         session.setLastSkillId(skill.getSkillId());
+
+        log.addAll(synergies.useLogs(skill));
 
         // 1) 플레이어 공격
         battleService.applyPlayerAttack(skill, attack, critChance,
@@ -1076,11 +1078,7 @@ public class GameEngineServiceImpl implements GameEngineService {
      * @return 유물 효과
      */
     private RelicEffects relicEffects(GameStateEntity gameState) {
-        List<String> names = gameState.getGameRelicInventory() == null ? List.of()
-                : gameState.getGameRelicInventory().stream()
-                    .map(inventory -> inventory.getRelic().getName())
-                    .toList();
-        return RelicEffects.of(names);
+        return RelicEffects.of(ownedRelicNames(gameState));
     }
 
     /**
@@ -1090,11 +1088,19 @@ public class GameEngineServiceImpl implements GameEngineService {
      * @return 스킬 시너지
      */
     private SkillSynergies skillSynergies(GameStateEntity gameState) {
-        if (gameState.getGameSkillSlot() == null) return SkillSynergies.NONE;
-        return SkillSynergies.of(gameState.getGameSkillSlot().stream()
-                .map(GameSkillSlotEntity::getSkill)
-                .filter(Objects::nonNull)
-                .toList());
+        return SkillSynergies.of(ownedSkills(gameState));
+    }
+
+    /** 보유 유물 이름 */
+    private List<String> ownedRelicNames(GameStateEntity gameState) {
+        return gameState.getGameRelicInventory() == null ? List.of()
+                : gameState.getGameRelicInventory().stream().map(inventory -> inventory.getRelic().getName()).toList();
+    }
+
+    /** 보유 스킬 (유령 슬롯은 뺀다) */
+    private List<SkillEntity> ownedSkills(GameStateEntity gameState) {
+        return gameState.getGameSkillSlot() == null ? List.of()
+                : gameState.getGameSkillSlot().stream().map(GameSkillSlotEntity::getSkill).filter(Objects::nonNull).toList();
     }
 
     /**
@@ -1620,7 +1626,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         gameSessionService.save(session);
 
         return wonResult(log, toBattleMonsterDTOs(session.getMonsters()),
-                statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward(), gameState.getMember()), session.getPhase());
+                statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward(), gameState), session.getPhase());
     }
 
     /**
@@ -2406,18 +2412,34 @@ public class GameEngineServiceImpl implements GameEngineService {
     /**
      * 세션의 보상 후보 ID를 화면용 정보로 바꾼다.
      *
-     * @param options 보상 후보
-     * @param member  회원 (도감에 없는 후보 표시용)
+     * @param options   보상 후보
+     * @param gameState 게임 (미획득 표시와 새로 켜질 조합 계산용)
      * @return 화면용 보상, 없으면 null
      */
-    private RewardViewDTO toRewardView(RewardOptions options, MemberEntity member) {
+    private RewardViewDTO toRewardView(RewardOptions options, GameStateEntity gameState) {
         if (options == null) return null;
-        List<SkillInfoDTO> skills = catalogMapper.toSkillInfoDTOs(skillRepository.findAllById(options.getSkillIds()));
-        List<RelicDTO> relics = catalogMapper.toRelicDTOs(relicRepository.findAllById(options.getRelicIds()));
+        MemberEntity member = gameState.getMember();
+        List<SkillEntity> skillOptions = skillRepository.findAllById(options.getSkillIds());
+        List<RelicEntity> relicOptions = relicRepository.findAllById(options.getRelicIds());
+        List<SkillInfoDTO> skills = catalogMapper.toSkillInfoDTOs(skillOptions);
+        List<RelicDTO> relics = catalogMapper.toRelicDTOs(relicOptions);
         List<ConsumableDTO> consumables = catalogMapper.toConsumableDTOs(consumableRepository.findAllById(options.getConsumableIds()));
         return new RewardViewDTO(options.getExp(), options.getGold(), skills, relics, consumables,
                 uncollected(options.getSkillIds(), collectionService.collectedIds(member, "SKILL")),
-                uncollected(options.getRelicIds(), collectionService.collectedIds(member, "RELIC")));
+                uncollected(options.getRelicIds(), collectionService.collectedIds(member, "RELIC")),
+                skillGains(skillOptions, gameState), relicGains(relicOptions, gameState));
+    }
+
+    /** 스킬 ID마다 배우면 새로 켜지는 조합 */
+    private Map<Long, List<String>> skillGains(List<SkillEntity> candidates, GameStateEntity gameState) {
+        List<SkillEntity> owned = ownedSkills(gameState);
+        return candidates.stream().collect(Collectors.toMap(SkillEntity::getSkillId, s -> SkillSynergies.gainedBy(owned, s)));
+    }
+
+    /** 유물 ID마다 얻으면 새로 켜지는 조합 */
+    private Map<Long, List<String>> relicGains(List<RelicEntity> candidates, GameStateEntity gameState) {
+        List<String> owned = ownedRelicNames(gameState);
+        return candidates.stream().collect(Collectors.toMap(RelicEntity::getRelicId, r -> RelicEffects.gainedBy(owned, r.getName())));
     }
 
     /** 도감에 없는 ID만 남긴다 */
@@ -2437,11 +2459,23 @@ public class GameEngineServiceImpl implements GameEngineService {
         GameEquipmentEntity equipped = gameState.getGameEquipment();
         Map<String, Set<Long>> collected = stock.stream().map(ShopStockItem::getItemType).distinct()
                 .collect(Collectors.toMap(type -> type, type -> collectionService.collectedIds(gameState.getMember(), type)));
+        Map<Long, List<String>> skillGains = skillGains(skillRepository.findAllById(stockIds(stock, "SKILL")), gameState);
+        Map<Long, List<String>> relicGains = relicGains(relicRepository.findAllById(stockIds(stock, "RELIC")), gameState);
         return stock.stream()
                 .map(item -> gameMapper.toShopItemDTO(item, currentBonus(item.getItemType(), equipped),
                         currentTraits(item.getItemType(), equipped),
-                        !"CONSUMABLE".equals(item.getItemType()) && !collected.get(item.getItemType()).contains(item.getItemId())))
+                        !"CONSUMABLE".equals(item.getItemType()) && !collected.get(item.getItemType()).contains(item.getItemId()),
+                        switch (item.getItemType()) {
+                            case "SKILL" -> skillGains.getOrDefault(item.getItemId(), List.of());
+                            case "RELIC" -> relicGains.getOrDefault(item.getItemId(), List.of());
+                            default -> List.of();
+                        }))
                 .toList();
+    }
+
+    /** 진열품 중 한 종류의 ID */
+    private List<Long> stockIds(List<ShopStockItem> stock, String type) {
+        return stock.stream().filter(item -> type.equals(item.getItemType())).map(ShopStockItem::getItemId).toList();
     }
 
     /**

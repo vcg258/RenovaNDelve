@@ -112,10 +112,11 @@ public class BattleServiceImpl implements BattleService {
                     damage = Math.max(1, (int) (damage * GUARD_DAMAGE_TAKEN));
                 }
 
+                String comboNames = combo.targetSynergyNames(target);
                 target.damage(damage);
                 log.add("%s에게 %d의 피해%s%s%s".formatted(target.getName(), damage,
                         crit ? " (치명타!)" : "", guarding ? " (방어 태세에 막힘)" : "",
-                        comboMultiplier != 1.0 ? " (스킬 조합 +%d%%)".formatted(Math.round((comboMultiplier - 1) * 100)) : ""));
+                        comboMultiplier != 1.0 ? " (%s +%d%%)".formatted(comboNames, Math.round((comboMultiplier - 1) * 100)) : ""));
 
                 // [유물 시너지] 피의 사냥: 치명타가 상처를 찢어 출혈을 남긴다
                 if (crit && critBleedStacks > 0 && target.isAlive()) {
@@ -128,7 +129,8 @@ public class BattleServiceImpl implements BattleService {
                 if (target.isAlive() && bleed != null && bleed > 0) {
                     int bleedDamage = Math.max(1, (int) (bleed * bleedMultiplier * perStack(target.getMaxHp(), BLEED_HP_RATIO)));
                     target.damage(bleedDamage);
-                    log.add("%s 출혈 피해 %d".formatted(target.getName(), bleedDamage));
+                    log.add("%s 출혈 피해 %d%s".formatted(target.getName(), bleedDamage,
+                            combo.getBleedMultiplierBonus() > 0 ? " (%s)".formatted(SkillSynergies.BLEED_CHAIN) : ""));
                 }
 
                 if (!target.isAlive()) {

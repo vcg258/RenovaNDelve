@@ -35,6 +35,21 @@ public class RelicEffects {
     public static final double MAX_SHOP_DISCOUNT = 0.5;
 
     /**
+     * 이 유물을 새로 얻으면 켜지는 조합. 상점과 전리품이 고르기 전에 보여 준다.
+     *
+     * @param owned     보유 유물 이름
+     * @param candidate 얻으려는 유물 이름
+     * @return 새로 켜지는 조합 설명
+     */
+    public static List<String> gainedBy(List<String> owned, String candidate) {
+        List<String> taken = new ArrayList<>(owned);
+        taken.add(candidate);
+        List<String> gained = new ArrayList<>(of(taken).activeSynergies);
+        gained.removeAll(of(owned).activeSynergies);
+        return gained;
+    }
+
+    /**
      * 보유 유물 이름으로 효과와 조합 시너지를 계산한다.
      *
      * @param relicNames 보유 유물 이름 (null이면 효과 없음)
