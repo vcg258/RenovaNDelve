@@ -329,23 +329,23 @@ SELECT '축제의 가면', 'MASK', 18, 0, 80, '왕국이 무너지기 전날 밤
 INSERT INTO helmet (name, type, hp_bonus, special_effect, score_cost, description, rarity)
 SELECT '마계 사제의 가면', 'MASK', 38, 0, 190, '마왕에게 기도하던 사제의 가면. 안쪽이 아직 따뜻하다', 'RARE' WHERE NOT EXISTS (SELECT 1 FROM helmet WHERE name = '마계 사제의 가면');
 INSERT INTO relic (name, effect_desc, rarity, score_cost)
-SELECT '출정의 뿔피리', '전투 첫 턴에 주는 피해 30% 증가', 'COMMON', 160 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '출정의 뿔피리');
+SELECT '출정의 뿔피리', '전투 첫 턴에 주는 피해 20% 증가', 'COMMON', 160 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '출정의 뿔피리');
 INSERT INTO relic (name, effect_desc, rarity, score_cost)
 SELECT '닳은 칼자루', '기본 공격 피해 30% 증가', 'COMMON', 140 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '닳은 칼자루');
 INSERT INTO relic (name, effect_desc, rarity, score_cost)
 SELECT '독사의 이빨', '독을 걸 때 1스택 추가', 'COMMON', 170 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '독사의 이빨');
 INSERT INTO relic (name, effect_desc, rarity, score_cost)
-SELECT '망나니의 동전', 'HP가 30% 이하인 적에게 주는 피해 25% 증가', 'RARE', 270 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '망나니의 동전');
+SELECT '망나니의 동전', 'HP가 30% 이하인 적에게 주는 피해 15% 증가', 'RARE', 270 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '망나니의 동전');
 INSERT INTO relic (name, effect_desc, rarity, score_cost)
-SELECT '용살자의 증표', '엘리트와 보스에게 주는 피해 12% 증가', 'RARE', 300 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '용살자의 증표');
+SELECT '용살자의 증표', '엘리트와 보스에게 주는 피해 8% 증가', 'RARE', 300 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '용살자의 증표');
 INSERT INTO relic (name, effect_desc, rarity, score_cost)
 SELECT '꺼지지 않는 불씨', '화상을 걸 때 1스택 추가', 'RARE', 270 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '꺼지지 않는 불씨');
 INSERT INTO relic (name, effect_desc, rarity, score_cost)
-SELECT '성가대의 종', '전체 공격 피해 15% 증가', 'RARE', 280 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '성가대의 종');
+SELECT '성가대의 종', '전체 공격 피해 10% 증가', 'RARE', 280 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '성가대의 종');
 INSERT INTO relic (name, effect_desc, rarity, score_cost)
-SELECT '부러진 맹세', 'HP가 절반 이하면 공격력 20% 증가, 받는 피해 2 감소', 'EPIC', 470 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '부러진 맹세');
+SELECT '부러진 맹세', 'HP가 절반 이하면 공격력 15% 증가, 받는 피해 1 감소', 'EPIC', 470 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '부러진 맹세');
 INSERT INTO relic (name, effect_desc, rarity, score_cost)
-SELECT '심판의 깃털', '치명타 피해 40% 증가', 'EPIC', 470 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '심판의 깃털');
+SELECT '심판의 깃털', '치명타 피해 25% 증가', 'EPIC', 470 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '심판의 깃털');
 
 -- 장비 세트 (V12, EquipmentSet). 여기에 적지 않은 장비는 세트가 없다
 UPDATE weapon SET equipment_set = CASE
@@ -396,14 +396,15 @@ UPDATE weapon SET description = '붉게 달아오른 칼날' WHERE name = '마�
 -- 방어력은 그대로. 측정 방법과 결과는 docs/balance.md.
 -- v0.12.0 메타 성장: 시작 포인트를 낮추고 희귀·영웅을 해금제로 바꾸면서, 첫 원정이 버겁지 않게
 -- 스테이지 1은 HP·공격 약 -15%, 스테이지 2는 약 -8%로 낮췄다.
+-- 2026-12-31 장비·유물·세트 추가: 스테이지 3은 HP -6% / 공격 -4%, 어려움은 HP +5% / 공격 +3%, 지옥은 HP +9% / 공격 +6% (스테이지 1은 절반).
 -- 이 표가 기준값이다: 새 DB에는 넣고, 기존 DB의 값은 아래 UPDATE로 이 표에 맞춘다(파일이 바뀌면 Flyway가 다시 실행한다).
 -- =========================================================
 CREATE TEMP TABLE seed_monster_base_status (stage smallint, difficulty smallint, base_hp int, base_atk int, base_def int) ON COMMIT DROP;
 INSERT INTO seed_monster_base_status VALUES
-    (1, 0,  85, 11,  2), (2, 0, 161, 20,  3), (3, 0, 300, 32,  5), (4, 0, 459, 46,  7), (5, 0, 576, 56, 10),
-    (1, 1,  92, 12,  2), (2, 1, 174, 21,  4), (3, 1, 322, 34,  6), (4, 1, 494, 51,  9), (5, 1, 619, 61, 12),
-    (1, 2,  96, 12,  3), (2, 2, 184, 21,  5), (3, 2, 342, 37,  8), (4, 2, 526, 53, 12), (5, 2, 662, 65, 16),
-    (1, 3, 101, 13,  4), (2, 3, 191, 23,  7), (3, 3, 357, 38, 11), (4, 3, 551, 55, 16), (5, 3, 697, 67, 22)
+    (1, 0,  85, 11,  2), (2, 0, 161, 20,  3), (3, 0, 282, 31,  5), (4, 0, 459, 46,  7), (5, 0, 576, 56, 10),
+    (1, 1,  92, 12,  2), (2, 1, 174, 21,  4), (3, 1, 303, 33,  6), (4, 1, 494, 51,  9), (5, 1, 619, 61, 12),
+    (1, 2,  98, 12,  3), (2, 2, 193, 22,  5), (3, 2, 338, 37,  8), (4, 2, 552, 55, 12), (5, 2, 695, 67, 16),
+    (1, 3, 106, 13,  4), (2, 3, 208, 24,  7), (3, 3, 366, 39, 11), (4, 3, 601, 58, 16), (5, 3, 760, 71, 22)
 ;
 
 INSERT INTO monster_base_status (stage, difficulty, base_hp, base_atk, base_def)

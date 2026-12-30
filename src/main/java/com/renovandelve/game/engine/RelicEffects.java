@@ -112,18 +112,18 @@ public class RelicEffects {
                     effects.goldMultiplier += 0.25;
                     effects.expMultiplier += 0.25;
                 }
-                case "출정의 뿔피리" -> effects.openingBonus += 0.30;
+                case "출정의 뿔피리" -> effects.openingBonus += 0.20;
                 case "닳은 칼자루" -> effects.basicBonus += 0.30;
                 case "독사의 이빨" -> effects.extraPoisonStacks += 1;
-                case "망나니의 동전" -> effects.finisherBonus += 0.25;
-                case "용살자의 증표" -> effects.strongEnemyBonus += 0.12;
+                case "망나니의 동전" -> effects.finisherBonus += 0.15;
+                case "용살자의 증표" -> effects.strongEnemyBonus += 0.08;
                 case "꺼지지 않는 불씨" -> effects.extraBurnStacks += 1;
-                case "성가대의 종" -> effects.areaBonus += 0.15;
+                case "성가대의 종" -> effects.areaBonus += 0.10;
                 case "부러진 맹세" -> {
-                    effects.woundedAttackBonus += 0.20;
-                    effects.flatDamageReduction += 2;
+                    effects.woundedAttackBonus += 0.15;
+                    effects.flatDamageReduction += 1;
                 }
-                case "심판의 깃털" -> effects.critDamageBonus += 0.40;
+                case "심판의 깃털" -> effects.critDamageBonus += 0.25;
                 default -> { /* 효과 미구현 유물은 점수용 소장품 */ }
             }
         }
@@ -186,19 +186,18 @@ public class RelicEffects {
         }
         // 맹독의 불씨: 독이 불에 타며 짙어진다
         if (owned.contains("독사의 이빨") && owned.contains("꺼지지 않는 불씨")) {
-            effects.extraBurnStacks += 1;
             effects.extraPoisonStacks += 1;
-            effects.activeSynergies.add("맹독의 불씨 — 화상과 독을 걸 때 1스택 더 추가 (독사의 이빨 + 꺼지지 않는 불씨)");
+            effects.activeSynergies.add("맹독의 불씨 — 독을 걸 때 1스택 더 추가 (독사의 이빨 + 꺼지지 않는 불씨)");
         }
         // 사형 집행: 큰 짐승일수록 마지막 한 칼이 무겁다
         if (owned.contains("망나니의 동전") && owned.contains("용살자의 증표")) {
-            effects.finisherBonus += 0.15;
-            effects.activeSynergies.add("사형 집행 — HP 30% 이하인 적에게 주는 피해 추가 +15% (망나니의 동전 + 용살자의 증표)");
+            effects.finisherBonus += 0.10;
+            effects.activeSynergies.add("사형 집행 — HP 30% 이하인 적에게 주는 피해 추가 +10% (망나니의 동전 + 용살자의 증표)");
         }
         // 선봉의 검: 뿔피리가 울리면 칼자루를 쥔 손이 먼저 나간다
         if (owned.contains("출정의 뿔피리") && owned.contains("닳은 칼자루")) {
-            effects.openingBonus += 0.20;
-            effects.activeSynergies.add("선봉의 검 — 전투 첫 턴 피해 추가 +20% (출정의 뿔피리 + 닳은 칼자루)");
+            effects.openingBonus += 0.10;
+            effects.activeSynergies.add("선봉의 검 — 전투 첫 턴 피해 추가 +10% (출정의 뿔피리 + 닳은 칼자루)");
         }
         // 심판의 눈: 깃털이 가리키는 곳을 사냥꾼의 눈이 읽는다
         if (owned.contains("심판의 깃털") && owned.contains("사냥꾼의 눈")) {

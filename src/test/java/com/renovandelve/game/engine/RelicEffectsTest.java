@@ -38,27 +38,27 @@ class RelicEffectsTest {
         RelicEffects effects = RelicEffects.of(List.of("출정의 뿔피리", "성가대의 종", "용살자의 증표"));
         SkillEntity area = SkillEntity.builder().target(Target.EnemyAll).build();
         SkillEntity single = SkillEntity.builder().target(Target.EnemySingle).build();
-        assertThat(effects.skillMultiplier(area, true)).isCloseTo(1.45, within(1e-9));
+        assertThat(effects.skillMultiplier(area, true)).isCloseTo(1.30, within(1e-9));
         assertThat(effects.skillMultiplier(single, false)).isEqualTo(1.0);
-        assertThat(effects.targetMultiplier(monster(100, 2))).isCloseTo(1.12, within(1e-9));
+        assertThat(effects.targetMultiplier(monster(100, 2))).isCloseTo(1.08, within(1e-9));
         assertThat(effects.targetMultiplier(monster(100, 0))).isEqualTo(1.0);
 
         RelicEffects finisher = RelicEffects.of(List.of("망나니의 동전"));
-        assertThat(finisher.targetMultiplier(monster(30, 0))).isCloseTo(1.25, within(1e-9));
+        assertThat(finisher.targetMultiplier(monster(30, 0))).isCloseTo(1.15, within(1e-9));
         assertThat(finisher.targetMultiplier(monster(31, 0))).isEqualTo(1.0);
 
         RelicEffects oath = RelicEffects.of(List.of("부러진 맹세"));
-        assertThat(oath.woundedAttackMultiplier(50, 100)).isCloseTo(1.2, within(1e-9));
+        assertThat(oath.woundedAttackMultiplier(50, 100)).isCloseTo(1.15, within(1e-9));
         assertThat(oath.woundedAttackMultiplier(51, 100)).isEqualTo(1.0);
-        assertThat(oath.getFlatDamageReduction()).isEqualTo(2);
+        assertThat(oath.getFlatDamageReduction()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("맹독의 불씨: 독사의 이빨과 꺼지지 않는 불씨를 모으면 독과 화상이 한 스택 더 붙는다")
+    @DisplayName("맹독의 불씨: 독사의 이빨과 꺼지지 않는 불씨를 모으면 독이 한 스택 더 붙는다")
     void venomEmber() {
         RelicEffects effects = RelicEffects.of(List.of("독사의 이빨", "꺼지지 않는 불씨"));
         assertThat(effects.extraStacks(StatusEffect.POISON)).isEqualTo(2);
-        assertThat(effects.extraStacks(StatusEffect.BURN)).isEqualTo(2);
+        assertThat(effects.extraStacks(StatusEffect.BURN)).isEqualTo(1);
         assertThat(effects.extraStacks(StatusEffect.BLEED)).isZero();
         assertThat(RelicEffects.gainedBy(List.of("독사의 이빨"), "꺼지지 않는 불씨")).singleElement().asString().startsWith("맹독의 불씨");
     }
