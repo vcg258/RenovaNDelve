@@ -1,5 +1,7 @@
 package com.renovandelve.game.engine;
 
+import com.renovandelve.catalog.domain.skillentity.SkillEntity;
+import com.renovandelve.catalog.domain.skillentity.Target;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +30,37 @@ class RelicEffectsTest {
 
         assertThat(effects.getGoldMultiplier()).isCloseTo(1.25, within(1e-9));
         assertThat(effects.getActiveSynergies()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("새 유물: 턴, 스킬, 대상, HP 조건에 맞을 때만 켜진다")
+    void conditionalRelics() {
+        RelicEffects effects = RelicEffects.of(List.of("출정의 뿔피리", "성가대의 종", "용살자의 증표"));
+        SkillEntity area = SkillEntity.builder().target(Target.EnemyAll).build();
+        SkillEntity single = SkillEntity.builder().target(Target.EnemySingle).build();
+        assertThat(effects.skillMultiplier(area, true)).isCloseTo(1.45, within(1e-9));
+        assertThat(effects.skillMultiplier(single, false)).isEqualTo(1.0);
+        assertThat(effects.targetMultiplier(monster(100, 2))).isCloseTo(1.12, within(1e-9));
+        assertThat(effects.targetMultiplier(monster(100, 0))).isEqualTo(1.0);
+
+        RelicEffects finisher = RelicEffects.of(List.of("망나니의 동전"));
+        assertThat(finisher.targetMultiplier(monster(30, 0))).isCloseTo(1.25, within(1e-9));
+        assertThat(finisher.targetMultiplier(monster(31, 0))).isEqualTo(1.0);
+
+        RelicEffects oath = RelicEffects.of(List.of("부러진 맹세"));
+        assertThat(oath.woundedAttackMultiplier(50, 100)).isCloseTo(1.2, within(1e-9));
+        assertThat(oath.woundedAttackMultiplier(51, 100)).isEqualTo(1.0);
+        assertThat(oath.getFlatDamageReduction()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("맹독의 불씨: 독사의 이빨과 꺼지지 않는 불씨를 모으면 독과 화상이 한 스택 더 붙는다")
+    void venomEmber() {
+        RelicEffects effects = RelicEffects.of(List.of("독사의 이빨", "꺼지지 않는 불씨"));
+        assertThat(effects.extraStacks(StatusEffect.POISON)).isEqualTo(2);
+        assertThat(effects.extraStacks(StatusEffect.BURN)).isEqualTo(2);
+        assertThat(effects.extraStacks(StatusEffect.BLEED)).isZero();
+        assertThat(RelicEffects.gainedBy(List.of("독사의 이빨"), "꺼지지 않는 불씨")).singleElement().asString().startsWith("맹독의 불씨");
     }
 
     @Test
@@ -146,5 +179,15 @@ class RelicEffectsTest {
     void bloodLordSynergy() {
         RelicEffects effects = RelicEffects.of(List.of("마왕의 눈", "핏빛 반지"));
         assertThat(effects.getBleedMultiplier()).isCloseTo(1.75, within(1e-9));
+    }
+
+    // 헬퍼 메서드
+
+    private static SessionMonster monster(int currentHp, int type) {
+        SessionMonster monster = new SessionMonster();
+        monster.setMaxHp(100);
+        monster.setCurrentHp(currentHp);
+        monster.setMonsterType((short) type);
+        return monster;
     }
 }

@@ -2,6 +2,7 @@ package com.renovandelve.catalog.domain.helmetentity;
 
 import com.renovandelve.collection.domain.CollectionHelmetEntity;
 import com.renovandelve.game.domain.GameEquipmentEntity;
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.Rarity;
 import jakarta.persistence.*;
@@ -52,6 +53,10 @@ public class HelmetEntity {
     @Enumerated(EnumType.STRING)
     @Column(length = 20, nullable = false)
     private Rarity rarity = Rarity.COMMON; // 등급 (COMMON / RARE / EPIC). 상점·전리품의 등장 확률을 정한다 (V8)
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private EquipmentSet equipmentSet; // 세트 (없으면 null, V12)
 
     /* FK */
     @ToString.Exclude

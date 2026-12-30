@@ -60,12 +60,28 @@ public enum EquipmentTrait {
     /** 악마의 가면 */
     CURSE(6, "저주", 0.20, "공격력 +{p}%, 대신 모든 회복량 -20%"),
     /** 광륜의 투구 */
-    HALO(7, "광륜", 3, "철모의 대비가 전투 첫 {n}턴 동안 이어진다");
+    HALO(7, "광륜", 3, "철모의 대비가 전투 첫 {n}턴 동안 이어진다"),
+    /** 성좌의 로브 */
+    CONSTELLATION(8, "성좌", 0.20, "쿨타임이 3턴 이상인 스킬의 피해 +{p}%"),
+    /** 그림자 가죽 갑옷 */
+    SHADOW_STEP(9, "그림자 걸음", 0.10, "회피 확률이 {p}% 더 오른다"),
+    /** 용비늘 사슬 갑옷 */
+    DRAGON_SCALE(10, "용비늘", 1, "사슬의 분산이 적이 하나일 때도 이어진다"),
+    /** 예언자의 두건 */
+    FORESIGHT(11, "예지", 0.20, "강공을 준비하는 적에게 주는 피해 +{p}%"),
+    /** 도적왕의 모자 */
+    GOLDEN_HAND(12, "황금 손", 0.01, "가진 골드 100마다 공격력 +{p}% (최대 +15%)"),
+    /** 월식의 단검 */
+    ECLIPSE(13, "월식", 0.40, "치명타 피해 +{p}%");
 
     /** 가면의 광기가 켜지는 HP 비율 */
     public static final double FRENZY_HP_RATIO = 0.50;
     /** 기사단 갑옷의 맹세가 켜지는 HP 비율 */
     public static final double OATH_HP_RATIO = 0.50;
+    /** 성좌가 켜지는 스킬의 쿨타임 */
+    public static final int CONSTELLATION_COOLDOWN = 3;
+    /** 황금 손의 공격력 상한 */
+    public static final double GOLDEN_HAND_MAX = 0.15;
     /** 악마의 가면이 줄이는 회복량 */
     public static final double CURSE_HEALING_LOSS = 0.20;
 

@@ -302,12 +302,84 @@ UPDATE skill SET rarity = 'RARE' WHERE name IN ('회전 베기', '화염구', '�
 UPDATE skill SET rarity = 'EPIC' WHERE name IN ('처형', '헬파이어') AND rarity <> 'EPIC';
 
 -- =========================================================
+-- 장비와 유물 추가 (2026-12-30). 영웅 장비가 없던 종류(단검, 천옷, 가죽, 사슬, 두건, 가죽 모자)를 채웠다
+-- =========================================================
+INSERT INTO weapon (name, type, atk_bonus, special_effect, score_cost, description, rarity)
+SELECT '월식의 단검', 'DAGGER', 15, 0, 400, '달이 가려진 밤에만 날이 선다', 'EPIC' WHERE NOT EXISTS (SELECT 1 FROM weapon WHERE name = '월식의 단검');
+INSERT INTO weapon (name, type, atk_bonus, special_effect, score_cost, description, rarity)
+SELECT '순례자의 지팡이', 'STAFF', 4, 0, 90, '먼 길에 닳은 나무 지팡이. 끝에 옅은 빛이 남아 있다', 'COMMON' WHERE NOT EXISTS (SELECT 1 FROM weapon WHERE name = '순례자의 지팡이');
+INSERT INTO armor (name, type, def_bonus, special_effect, score_cost, description, rarity)
+SELECT '궁정 마법사의 로브', 'CLOTH', 6, 0, 200, '별자리를 수놓은 궁정 마법사의 로브', 'RARE' WHERE NOT EXISTS (SELECT 1 FROM armor WHERE name = '궁정 마법사의 로브');
+INSERT INTO armor (name, type, def_bonus, special_effect, score_cost, description, rarity)
+SELECT '성좌의 로브', 'CLOTH', 12, 0, 390, '밤하늘을 잘라 지은 로브. 별이 천천히 자리를 옮긴다', 'EPIC' WHERE NOT EXISTS (SELECT 1 FROM armor WHERE name = '성좌의 로브');
+INSERT INTO armor (name, type, def_bonus, special_effect, score_cost, description, rarity)
+SELECT '그림자 가죽 갑옷', 'LEATHER', 14, 0, 400, '빛을 삼키는 가죽. 입은 사람의 윤곽이 흐려진다', 'EPIC' WHERE NOT EXISTS (SELECT 1 FROM armor WHERE name = '그림자 가죽 갑옷');
+INSERT INTO armor (name, type, def_bonus, special_effect, score_cost, description, rarity)
+SELECT '수비대 사슬 조끼', 'CHAIN', 6, 0, 140, '성벽 수비대가 겉옷 아래 받쳐 입던 사슬 조끼', 'COMMON' WHERE NOT EXISTS (SELECT 1 FROM armor WHERE name = '수비대 사슬 조끼');
+INSERT INTO armor (name, type, def_bonus, special_effect, score_cost, description, rarity)
+SELECT '용비늘 사슬 갑옷', 'CHAIN', 16, 0, 410, '용의 비늘을 고리마다 꿰어 만든 사슬 갑옷', 'EPIC' WHERE NOT EXISTS (SELECT 1 FROM armor WHERE name = '용비늘 사슬 갑옷');
+INSERT INTO helmet (name, type, hp_bonus, special_effect, score_cost, description, rarity)
+SELECT '예언자의 두건', 'CLOTH', 55, 0, 350, '앞날을 본 예언자가 눈을 가리던 두건', 'EPIC' WHERE NOT EXISTS (SELECT 1 FROM helmet WHERE name = '예언자의 두건');
+INSERT INTO helmet (name, type, hp_bonus, special_effect, score_cost, description, rarity)
+SELECT '사냥꾼의 가죽 모자', 'LEATHER', 32, 0, 170, '왕실 숲의 사냥꾼이 쓰던 챙 넓은 모자', 'RARE' WHERE NOT EXISTS (SELECT 1 FROM helmet WHERE name = '사냥꾼의 가죽 모자');
+INSERT INTO helmet (name, type, hp_bonus, special_effect, score_cost, description, rarity)
+SELECT '도적왕의 모자', 'LEATHER', 55, 0, 360, '왕궁 금고를 세 번 턴 도적왕의 모자', 'EPIC' WHERE NOT EXISTS (SELECT 1 FROM helmet WHERE name = '도적왕의 모자');
+INSERT INTO helmet (name, type, hp_bonus, special_effect, score_cost, description, rarity)
+SELECT '축제의 가면', 'MASK', 18, 0, 80, '왕국이 무너지기 전날 밤 축제에서 쓰던 가면', 'COMMON' WHERE NOT EXISTS (SELECT 1 FROM helmet WHERE name = '축제의 가면');
+INSERT INTO helmet (name, type, hp_bonus, special_effect, score_cost, description, rarity)
+SELECT '마계 사제의 가면', 'MASK', 38, 0, 190, '마왕에게 기도하던 사제의 가면. 안쪽이 아직 따뜻하다', 'RARE' WHERE NOT EXISTS (SELECT 1 FROM helmet WHERE name = '마계 사제의 가면');
+INSERT INTO relic (name, effect_desc, rarity, score_cost)
+SELECT '출정의 뿔피리', '전투 첫 턴에 주는 피해 30% 증가', 'COMMON', 160 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '출정의 뿔피리');
+INSERT INTO relic (name, effect_desc, rarity, score_cost)
+SELECT '닳은 칼자루', '기본 공격 피해 30% 증가', 'COMMON', 140 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '닳은 칼자루');
+INSERT INTO relic (name, effect_desc, rarity, score_cost)
+SELECT '독사의 이빨', '독을 걸 때 1스택 추가', 'COMMON', 170 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '독사의 이빨');
+INSERT INTO relic (name, effect_desc, rarity, score_cost)
+SELECT '망나니의 동전', 'HP가 30% 이하인 적에게 주는 피해 25% 증가', 'RARE', 270 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '망나니의 동전');
+INSERT INTO relic (name, effect_desc, rarity, score_cost)
+SELECT '용살자의 증표', '엘리트와 보스에게 주는 피해 12% 증가', 'RARE', 300 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '용살자의 증표');
+INSERT INTO relic (name, effect_desc, rarity, score_cost)
+SELECT '꺼지지 않는 불씨', '화상을 걸 때 1스택 추가', 'RARE', 270 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '꺼지지 않는 불씨');
+INSERT INTO relic (name, effect_desc, rarity, score_cost)
+SELECT '성가대의 종', '전체 공격 피해 15% 증가', 'RARE', 280 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '성가대의 종');
+INSERT INTO relic (name, effect_desc, rarity, score_cost)
+SELECT '부러진 맹세', 'HP가 절반 이하면 공격력 20% 증가, 받는 피해 2 감소', 'EPIC', 470 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '부러진 맹세');
+INSERT INTO relic (name, effect_desc, rarity, score_cost)
+SELECT '심판의 깃털', '치명타 피해 40% 증가', 'EPIC', 470 WHERE NOT EXISTS (SELECT 1 FROM relic WHERE name = '심판의 깃털');
+
+-- 장비 세트 (V12, EquipmentSet). 여기에 적지 않은 장비는 세트가 없다
+UPDATE weapon SET equipment_set = CASE
+    WHEN name IN ('천상 기사의 검', '정화의 대검') THEN 'HEAVENLY'
+    WHEN name IN ('마계 군주의 단검', '심연의 철퇴') THEN 'ABYSSAL'
+    WHEN name IN ('성벽 수비대의 철퇴') THEN 'RAMPART'
+    WHEN name IN ('순례자의 단검', '순례자의 지팡이') THEN 'PILGRIM'
+    WHEN name IN ('마법사의 지팡이', '멸망의 지팡이') THEN 'ARCANE'
+    WHEN name IN ('암살자의 단검', '월식의 단검') THEN 'SHADOW'
+    END;
+UPDATE armor SET equipment_set = CASE
+    WHEN name IN ('성기사의 사슬 갑옷', '천상의 판금 갑옷') THEN 'HEAVENLY'
+    WHEN name IN ('마계 가죽 갑주') THEN 'ABYSSAL'
+    WHEN name IN ('수비대 가죽 흉갑', '수비대 사슬 조끼') THEN 'RAMPART'
+    WHEN name IN ('순례자의 외투') THEN 'PILGRIM'
+    WHEN name IN ('궁정 마법사의 로브', '성좌의 로브') THEN 'ARCANE'
+    WHEN name IN ('그림자 가죽 갑옷') THEN 'SHADOW'
+    END;
+UPDATE helmet SET equipment_set = CASE
+    WHEN name IN ('성기사의 투구', '광륜의 투구') THEN 'HEAVENLY'
+    WHEN name IN ('마계 사제의 가면', '악마의 가면') THEN 'ABYSSAL'
+    WHEN name IN ('수비대 철모') THEN 'RAMPART'
+    WHEN name IN ('순례자의 후드') THEN 'PILGRIM'
+    WHEN name IN ('마법사의 후드', '예언자의 두건') THEN 'ARCANE'
+    WHEN name IN ('사냥꾼의 가죽 모자', '도적왕의 모자') THEN 'SHADOW'
+    END;
+
+-- =========================================================
 -- 영웅 장비의 고유 효과 번호 (EquipmentTrait.code). 여기에 적지 않은 장비는 0(없음)
 -- 예전 special_effect 값은 읽는 곳이 없었으므로 여기서 다시 정한다
 -- =========================================================
-UPDATE weapon SET special_effect = CASE name WHEN '정화의 대검' THEN 1 WHEN '심연의 철퇴' THEN 2 WHEN '멸망의 지팡이' THEN 3 ELSE 0 END;
-UPDATE armor SET special_effect = CASE name WHEN '기사단 판금 갑옷' THEN 4 WHEN '천상의 판금 갑옷' THEN 5 ELSE 0 END;
-UPDATE helmet SET special_effect = CASE name WHEN '악마의 가면' THEN 6 WHEN '광륜의 투구' THEN 7 ELSE 0 END;
+UPDATE weapon SET special_effect = CASE name WHEN '정화의 대검' THEN 1 WHEN '심연의 철퇴' THEN 2 WHEN '멸망의 지팡이' THEN 3 WHEN '월식의 단검' THEN 13 ELSE 0 END;
+UPDATE armor SET special_effect = CASE name WHEN '기사단 판금 갑옷' THEN 4 WHEN '천상의 판금 갑옷' THEN 5 WHEN '성좌의 로브' THEN 8 WHEN '그림자 가죽 갑옷' THEN 9 WHEN '용비늘 사슬 갑옷' THEN 10 ELSE 0 END;
+UPDATE helmet SET special_effect = CASE name WHEN '악마의 가면' THEN 6 WHEN '광륜의 투구' THEN 7 WHEN '예언자의 두건' THEN 11 WHEN '도적왕의 모자' THEN 12 ELSE 0 END;
 -- 치명타 확률은 이제 특성으로 따로 보여 준다 (설명에 두 번 적지 않는다)
 UPDATE weapon SET description = '가볍고 날카롭다' WHERE name = '암살자의 단검' AND description <> '가볍고 날카롭다';
 UPDATE weapon SET description = '천상으로 향하던 순례자의 짧은 칼' WHERE name = '순례자의 단검' AND description <> '천상으로 향하던 순례자의 짧은 칼';

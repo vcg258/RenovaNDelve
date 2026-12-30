@@ -52,6 +52,7 @@ public interface CatalogMapper {
      * @return DTO (무기가 null이면 null)
      */
     @Mapping(target = "traits", expression = "java(toTraitDTOs(weapon.traits()))")
+    @Mapping(target = "setNote", expression = "java(weapon.getEquipmentSet() == null ? null : weapon.getEquipmentSet().note())")
     WeaponDTO toWeaponDTO(WeaponEntity weapon);
 
     /**
@@ -70,6 +71,7 @@ public interface CatalogMapper {
     @Mapping(target = "name", constant = LOCKED_NAME)
     @Mapping(target = "atkBonus", ignore = true)
     @Mapping(target = "traits", ignore = true)
+    @Mapping(target = "setNote", ignore = true)
     @Mapping(target = "scoreCost", ignore = true)
     @Mapping(target = "description", ignore = true)
     WeaponDTO toLockedWeaponDTO(WeaponEntity weapon);
@@ -79,6 +81,7 @@ public interface CatalogMapper {
      * @return DTO (갑옷이 null이면 null)
      */
     @Mapping(target = "traits", expression = "java(toTraitDTOs(armor.traits()))")
+    @Mapping(target = "setNote", expression = "java(armor.getEquipmentSet() == null ? null : armor.getEquipmentSet().note())")
     ArmorDTO toArmorDTO(ArmorEntity armor);
 
     /**
@@ -97,6 +100,7 @@ public interface CatalogMapper {
     @Mapping(target = "name", constant = LOCKED_NAME)
     @Mapping(target = "defBonus", ignore = true)
     @Mapping(target = "traits", ignore = true)
+    @Mapping(target = "setNote", ignore = true)
     @Mapping(target = "scoreCost", ignore = true)
     @Mapping(target = "description", ignore = true)
     ArmorDTO toLockedArmorDTO(ArmorEntity armor);
@@ -106,6 +110,7 @@ public interface CatalogMapper {
      * @return DTO (투구가 null이면 null)
      */
     @Mapping(target = "traits", expression = "java(toTraitDTOs(helmet.traits()))")
+    @Mapping(target = "setNote", expression = "java(helmet.getEquipmentSet() == null ? null : helmet.getEquipmentSet().note())")
     HelmetDTO toHelmetDTO(HelmetEntity helmet);
 
     /**
@@ -124,6 +129,7 @@ public interface CatalogMapper {
     @Mapping(target = "name", constant = LOCKED_NAME)
     @Mapping(target = "hpBonus", ignore = true)
     @Mapping(target = "traits", ignore = true)
+    @Mapping(target = "setNote", ignore = true)
     @Mapping(target = "scoreCost", ignore = true)
     @Mapping(target = "description", ignore = true)
     HelmetDTO toLockedHelmetDTO(HelmetEntity helmet);

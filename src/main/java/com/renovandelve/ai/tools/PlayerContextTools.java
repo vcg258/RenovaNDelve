@@ -1,6 +1,9 @@
 package com.renovandelve.ai.tools;
 
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
+import com.renovandelve.catalog.domain.relicentity.RelicEntity;
+import com.renovandelve.catalog.repository.RelicRepository;
 import com.renovandelve.game.engine.StatusEffect;
 import com.renovandelve.game.engine.MonsterIntent;
 import com.renovandelve.game.domain.GameCharacterEntity;
@@ -8,6 +11,7 @@ import com.renovandelve.game.domain.GameEquipmentEntity;
 import com.renovandelve.member.domain.MemberEntity;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import com.renovandelve.game.engine.GameSession;
+import com.renovandelve.game.engine.EquipmentEffects;
 import com.renovandelve.game.engine.RelicEffects;
 import com.renovandelve.game.engine.SessionMonster;
 import com.renovandelve.game.engine.ShopStockItem;
@@ -46,6 +50,7 @@ public class PlayerContextTools {
     private final GameStateRepository gameStateRepository;
     private final GameSessionService gameSessionService;
     private final RankingRepository rankingRepository;
+    private final RelicRepository relicRepository;
 
     /**
      * [AI Tool] 로그인한 플레이어의 진행 상황, 능력치, 스킬·유물·소모품, 성향과 가호를 요약한다.
@@ -102,6 +107,9 @@ public class PlayerContextTools {
 
         List<String> synergies = RelicEffects.of(relicNames).getActiveSynergies();
         sb.append("[유물 조합 시너지] ").append(synergies.isEmpty() ? "발동 중인 조합 없음" : String.join(" / ", synergies)).append("\n");
+
+        List<String> sets = EquipmentSet.activeOf(EquipmentEffects.setsOf(game.getGameEquipment()));
+        sb.append("[장비 세트 효과] ").append(sets.isEmpty() ? "켜진 세트 없음" : String.join(" / ", sets)).append("\n");
 
         List<String> skillSynergies = SkillSynergies.of(game.getGameSkillSlot().stream()
                 .map(s -> s.getSkill()).filter(Objects::nonNull).toList()).getActiveSynergies();
@@ -208,15 +216,9 @@ public class PlayerContextTools {
      */
     @Tool(description = "유물 조합 시너지 목록을 조회합니다. 어떤 유물을 함께 모으면 추가 효과가 발동하는지 알려줍니다. '유물 조합', '시너지', '어떤 유물을 같이 써야 해' 같은 질문에 호출하세요.")
     public String getRelicSynergyGuide() {
-        return """
-                [유물 조합 시너지 목록]
-                - 피의 사냥 = 핏빛 반지 + 사냥꾼의 눈 -> 치명타가 터질 때마다 출혈 2스택을 추가로 부여합니다. 다단히트 스킬(연속 베기)과 함께 쓰면 매우 강력합니다.
-                - 비전 순환 = 마력 증폭 수정 + 고대의 부적 -> 스킬 피해가 추가로 10% 증가합니다(단일 효과와 합산 시 총 +25%).
-                - 탐욕의 심연 = 행운의 반지 + 심연의 핵 -> 골드 획득량이 추가로 25% 증가합니다(총 +50%). 상점 활용도를 크게 올립니다.
-                - 심연의 방벽 = 수호자의 문장 + 심연의 핵 -> 받는 피해가 추가로 2 감소합니다(총 -4). 다수의 적에게 맞을 때 효율이 좋습니다.
-                - 사신의 공명 = 종류 무관 유물 4개 이상 보유 -> 공격력 +5%, 치명타 확률 +5%.
-                시너지는 유물을 보유하기만 하면 자동으로 발동하며, 화면 상단에 금색 칩으로 표시됩니다.
-                """;
+        List<String> names = relicRepository.findAll().stream().map(RelicEntity::getName).toList();
+        return "[유물 조합 시너지 목록]\n- " + String.join("\n- ", RelicEffects.of(names).getActiveSynergies())
+                + "\n시너지는 유물을 보유하기만 하면 자동으로 발동하며, 화면 상단의 켜진 조합에 표시됩니다.";
     }
 
     /**

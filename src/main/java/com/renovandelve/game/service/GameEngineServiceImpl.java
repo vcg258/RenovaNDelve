@@ -23,6 +23,7 @@ import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import com.renovandelve.catalog.domain.relicentity.RelicEntity;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.catalog.domain.skillentity.Target;
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.consumableentity.Type;
 import com.renovandelve.catalog.dto.ConsumableDTO;
@@ -361,7 +362,8 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         int attack = (int) Math.round((character.getAttack() + session.getTempAtkBonus())
                 * effects.getAttackMultiplier() * gameState.alignment().attackMultiplier()
-                * equipment.attackMultiplier(character.getCurrentHp(), character.getMaxHp()));
+                * equipment.attackMultiplier(character.getCurrentHp(), character.getMaxHp(), gameState.getGold())
+                * effects.woundedAttackMultiplier(character.getCurrentHp(), character.getMaxHp()));
         int monsterHpBefore = totalMonsterHp(session);
         double critChance = BASE_CRIT_CHANCE + effects.getCritBonus() + equipment.critBonus();
 
@@ -377,9 +379,10 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         // 1) 플레이어 공격
         battleService.applyPlayerAttack(skill, attack, critChance,
-                effects.getSkillDamageMultiplier() * synergies.skillDamageMultiplier(skill) * skillChange,
+                effects.getSkillDamageMultiplier() * synergies.skillDamageMultiplier(skill) * skillChange
+                        * effects.skillMultiplier(skill, session.getBattleTurns() == 0) * equipment.skillMultiplier(skill),
                 effects.getBleedMultiplier() + synergies.getBleedMultiplierBonus(),
-                effects.getCritBleedStacks(), synergies, equipment, targets, log);
+                effects, synergies, equipment, targets, log);
         if (skill.getTarget() != Target.EnemyAll && equipment.aftershockRatio() > 0) {
             battleService.applyAftershock(targets, session.getMonsters(), monsterHpBefore - totalMonsterHp(session),
                     equipment.aftershockRatio(), log);
@@ -394,7 +397,8 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         StatusEffect statusEffect = StatusEffect.ofCode(skill.getStatusEffect());
         // 2) 상태이상 부여 + 쿨타임 갱신 + 도트 피해
-        battleService.applyStatusEffect(skill, synergies.extraStacks(statusEffect) + equipment.extraStacks(statusEffect), targets, log);
+        battleService.applyStatusEffect(skill, synergies.extraStacks(statusEffect) + equipment.extraStacks(statusEffect)
+                + effects.extraStacks(statusEffect), targets, log);
         battleService.updateCoolTimes(slots, slot.getSlotId(), effects.getCooldownReduction());
         battleService.applyDotDamage(session.getMonsters(), log);
         healOnKill(gameState, character, equipment, aliveAfterHit - aliveCount(session), log);
@@ -470,7 +474,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             battleService.tickCooldowns(gameState.getGameSkillSlot(), equipment.guardCooldownTicks());
             log.add("%s: 모든 스킬 쿨타임이 %d턴 더 줄었다".formatted(EquipmentTrait.FOCUS.getTitle(), equipment.guardCooldownTicks()));
         }
-        healByRatio(gameState, character, equipment.guardHealRatio(), EquipmentTrait.VEIL, log);
+        healByRatio(gameState, character, equipment.guardHealRatio(), EquipmentTrait.VEIL.getTitle(), log);
         battleService.applyDotDamage(session.getMonsters(), log);
 
         if (battleService.isAllMonsterDead(session.getMonsters())) {
@@ -479,14 +483,16 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         // 천상화: 공격해 오는 적에게 막아 낸 공격을 되돌린다
         if (gameState.alignment().form() == FactionForm.SERAPH) {
-            int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus();
+            int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus()
+                    + equipment.defenseBonus();
             battleService.reflectGuardedAttacks(session.getMonsters(), defense, effects.getFlatDamageReduction(),
                     FactionForm.SERAPH_REFLECT_RATIO, log);
             if (battleService.isAllMonsterDead(session.getMonsters())) {
                 return processVictory(gameState, session, character, effects, log);
             }
         }
-        return processMonsterCounterattack(gameState, session, character, effects, PLAYER_GUARD_MULTIPLIER, log);
+        return processMonsterCounterattack(gameState, session, character, effects,
+                PLAYER_GUARD_MULTIPLIER * equipment.guardDamageMultiplier(), log);
     }
 
     /**
@@ -1159,24 +1165,24 @@ public class GameEngineServiceImpl implements GameEngineService {
     /** 정화의 대검: 쓰러뜨린 적의 수만큼 회복한다 */
     private void healOnKill(GameStateEntity gameState, GameCharacterEntity character, EquipmentEffects equipment,
                             long kills, List<String> log) {
-        if (kills > 0) healByRatio(gameState, character, equipment.killHealRatio() * kills, EquipmentTrait.PURGE, log);
+        if (kills > 0) healByRatio(gameState, character, equipment.killHealRatio() * kills, EquipmentTrait.PURGE.getTitle(), log);
     }
 
     /**
-     * 장비 특색으로 최대 HP의 일부를 회복한다. 비율이 0이거나 HP가 가득 찼으면 아무 일도 없다.
+     * 장비 특색이나 세트로 최대 HP의 일부를 회복한다. 비율이 0이거나 HP가 가득 찼으면 아무 일도 없다.
      *
      * @param gameState 게임
      * @param character 캐릭터
      * @param ratio     최대 HP 비율
-     * @param trait     회복시키는 특색 (기록용)
+     * @param source    회복시키는 특색의 이름 (기록용)
      * @param log       전투 기록
      */
     private void healByRatio(GameStateEntity gameState, GameCharacterEntity character, double ratio,
-                             EquipmentTrait trait, List<String> log) {
+                             String source, List<String> log) {
         if (ratio <= 0 || character.getCurrentHp() >= character.getMaxHp()) return;
         int healed = healing(gameState, Math.max(1, (int) Math.round(character.getMaxHp() * ratio)));
         character.heal(healed);
-        log.add("%s: HP %d 회복".formatted(trait.getTitle(), healed));
+        log.add("%s: HP %d 회복".formatted(source, healed));
     }
 
     /** 회복량 계산. 서약 '옅은 피'는 모든 회복을 절반으로, 악마의 가면은 정해진 비율만큼 줄인다 */
@@ -1441,8 +1447,8 @@ public class GameEngineServiceImpl implements GameEngineService {
         // 이번 턴 플레이어의 공격으로 보스 HP가 절반 아래로 떨어졌다면 격노
         battleService.applyEnrage(session.getMonsters(), log);
 
-        int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus();
         EquipmentEffects equipment = EquipmentEffects.of(gameState.getGameEquipment());
+        int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus() + equipment.defenseBonus();
         double equipmentMultiplier = equipment.damageTakenMultiplier(aliveCount(session), session.getBattleTurns(),
                 character.getCurrentHp(), character.getMaxHp());
         int damage = battleService.monsterAttackDamage(session.getMonsters(), defense,
@@ -1522,7 +1528,7 @@ public class GameEngineServiceImpl implements GameEngineService {
                 * equipment.goldMultiplier());
         // 고른 길은 경험치에도 걸린다 (v0.9.0: 위험한 길의 보상이 골드·점수뿐이라 실제 전투력으로 이어지지 않았다)
         totalExp = (int) Math.round(totalExp * path.getRewardMultiplier());
-        totalExp = (int) Math.round(totalExp * effects.getExpMultiplier());
+        totalExp = (int) Math.round(totalExp * effects.getExpMultiplier() * equipment.expMultiplier());
         KingdomState kingdom = gameState.kingdomState();
         if (kingdom != null) {
             totalGold = (int) (totalGold * kingdom.getGoldMultiplier());
@@ -1540,7 +1546,8 @@ public class GameEngineServiceImpl implements GameEngineService {
             character.heal(healed);
             if (healed > 0) log.add("유물의 가호로 HP %d 회복".formatted(healed));
         }
-        healByRatio(gameState, character, equipment.victoryHealRatio(), EquipmentTrait.MEDITATION, log);
+        healByRatio(gameState, character, equipment.victoryHealRatio(), EquipmentTrait.MEDITATION.getTitle(), log);
+        healByRatio(gameState, character, equipment.setVictoryHealRatio(), "세트 효과", log);
         if (path.rewardNote() != null) {
             log.add(path.rewardNote()); // 고른 길이 보상에 반영됐음을 드러낸다
         }
@@ -2459,6 +2466,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         GameEquipmentEntity equipped = gameState.getGameEquipment();
         Map<String, Set<Long>> collected = stock.stream().map(ShopStockItem::getItemType).distinct()
                 .collect(Collectors.toMap(type -> type, type -> collectionService.collectedIds(gameState.getMember(), type)));
+        List<EquipmentSet> worn = EquipmentEffects.setsOf(equipped);
         Map<Long, List<String>> skillGains = skillGains(skillRepository.findAllById(stockIds(stock, "SKILL")), gameState);
         Map<Long, List<String>> relicGains = relicGains(relicRepository.findAllById(stockIds(stock, "RELIC")), gameState);
         return stock.stream()
@@ -2468,9 +2476,24 @@ public class GameEngineServiceImpl implements GameEngineService {
                         switch (item.getItemType()) {
                             case "SKILL" -> skillGains.getOrDefault(item.getItemId(), List.of());
                             case "RELIC" -> relicGains.getOrDefault(item.getItemId(), List.of());
-                            default -> List.of();
-                        }))
+                            default -> setChange(EquipmentSet.activeOf(worn), EquipmentSet.activeOf(wornWith(worn, item)));
+                        },
+                        setChange(EquipmentSet.activeOf(wornWith(worn, item)), EquipmentSet.activeOf(worn))))
                 .toList();
+    }
+
+    /** before에는 없고 after에만 있는 세트 효과 */
+    private List<String> setChange(List<String> before, List<String> after) {
+        return after.stream().filter(effect -> !before.contains(effect)).toList();
+    }
+
+    /** 진열품을 사서 갈아입은 뒤의 세트 구성. 장비가 아니면 그대로다 */
+    private List<EquipmentSet> wornWith(List<EquipmentSet> worn, ShopStockItem item) {
+        int part = List.of("WEAPON", "ARMOR", "HELMET").indexOf(item.getItemType());
+        if (part < 0) return worn;
+        List<EquipmentSet> next = new ArrayList<>(worn);
+        next.set(part, item.getEquipmentSet());
+        return next;
     }
 
     /** 진열품 중 한 종류의 ID */

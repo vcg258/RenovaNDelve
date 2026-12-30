@@ -26,6 +26,7 @@ public class StatusDTO {
         private List<GameSkillSlotDTO> skillSlotDTO; //보유 스킬
         private List<String> relicSynergies; //발동 중인 유물 조합 시너지 설명
         private List<String> skillSynergies; //발동 중인 스킬 조합 시너지 설명
+        private List<String> setSynergies; //켜진 장비 세트 효과 설명
         private Map<Long, List<String>> skillSynergyLosses; //슬롯 ID별로 그 스킬을 버리면 꺼지는 스킬 조합 이름
         private int maxSkillSlots; //스킬 슬롯 상한 (가득 차면 새 스킬은 기존 스킬과 교체)
         private int minSlotsToDropBasic; //기본 공격을 버리거나 교체할 수 있는 최소 스킬 수 (화면이 같은 값을 따로 적지 않도록)

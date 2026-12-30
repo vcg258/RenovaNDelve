@@ -12,6 +12,7 @@ import com.renovandelve.catalog.service.MonsterService;
 import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import com.renovandelve.game.dto.request.SkillDiscardRequest;
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
@@ -1075,7 +1076,7 @@ class GameEngineServiceImplTest {
         session.setMonsters(new ArrayList<>(List.of(foe)));
         // 공격 대신 피해 100을 그대로 준다
         Mockito.doAnswer(inv -> { foe.damage(100); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), any(), any(), any(), any(), any());
 
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
@@ -1128,7 +1129,7 @@ class GameEngineServiceImplTest {
         assertThat(result.result()).isEqualTo("CONTINUE");
         assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(47); // 50 - 3
         assertThat(result.log()).anyMatch(line -> line.contains("피의 대가"));
-        verify(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+        verify(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -1605,6 +1606,25 @@ class GameEngineServiceImplTest {
     }
 
     @Test
+    @DisplayName("상점: 갈아입으면 켜지는 세트 효과와 꺼지는 세트 효과를 함께 알려 준다")
+    void shopTellsSetChange() {
+        GameStateEntity gameState = gearBattle(WeaponEntity.builder().weaponId(1L).equipmentSet(EquipmentSet.PILGRIM).build(),
+                ArmorEntity.builder().armorId(1L).equipmentSet(EquipmentSet.PILGRIM).build(),
+                HelmetEntity.builder().helmetId(1L).equipmentSet(EquipmentSet.ABYSSAL).build());
+        ShopStockItem sword = stock("WEAPON", 2L);
+        sword.setEquipmentSet(EquipmentSet.ABYSSAL);
+        session.setPhase(GameSession.PHASE_SHOP);
+        session.setShop(new ArrayList<>(List.of(sword)));
+
+        ShopItemDTO item = engine.getView(member).shop().getFirst();
+
+        assertThat(item.setNote()).startsWith("마계 군주 세트");
+        assertThat(item.synergyGains()).containsExactly("마계 군주 2세트 — 공격력 +8%");
+        assertThat(item.synergyLosses()).singleElement().asString().startsWith("순례자 2세트");
+        assertThat(gameState.getGameEquipment().getWeapon().getWeaponId()).isEqualTo(1L);
+    }
+
+    @Test
     @DisplayName("상점: 도감에 없는 장비만 미획득이고, 소모품은 표시하지 않는다")
     void shopMarksUncollected() {
         activeGame(1, 3);
@@ -1833,7 +1853,7 @@ class GameEngineServiceImplTest {
         session.getMonsters().add(second);
         SessionMonster first = session.getMonsters().get(0);
         Mockito.doAnswer(inv -> { first.setCurrentHp(0); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), any(), any(), any(), any(), any());
         return first;
     }
 
@@ -1860,6 +1880,6 @@ class GameEngineServiceImplTest {
     private void hitFirst(int damage) {
         SessionMonster first = session.getMonsters().get(0);
         Mockito.doAnswer(inv -> { first.damage(damage); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), any(), any(), any(), any(), any());
     }
 }
