@@ -2,6 +2,7 @@ package com.renovandelve.game.service;
 
 import lombok.RequiredArgsConstructor;
 import com.renovandelve.game.mapper.GameMapper;
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.game.domain.GameSkillSlotEntity;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
@@ -12,6 +13,7 @@ import com.renovandelve.game.dto.GameRelicInventoryDTO;
 import com.renovandelve.game.dto.GameSkillSlotDTO;
 import com.renovandelve.game.dto.GameStateDTO;
 import com.renovandelve.game.dto.response.StatusDTO;
+import com.renovandelve.game.engine.EquipmentEffects;
 import com.renovandelve.game.engine.FactionForm;
 import com.renovandelve.game.engine.KingdomState;
 import com.renovandelve.game.engine.Pact;
@@ -101,6 +103,7 @@ public class StatusAssembler {
                 .relicSynergies(relicSynergies)
                 .skillSynergies(skillSynergies)
                 .skillSynergyLosses(skillSynergyLosses)
+                .setSynergies(EquipmentSet.activeOf(EquipmentEffects.setsOf(gameState.getGameEquipment())))
                 .maxSkillSlots(SkillSlotService.MAX_SLOTS)
                 .minSlotsToDropBasic(SkillSlotService.MIN_SLOTS_TO_DROP_BASIC)
                 .finalStage(GameEngineServiceImpl.FINAL_STAGE)

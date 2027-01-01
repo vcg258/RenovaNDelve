@@ -40,6 +40,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -257,6 +258,18 @@ public class GameController {
     public ResponseEntity<StatusDTO> discardSkill(@Valid @RequestBody SkillDiscardRequest request) {
         MemberEntity member = currentMemberService.getCurrentMember();
         return ResponseEntity.ok(serialized(member, () -> gameEngineService.discardSkill(member, request)));
+    }
+
+    /**
+     * 스킬 교체 창에 적을, 슬롯마다 이 스킬과 바꾸면 꺼지는 조합.
+     *
+     * @param skillId 새로 배울 스킬
+     * @return 슬롯 ID -> 꺼지는 조합
+     */
+    @Operation(summary = "스킬 교체 시 꺼지는 조합 조회")
+    @GetMapping("/skill/{skillId}/swap-losses")
+    public ResponseEntity<Map<Long, List<String>>> skillSwapLosses(@PathVariable Long skillId) {
+        return ResponseEntity.ok(gameEngineService.skillSwapLosses(currentMemberService.getCurrentMember(), skillId));
     }
 
     /**

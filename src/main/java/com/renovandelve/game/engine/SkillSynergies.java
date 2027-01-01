@@ -37,11 +37,11 @@ public class SkillSynergies {
 
     /** 조합 이름. 전투 기록이 어떤 조합이 들어갔는지 이름으로 알린다 */
     public static final String BLEED_CHAIN = "피의 연계";
-    static final String SPREADING_FIRE = "번지는 불길";
-    static final String POISONED_WOUND = "상처에 스민 독";
-    static final String SWEEP = "휩쓸기";
-    static final String OPENING = "빈틈 찌르기";
-    static final String CALAMITY = "재앙의 조율";
+    private static final String SPREADING_FIRE = "번지는 불길";
+    private static final String POISONED_WOUND = "상처에 스민 독";
+    private static final String SWEEP = "휩쓸기";
+    private static final String OPENING = "빈틈 찌르기";
+    private static final String CALAMITY = "재앙의 조율";
 
     /**
      * 보유 스킬의 성질(상태이상·대상·계수)로 발동하는 조합 시너지를 계산한다.
@@ -115,17 +115,31 @@ public class SkillSynergies {
     }
 
     /**
-     * 이 스킬을 버리면 꺼지는 조합. 스킬 정리와 교체 창이 고르기 전에 보여 준다.
+     * 이 스킬을 버리면 꺼지는 조합. 스킬 정리 창이 고르기 전에 보여 준다.
      *
      * @param owned   보유 스킬
      * @param dropped 버리려는 스킬
-     * @return 꺼지는 조합 이름
+     * @return 꺼지는 조합 설명
      */
     public static List<String> lostBy(List<SkillEntity> owned, SkillEntity dropped) {
+        return lostBySwap(owned, dropped, null);
+    }
+
+    /**
+     * 이 스킬을 버리고 새 스킬을 배우면 꺼지는 조합. 새 스킬이 조건을 이어 채우는 조합은 꺼지지 않는다.
+     *
+     * @param owned   보유 스킬
+     * @param dropped 버리려는 스킬
+     * @param learned 새로 배울 스킬 (버리기만 하면 null)
+     * @return 꺼지는 조합 설명
+     */
+    public static List<String> lostBySwap(List<SkillEntity> owned, SkillEntity dropped, SkillEntity learned) {
+        List<SkillEntity> after = new ArrayList<>(owned);
+        after.removeIf(skill -> Objects.equals(skill.getSkillId(), dropped.getSkillId()));
+        if (learned != null) after.add(learned);
         List<String> lost = new ArrayList<>(of(owned).activeSynergies);
-        lost.removeAll(of(owned.stream()
-                .filter(skill -> !Objects.equals(skill.getSkillId(), dropped.getSkillId())).toList()).activeSynergies);
-        return lost.stream().map(text -> text.split(" — ")[0]).toList();
+        lost.removeAll(of(after).activeSynergies);
+        return lost;
     }
 
     /** 이 스킬로 공격할 때의 피해 배율 (대상과 무관한 부분) */

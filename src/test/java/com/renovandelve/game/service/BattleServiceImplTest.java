@@ -9,6 +9,7 @@ import com.renovandelve.game.engine.EquipmentEffects;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.catalog.domain.skillentity.Target;
 import com.renovandelve.game.engine.MonsterIntent;
+import com.renovandelve.game.engine.RelicEffects;
 import com.renovandelve.game.engine.SessionMonster;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ class BattleServiceImplTest {
     void playerDamageFormula() {
         SessionMonster target = monster(100, 10, 3, (short) 0);
 
-        battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, 0, List.of(target), new ArrayList<>());
+        battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, List.of(target), new ArrayList<>());
 
         // 20 x 1.6 = 32, 방어 3 -> 29
         assertThat(target.getCurrentHp()).isEqualTo(71);
@@ -46,7 +47,7 @@ class BattleServiceImplTest {
     void playerDamageHasMinimum() {
         SessionMonster target = monster(100, 10, 999, (short) 0);
 
-        battleService.applyPlayerAttack(skill(1.0, 3), 10, 0.0, 1.0, 1.0, 0, List.of(target), new ArrayList<>());
+        battleService.applyPlayerAttack(skill(1.0, 3), 10, 0.0, 1.0, 1.0, List.of(target), new ArrayList<>());
 
         assertThat(target.getCurrentHp()).isEqualTo(97); // 3타 x 1
     }
@@ -56,7 +57,7 @@ class BattleServiceImplTest {
     void criticalHit() {
         SessionMonster target = monster(100, 10, 0, (short) 0);
 
-        battleService.applyPlayerAttack(skill(1.0, 1), 20, 1.0, 1.0, 1.0, 0, List.of(target), new ArrayList<>());
+        battleService.applyPlayerAttack(skill(1.0, 1), 20, 1.0, 1.0, 1.0, List.of(target), new ArrayList<>());
 
         assertThat(target.getCurrentHp()).isEqualTo(70);
     }
@@ -68,7 +69,7 @@ class BattleServiceImplTest {
         target.setIntent(BattleServiceImpl.INTENT_GUARD);
         target.getBuffs().put(BattleServiceImpl.BUFF_BLEED, 4);
 
-        battleService.applyPlayerAttack(skill(1.0, 1), 20, 0.0, 1.0, 1.0, 0, List.of(target), new ArrayList<>());
+        battleService.applyPlayerAttack(skill(1.0, 1), 20, 0.0, 1.0, 1.0, List.of(target), new ArrayList<>());
 
         // 타격 20 -> 10, 출혈 4는 감소 없음
         assertThat(target.getCurrentHp()).isEqualTo(86);
@@ -184,9 +185,9 @@ class BattleServiceImplTest {
         SessionMonster normal = monster(200, 10, 0, (short) 0);
         List<String> log = new ArrayList<>();
 
-        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, 0, synergies, EquipmentEffects.NONE, List.of(heavy), log);
+        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, RelicEffects.NONE, synergies, EquipmentEffects.NONE, List.of(heavy), log);
         assertThat(log).anyMatch(line -> line.contains("(빈틈 찌르기 +25%)"));
-        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, 0, synergies, EquipmentEffects.NONE, List.of(normal), new ArrayList<>());
+        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, RelicEffects.NONE, synergies, EquipmentEffects.NONE, List.of(normal), new ArrayList<>());
 
         assertThat(heavy.getCurrentHp()).isEqualTo(200 - 50);
         assertThat(normal.getCurrentHp()).isEqualTo(200 - 40);
@@ -198,8 +199,8 @@ class BattleServiceImplTest {
         SessionMonster a = monster(100, 10, 5, (short) 0);
         SessionMonster b = monster(100, 10, 5, (short) 0);
 
-        battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, 0, List.of(a), new ArrayList<>());
-        battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, 0,
+        battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, List.of(a), new ArrayList<>());
+        battleService.applyPlayerAttack(skill(1.6, 1), 20, 0.0, 1.0, 1.0, RelicEffects.NONE,
                 SkillSynergies.NONE, EquipmentEffects.NONE, List.of(b), new ArrayList<>());
 
         assertThat(b.getCurrentHp()).isEqualTo(a.getCurrentHp());
@@ -254,7 +255,7 @@ class BattleServiceImplTest {
     void bluntIgnoresDefense() {
         SessionMonster target = monster(100, 10, 10, (short) 0);
 
-        battleService.applyPlayerAttack(skill(1.0, 1), 20, 0.0, 1.0, 1.0, 0, SkillSynergies.NONE,
+        battleService.applyPlayerAttack(skill(1.0, 1), 20, 0.0, 1.0, 1.0, RelicEffects.NONE, SkillSynergies.NONE,
                 wield(Type.BLUNT, null), List.of(target), new ArrayList<>());
 
         // 공격 20 - 남은 방어력
@@ -269,7 +270,7 @@ class BattleServiceImplTest {
         SessionMonster burning = monster(100, 10, 0, (short) 0);
         burning.getBuffs().put(BattleServiceImpl.BUFF_BURN, 1);
 
-        battleService.applyPlayerAttack(skill(1.0, 1), 20, 0.0, 1.0, 1.0, 0, SkillSynergies.NONE,
+        battleService.applyPlayerAttack(skill(1.0, 1), 20, 0.0, 1.0, 1.0, RelicEffects.NONE, SkillSynergies.NONE,
                 wield(Type.STAFF, EquipmentTrait.RUIN), List.of(clean, burning), new ArrayList<>());
 
         assertThat(clean.getCurrentHp()).isEqualTo(80);

@@ -4,6 +4,7 @@ import com.renovandelve.game.dto.response.BattleKeywordDTO;
 import com.renovandelve.game.domain.GameSkillSlotEntity;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.game.engine.EquipmentEffects;
+import com.renovandelve.game.engine.RelicEffects;
 import com.renovandelve.game.engine.SessionMonster;
 import com.renovandelve.game.engine.SkillSynergies;
 
@@ -22,20 +23,20 @@ public interface BattleService {
      * @param critChance 치명타 확률 (0.0 ~ 1.0)
      * @param damageMultiplier 유물 등으로 인한 스킬 피해 배율
      * @param bleedMultiplier 출혈 피해 배율
-     * @param critBleedStacks 유물 시너지(피의 사냥): 치명타 시 부여할 출혈 스택 (0이면 비활성)
      * @param targets 대상 몬스터
      * @param log 전투 로그 수집기
      */
     void applyPlayerAttack(SkillEntity skill, int attack, double critChance, double damageMultiplier,
-                           double bleedMultiplier, int critBleedStacks,
+                           double bleedMultiplier,
                            List<SessionMonster> targets, List<String> log);
 
     /**
      * 플레이어 스킬 공격 적용 (스킬 조합 시너지 포함).
+     * @param relics 유물 효과 중 대상과 치명타에 따라 달라지는 것
      * @param synergies 보유 스킬 조합 효과: 대상 상태에 따른 피해 배율 (강공 준비 중 / 상태이상)
      */
     void applyPlayerAttack(SkillEntity skill, int attack, double critChance, double damageMultiplier,
-                           double bleedMultiplier, int critBleedStacks, SkillSynergies synergies,
+                           double bleedMultiplier, RelicEffects relics, SkillSynergies synergies,
                            EquipmentEffects equipment, List<SessionMonster> targets, List<String> log);
 
     /**

@@ -38,7 +38,19 @@ class SkillSynergiesTest {
         assertThat(SkillSynergies.gainedBy(List.of(first), second)).hasSize(1).first().asString().startsWith("피의 연계");
         assertThat(SkillSynergies.gainedBy(List.of(first, second), third)).hasSize(1).first().asString().startsWith("상처에 스민 독");
         assertThat(SkillSynergies.gainedBy(List.of(first), first)).isEmpty();
-        assertThat(SkillSynergies.lostBy(List.of(first, second, third), third)).containsExactly("상처에 스민 독");
+        assertThat(SkillSynergies.lostBy(List.of(first, second, third), third)).singleElement().asString().startsWith("상처에 스민 독 — ");
+    }
+
+    @Test
+    @DisplayName("스킬을 바꿀 때는 새로 배울 스킬까지 셈해, 이어지는 조합은 꺼진다고 하지 않는다")
+    void lostBySwapCountsNewSkill() {
+        SkillEntity fireball = SkillEntity.builder().skillId(1L).name("화염구").statusEffect((short) 2).target(Target.EnemyAll).build();
+        SkillEntity hellfire = SkillEntity.builder().skillId(2L).name("헬파이어").statusEffect((short) 2).target(Target.EnemyAll).build();
+        SkillEntity spin = SkillEntity.builder().skillId(3L).name("회전 베기").target(Target.EnemyAll).build();
+
+        assertThat(SkillSynergies.lostBy(List.of(fireball, hellfire), fireball)).hasSize(2);
+        assertThat(SkillSynergies.lostBySwap(List.of(fireball, hellfire), fireball, spin))
+                .singleElement().asString().startsWith("번지는 불길 — ");
     }
 
     @Test
