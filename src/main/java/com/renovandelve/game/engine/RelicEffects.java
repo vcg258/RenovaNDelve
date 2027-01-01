@@ -45,9 +45,9 @@ public class RelicEffects {
     /** 상점 할인 상한 */
     public static final double MAX_SHOP_DISCOUNT = 0.5;
     /** 망나니의 동전이 켜지는 적의 HP 비율 */
-    static final double FINISHER_HP_RATIO = 0.30;
+    private static final double FINISHER_HP_RATIO = 0.30;
     /** 부러진 맹세가 켜지는 내 HP 비율 */
-    static final double WOUNDED_HP_RATIO = 0.50;
+    private static final double WOUNDED_HP_RATIO = 0.50;
 
     /** 유물이 없는 상태 */
     public static final RelicEffects NONE = new RelicEffects();

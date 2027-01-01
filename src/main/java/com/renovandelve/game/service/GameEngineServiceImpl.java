@@ -588,6 +588,26 @@ public class GameEngineServiceImpl implements GameEngineService {
     }
 
     /**
+     * 슬롯마다 이 스킬과 바꾸면 꺼지는 조합을 셈한다. 상태는 바꾸지 않는다.
+     *
+     * @param member  로그인 회원
+     * @param skillId 새로 배울 스킬
+     * @return 슬롯 ID -> 꺼지는 조합 ("이름 — 설명")
+     * @throws BusinessException 없는 스킬이면
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, List<String>> skillSwapLosses(MemberEntity member, Long skillId) {
+        GameStateEntity gameState = activeGame(member);
+        SkillEntity learned = skillRepository.findById(skillId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ITEM_NOT_FOUND, "스킬을 찾을 수 없습니다."));
+        List<SkillEntity> owned = ownedSkills(gameState);
+        return gameState.getGameSkillSlot().stream().filter(slot -> slot.getSkill() != null)
+                .collect(Collectors.toMap(GameSkillSlotEntity::getSlotId,
+                        slot -> SkillSynergies.lostBySwap(owned, slot.getSkill(), learned)));
+    }
+
+    /**
      * 소모품을 쓴다. 탐험 중에는 효과만 적용하고, 전투 중에는 턴을 소모해 적이 반격한다.
      * 쓴 소모품은 애그리거트 루트에서 빠지며 같은 응답의 상태에도 바로 반영된다.
      *

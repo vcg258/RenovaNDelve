@@ -148,7 +148,7 @@ public class EquipmentEffects {
      */
     public double attackMultiplier(int currentHp, int maxHp, int gold) {
         double frenzy = currentHp <= maxHp * EquipmentTrait.FRENZY_HP_RATIO ? valueOf(EquipmentTrait.FRENZY) : 0.0;
-        double goldenHand = Math.min(EquipmentTrait.GOLDEN_HAND_MAX, gold / 100 * valueOf(EquipmentTrait.GOLDEN_HAND));
+        double goldenHand = Math.min(EquipmentTrait.GOLDEN_HAND_MAX, gold / EquipmentTrait.GOLDEN_HAND_UNIT * valueOf(EquipmentTrait.GOLDEN_HAND));
         return 1.0 + frenzy + goldenHand + valueOf(EquipmentTrait.CURSE) + firstOf(EquipmentSet.ABYSSAL);
     }
 

@@ -17,6 +17,7 @@ import com.renovandelve.game.dto.response.StatusDTO;
 import com.renovandelve.game.dto.response.TurnResultDTO;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 게임 진행 오케스트레이터.
@@ -48,6 +49,9 @@ public interface GameEngineService {
 
     /** 스킬 버리기 (전투·조우 중에는 불가) */
     StatusDTO discardSkill(MemberEntity member, SkillDiscardRequest request);
+
+    /** 스킬 교체 창: 슬롯 ID마다 이 스킬과 바꾸면 꺼지는 스킬 조합 */
+    Map<Long, List<String>> skillSwapLosses(MemberEntity member, Long skillId);
 
     /** 소모품 사용 (전투 중이면 턴 소모) */
     TurnResultDTO useConsumable(MemberEntity member, ConsumableUseRequest request);

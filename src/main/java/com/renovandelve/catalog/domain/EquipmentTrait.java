@@ -80,6 +80,8 @@ public enum EquipmentTrait {
     public static final double OATH_HP_RATIO = 0.50;
     /** 성좌가 켜지는 스킬의 쿨타임 */
     public static final int CONSTELLATION_COOLDOWN = 3;
+    /** 황금 손의 공격력이 한 번 오르는 골드 */
+    public static final int GOLDEN_HAND_UNIT = 100;
     /** 황금 손의 공격력 상한 */
     public static final double GOLDEN_HAND_MAX = 0.15;
     /** 악마의 가면이 줄이는 회복량 */

@@ -80,6 +80,7 @@ import org.springframework.ai.chat.messages.Message;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
@@ -660,6 +661,33 @@ class GameEngineServiceImplTest {
         engine.discardSkill(member, new SkillDiscardRequest(2L));
 
         verify(skillSlotService).discard(gameState, 2L);
+    }
+
+    @Test
+    @DisplayName("스킬 교체: 슬롯마다 이 스킬과 바꾸면 꺼지는 조합을 알려 준다")
+    void swapLossesPerSlot() {
+        GameStateEntity gameState = activeGame(1, 3);
+        SkillEntity cut = SkillEntity.builder().skillId(41L).name("출혈 베기").target(Target.EnemySingle).statusEffect((short) 1).build();
+        SkillEntity flurry = SkillEntity.builder().skillId(42L).name("연속 베기").target(Target.EnemySingle).statusEffect((short) 1).build();
+        SkillEntity stun = SkillEntity.builder().skillId(43L).name("기절 타격").target(Target.EnemySingle).statusEffect((short) 4).build();
+        ReflectionTestUtils.setField(gameState, "gameSkillSlot", new ArrayList<>(List.of(
+                GameSkillSlotEntity.builder().slotId(1L).skill(cut).build(), GameSkillSlotEntity.builder().slotId(2L).skill(flurry).build())));
+        when(skillRepository.findById(43L)).thenReturn(Optional.of(stun));
+
+        Map<Long, List<String>> losses = engine.skillSwapLosses(member, 43L);
+
+        assertThat(losses.get(1L)).singleElement().asString().startsWith("피의 연계");
+        assertThat(losses.get(2L)).hasSize(1);
+        verify(gameSessionService, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("스킬 교체: 없는 스킬이면 거절한다")
+    void swapLossesRejectsUnknownSkill() {
+        activeGame(1, 3);
+        when(skillRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> engine.skillSwapLosses(member, 99L)).isInstanceOf(BusinessException.class);
     }
 
     // 전생의 망령

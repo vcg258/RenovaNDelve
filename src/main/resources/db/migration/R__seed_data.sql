@@ -301,9 +301,7 @@ UPDATE helmet SET rarity = 'EPIC' WHERE name IN ('악마의 가면') AND rarity 
 UPDATE skill SET rarity = 'RARE' WHERE name IN ('회전 베기', '화염구', '맹독 단검', '기절 타격') AND rarity <> 'RARE';
 UPDATE skill SET rarity = 'EPIC' WHERE name IN ('처형', '헬파이어') AND rarity <> 'EPIC';
 
--- =========================================================
 -- 장비와 유물 추가 (2026-12-30). 영웅 장비가 없던 종류(단검, 천옷, 가죽, 사슬, 두건, 가죽 모자)를 채웠다
--- =========================================================
 INSERT INTO weapon (name, type, atk_bonus, special_effect, score_cost, description, rarity)
 SELECT '월식의 단검', 'DAGGER', 15, 0, 400, '달이 가려진 밤에만 날이 선다', 'EPIC' WHERE NOT EXISTS (SELECT 1 FROM weapon WHERE name = '월식의 단검');
 INSERT INTO weapon (name, type, atk_bonus, special_effect, score_cost, description, rarity)

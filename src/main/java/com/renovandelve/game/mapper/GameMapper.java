@@ -135,7 +135,7 @@ public interface GameMapper {
     @Mapping(target = "uncollected", source = "uncollected")
     @Mapping(target = "synergyGains", source = "synergyGains")
     @Mapping(target = "synergyLosses", source = "synergyLosses")
-    @Mapping(target = "setNote", expression = "java(item.getEquipmentSet() == null ? null : item.getEquipmentSet().note())")
+    @Mapping(target = "setNote", source = "item.equipmentSet", qualifiedByName = "setNote")
     @Mapping(target = "currentBonus", source = "currentBonus")
     @Mapping(target = "currentTraits", source = "currentTraits")
     ShopItemDTO toShopItemDTO(ShopStockItem item, Integer currentBonus, List<EquipmentTrait> currentTraits,

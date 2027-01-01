@@ -32,6 +32,7 @@ public interface BattleService {
 
     /**
      * 플레이어 스킬 공격 적용 (스킬 조합 시너지 포함).
+     * @param relics 유물 효과 중 대상과 치명타에 따라 달라지는 것
      * @param synergies 보유 스킬 조합 효과: 대상 상태에 따른 피해 배율 (강공 준비 중 / 상태이상)
      */
     void applyPlayerAttack(SkillEntity skill, int attack, double critChance, double damageMultiplier,
