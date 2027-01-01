@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -33,6 +34,14 @@ public class SkillSynergies {
     private double heavyIntentMultiplier = 1.0;  // 빈틈 찌르기: 강공을 준비 중인 적에게 주는 피해
     private double afflictedMultiplier = 1.0;    // 재앙의 조율: 상태이상이 걸린 적에게 주는 피해
     private final List<String> activeSynergies = new ArrayList<>();
+
+    /** 조합 이름. 전투 기록이 어떤 조합이 들어갔는지 이름으로 알린다 */
+    public static final String BLEED_CHAIN = "피의 연계";
+    static final String SPREADING_FIRE = "번지는 불길";
+    static final String POISONED_WOUND = "상처에 스민 독";
+    static final String SWEEP = "휩쓸기";
+    static final String OPENING = "빈틈 찌르기";
+    static final String CALAMITY = "재앙의 조율";
 
     /**
      * 보유 스킬의 성질(상태이상·대상·계수)로 발동하는 조합 시너지를 계산한다.
@@ -64,29 +73,59 @@ public class SkillSynergies {
 
         if (bleed >= 2) {
             synergies.bleedMultiplierBonus += 0.5;
-            synergies.activeSynergies.add("피의 연계 — 출혈 피해 +50% (출혈 스킬 2개 이상)");
+            synergies.activeSynergies.add(BLEED_CHAIN + " — 출혈 피해 +50% (출혈 스킬 2개 이상)");
         }
         if (burn >= 2) {
             synergies.extraBurnStacks += 1;
-            synergies.activeSynergies.add("번지는 불길 — 화상을 걸 때 1스택 추가 (화상 스킬 2개 이상)");
+            synergies.activeSynergies.add(SPREADING_FIRE + " — 화상을 걸 때 1스택 추가 (화상 스킬 2개 이상)");
         }
         if (poison >= 1 && bleed >= 1) {
             synergies.extraPoisonStacks += 1;
-            synergies.activeSynergies.add("상처에 스민 독 — 독을 걸 때 1스택 추가 (독 스킬 + 출혈 스킬)");
+            synergies.activeSynergies.add(POISONED_WOUND + " — 독을 걸 때 1스택 추가 (독 스킬 + 출혈 스킬)");
         }
         if (area >= 2) {
             synergies.areaDamageMultiplier += 0.10;
-            synergies.activeSynergies.add("휩쓸기 — 전체 공격 스킬 피해 +10% (전체 공격 스킬 2개 이상)");
+            synergies.activeSynergies.add(SWEEP + " — 전체 공격 스킬 피해 +10% (전체 공격 스킬 2개 이상)");
         }
         if (stun >= 1 && heavy >= 1) {
             synergies.heavyIntentMultiplier += 0.25;
-            synergies.activeSynergies.add("빈틈 찌르기 — 강공을 준비 중인 적에게 주는 피해 +25% (기절 스킬 + 계수 150% 이상 스킬)");
+            synergies.activeSynergies.add(OPENING + " — 강공을 준비 중인 적에게 주는 피해 +25% (기절 스킬 + 계수 150% 이상 스킬)");
         }
         if (statusKinds.size() >= 3) {
             synergies.afflictedMultiplier += 0.15;
-            synergies.activeSynergies.add("재앙의 조율 — 상태이상이 걸린 적에게 주는 피해 +15% (서로 다른 상태이상 스킬 3종 이상)");
+            synergies.activeSynergies.add(CALAMITY + " — 상태이상이 걸린 적에게 주는 피해 +15% (서로 다른 상태이상 스킬 3종 이상)");
         }
         return synergies;
+    }
+
+    /**
+     * 이 스킬을 새로 배우면 켜지는 조합. 상점과 전리품이 고르기 전에 보여 준다.
+     *
+     * @param owned     보유 스킬
+     * @param candidate 배우려는 스킬
+     * @return 새로 켜지는 조합 설명 (이미 가진 스킬이면 빈 목록)
+     */
+    public static List<String> gainedBy(List<SkillEntity> owned, SkillEntity candidate) {
+        if (owned.stream().anyMatch(skill -> Objects.equals(skill.getSkillId(), candidate.getSkillId()))) return List.of();
+        List<SkillEntity> learned = new ArrayList<>(owned);
+        learned.add(candidate);
+        List<String> gained = new ArrayList<>(of(learned).activeSynergies);
+        gained.removeAll(of(owned).activeSynergies);
+        return gained;
+    }
+
+    /**
+     * 이 스킬을 버리면 꺼지는 조합. 스킬 정리와 교체 창이 고르기 전에 보여 준다.
+     *
+     * @param owned   보유 스킬
+     * @param dropped 버리려는 스킬
+     * @return 꺼지는 조합 이름
+     */
+    public static List<String> lostBy(List<SkillEntity> owned, SkillEntity dropped) {
+        List<String> lost = new ArrayList<>(of(owned).activeSynergies);
+        lost.removeAll(of(owned.stream()
+                .filter(skill -> !Objects.equals(skill.getSkillId(), dropped.getSkillId())).toList()).activeSynergies);
+        return lost.stream().map(text -> text.split(" — ")[0]).toList();
     }
 
     /** 이 스킬로 공격할 때의 피해 배율 (대상과 무관한 부분) */
@@ -104,6 +143,38 @@ public class SkillSynergies {
             multiplier *= afflictedMultiplier;
         }
         return multiplier;
+    }
+
+    /**
+     * 대상의 상태 때문에 피해를 올린 조합의 이름 (전투 기록용).
+     *
+     * @param target 대상
+     * @return 조합 이름을 쉼표로 이은 글, 없으면 빈 글
+     */
+    public String targetSynergyNames(SessionMonster target) {
+        List<String> names = new ArrayList<>();
+        if (heavyIntentMultiplier != 1.0 && MonsterIntent.HEAVY.equals(target.getIntent())) names.add(OPENING);
+        if (afflictedMultiplier != 1.0 && isAfflicted(target.getBuffs())) names.add(CALAMITY);
+        return String.join(", ", names);
+    }
+
+    /**
+     * 스킬을 쓸 때 대상과 무관하게 들어가는 조합을 전투 기록 한 줄씩으로 알린다.
+     *
+     * @param skill 쓴 스킬
+     * @return 기록 (들어간 조합이 없으면 빈 목록)
+     */
+    public List<String> useLogs(SkillEntity skill) {
+        List<String> logs = new ArrayList<>();
+        if (skillDamageMultiplier(skill) > 1.0) {
+            logs.add("[%s] 전체 공격 피해 +%d%%".formatted(SWEEP, Math.round((areaDamageMultiplier - 1) * 100)));
+        }
+        StatusEffect effect = StatusEffect.ofCode(skill.getStatusEffect());
+        if (extraStacks(effect) > 0) {
+            logs.add("[%s] %s %d스택 추가".formatted(effect == StatusEffect.BURN ? SPREADING_FIRE : POISONED_WOUND,
+                    effect.getLabel(), extraStacks(effect)));
+        }
+        return logs;
     }
 
     /**

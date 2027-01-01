@@ -182,8 +182,10 @@ class BattleServiceImplTest {
         SessionMonster heavy = monster(200, 10, 0, (short) 0);
         heavy.setIntent(BattleServiceImpl.INTENT_HEAVY);
         SessionMonster normal = monster(200, 10, 0, (short) 0);
+        List<String> log = new ArrayList<>();
 
-        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, 0, synergies, EquipmentEffects.NONE, List.of(heavy), new ArrayList<>());
+        battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, 0, synergies, EquipmentEffects.NONE, List.of(heavy), log);
+        assertThat(log).anyMatch(line -> line.contains("(빈틈 찌르기 +25%)"));
         battleService.applyPlayerAttack(skill(1.0, 1), 40, 0.0, 1.0, 1.0, 0, synergies, EquipmentEffects.NONE, List.of(normal), new ArrayList<>());
 
         assertThat(heavy.getCurrentHp()).isEqualTo(200 - 50);

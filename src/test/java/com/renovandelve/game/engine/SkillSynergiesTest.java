@@ -29,6 +29,29 @@ class SkillSynergiesTest {
     }
 
     @Test
+    @DisplayName("배우면 켜지는 조합만 알려 주고, 이미 켜진 조합과 이미 가진 스킬은 뺀다")
+    void gainedByLearning() {
+        SkillEntity first = SkillEntity.builder().skillId(1L).name("출혈 베기").statusEffect((short) 1).target(Target.EnemySingle).build();
+        SkillEntity second = SkillEntity.builder().skillId(2L).name("연속 베기").statusEffect((short) 1).target(Target.EnemySingle).build();
+        SkillEntity third = SkillEntity.builder().skillId(3L).name("맹독 단검").statusEffect((short) 3).target(Target.EnemySingle).build();
+
+        assertThat(SkillSynergies.gainedBy(List.of(first), second)).hasSize(1).first().asString().startsWith("피의 연계");
+        assertThat(SkillSynergies.gainedBy(List.of(first, second), third)).hasSize(1).first().asString().startsWith("상처에 스민 독");
+        assertThat(SkillSynergies.gainedBy(List.of(first), first)).isEmpty();
+        assertThat(SkillSynergies.lostBy(List.of(first, second, third), third)).containsExactly("상처에 스민 독");
+    }
+
+    @Test
+    @DisplayName("스킬을 쓰면 들어간 조합을 이름으로 알린다")
+    void useLogsNameTheSynergy() {
+        SkillEntity fireball = burn("화염구");
+        SkillSynergies synergies = SkillSynergies.of(List.of(fireball, burn("헬파이어")));
+
+        assertThat(synergies.useLogs(fireball)).containsExactly("[휩쓸기] 전체 공격 피해 +10%", "[번지는 불길] 화상 1스택 추가");
+        assertThat(synergies.useLogs(plain("기본 공격", Target.EnemySingle, 1.0))).isEmpty();
+    }
+
+    @Test
     @DisplayName("피의 연계: 출혈 스킬 2개 -> 출혈 피해 +50%")
     void bleedChain() {
         SkillSynergies synergies = SkillSynergies.of(List.of(bleed("연속 베기"), bleed("출혈 베기")));

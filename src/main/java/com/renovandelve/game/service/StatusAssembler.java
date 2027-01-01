@@ -2,6 +2,8 @@ package com.renovandelve.game.service;
 
 import lombok.RequiredArgsConstructor;
 import com.renovandelve.game.mapper.GameMapper;
+import com.renovandelve.catalog.domain.skillentity.SkillEntity;
+import com.renovandelve.game.domain.GameSkillSlotEntity;
 import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import com.renovandelve.game.dto.GameCharacterDTO;
 import com.renovandelve.game.dto.GameConsumableInventoryDTO;
@@ -17,7 +19,9 @@ import com.renovandelve.game.engine.RelicEffects;
 import com.renovandelve.game.engine.SkillSynergies;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 게임 상태를 화면용 StatusDTO 하나로 모은다.
@@ -80,11 +84,12 @@ public class StatusAssembler {
         ).getActiveSynergies();
 
         // 발동 중인 스킬 조합 시너지
-        List<String> skillSynergies = gameState.getGameSkillSlot() == null ? List.of()
-                : SkillSynergies.of(gameState.getGameSkillSlot().stream()
-                    .filter(e -> e != null && e.getSkill() != null)
-                    .map(e -> e.getSkill())
-                    .toList()).getActiveSynergies();
+        List<GameSkillSlotEntity> slots = gameState.getGameSkillSlot() == null ? List.of()
+                : gameState.getGameSkillSlot().stream().filter(e -> e != null && e.getSkill() != null).toList();
+        List<SkillEntity> skills = slots.stream().map(GameSkillSlotEntity::getSkill).toList();
+        List<String> skillSynergies = SkillSynergies.of(skills).getActiveSynergies();
+        Map<Long, List<String>> skillSynergyLosses = new HashMap<>();
+        slots.forEach(slot -> skillSynergyLosses.put(slot.getSlotId(), SkillSynergies.lostBy(skills, slot.getSkill())));
 
         return StatusDTO.builder()
                 .stateDTO(stateDTO)
@@ -95,6 +100,7 @@ public class StatusAssembler {
                 .skillSlotDTO(skillSlotDTO)
                 .relicSynergies(relicSynergies)
                 .skillSynergies(skillSynergies)
+                .skillSynergyLosses(skillSynergyLosses)
                 .maxSkillSlots(SkillSlotService.MAX_SLOTS)
                 .minSlotsToDropBasic(SkillSlotService.MIN_SLOTS_TO_DROP_BASIC)
                 .finalStage(GameEngineServiceImpl.FINAL_STAGE)

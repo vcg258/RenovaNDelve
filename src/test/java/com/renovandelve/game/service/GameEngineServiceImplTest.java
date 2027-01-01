@@ -1576,6 +1576,35 @@ class GameEngineServiceImplTest {
     }
 
     @Test
+    @DisplayName("상점과 전리품: 고르면 새로 켜지는 스킬 조합과 유물 조합을 미리 알려 준다")
+    void offersTellWhichSynergyTurnsOn() {
+        GameStateEntity gameState = activeGame(1, 3);
+        SkillEntity owned = SkillEntity.builder().skillId(41L).name("출혈 베기").target(Target.EnemySingle).statusEffect((short) 1).build();
+        SkillEntity offered = SkillEntity.builder().skillId(42L).name("연속 베기").target(Target.EnemySingle).statusEffect((short) 1).build();
+        gameState.learnSkill(owned);
+        gameState.addRelic(relic(7L, "핏빛 반지"));
+        when(skillRepository.findAllById(List.of(42L))).thenReturn(List.of(offered));
+        when(relicRepository.findAllById(List.of(8L))).thenReturn(List.of(relic(8L, "사냥꾼의 눈")));
+        session.setPhase(GameSession.PHASE_SHOP);
+        session.setShop(new ArrayList<>(List.of(stock("SKILL", 42L), stock("RELIC", 8L), stock("CONSUMABLE", 3L))));
+
+        List<ShopItemDTO> shop = engine.getView(member).shop();
+
+        assertThat(shop.get(0).synergyGains()).singleElement().asString().startsWith("피의 연계");
+        assertThat(shop.get(1).synergyGains()).singleElement().asString().startsWith("피의 사냥");
+        assertThat(shop.get(2).synergyGains()).isEmpty();
+
+        session.setPhase(GameSession.PHASE_REWARD);
+        RewardOptions options = new RewardOptions();
+        options.setSkillIds(new ArrayList<>(List.of(42L)));
+        options.setRelicIds(new ArrayList<>(List.of(8L)));
+        session.setReward(options);
+        RewardViewDTO reward = engine.getView(member).reward();
+        assertThat(reward.skillSynergyGains().get(42L)).hasSize(1);
+        assertThat(reward.relicSynergyGains().get(8L)).hasSize(1);
+    }
+
+    @Test
     @DisplayName("상점: 도감에 없는 장비만 미획득이고, 소모품은 표시하지 않는다")
     void shopMarksUncollected() {
         activeGame(1, 3);
