@@ -23,6 +23,7 @@ import com.renovandelve.game.domain.gamestateentity.GameStateEntity;
 import com.renovandelve.catalog.domain.relicentity.RelicEntity;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.catalog.domain.skillentity.Target;
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.consumableentity.Type;
 import com.renovandelve.catalog.dto.ConsumableDTO;
@@ -203,7 +204,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         switch (session.getPhase()) {
             case GameSession.PHASE_BATTLE -> node = battleNode(session);
             case GameSession.PHASE_ENCOUNTER -> node = encounterNode(session, session.getStory());
-            case GameSession.PHASE_REWARD -> reward = toRewardView(session.getReward(), gameState.getMember());
+            case GameSession.PHASE_REWARD -> reward = toRewardView(session.getReward(), gameState);
             case GameSession.PHASE_SHOP -> shop = toShopItems(session.getShop(), gameState);
             case GameSession.PHASE_GAMEOVER, GameSession.PHASE_CLEAR -> summary = buildSummary(gameState, session);
             default -> { /* EXPLORE */ }
@@ -361,7 +362,8 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         int attack = (int) Math.round((character.getAttack() + session.getTempAtkBonus())
                 * effects.getAttackMultiplier() * gameState.alignment().attackMultiplier()
-                * equipment.attackMultiplier(character.getCurrentHp(), character.getMaxHp()));
+                * equipment.attackMultiplier(character.getCurrentHp(), character.getMaxHp(), gameState.getGold())
+                * effects.woundedAttackMultiplier(character.getCurrentHp(), character.getMaxHp()));
         int monsterHpBefore = totalMonsterHp(session);
         double critChance = BASE_CRIT_CHANCE + effects.getCritBonus() + equipment.critBonus();
 
@@ -373,11 +375,14 @@ public class GameEngineServiceImpl implements GameEngineService {
         if (skillChange > 1.0) log.add("%s! 흐름을 이어 더 깊이 벤다".formatted(EquipmentTrait.FLOW.getTitle()));
         session.setLastSkillId(skill.getSkillId());
 
+        log.addAll(synergies.useLogs(skill));
+
         // 1) 플레이어 공격
         battleService.applyPlayerAttack(skill, attack, critChance,
-                effects.getSkillDamageMultiplier() * synergies.skillDamageMultiplier(skill) * skillChange,
+                effects.getSkillDamageMultiplier() * synergies.skillDamageMultiplier(skill) * skillChange
+                        * effects.skillMultiplier(skill, session.getBattleTurns() == 0) * equipment.skillMultiplier(skill),
                 effects.getBleedMultiplier() + synergies.getBleedMultiplierBonus(),
-                effects.getCritBleedStacks(), synergies, equipment, targets, log);
+                effects, synergies, equipment, targets, log);
         if (skill.getTarget() != Target.EnemyAll && equipment.aftershockRatio() > 0) {
             battleService.applyAftershock(targets, session.getMonsters(), monsterHpBefore - totalMonsterHp(session),
                     equipment.aftershockRatio(), log);
@@ -392,7 +397,8 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         StatusEffect statusEffect = StatusEffect.ofCode(skill.getStatusEffect());
         // 2) 상태이상 부여 + 쿨타임 갱신 + 도트 피해
-        battleService.applyStatusEffect(skill, synergies.extraStacks(statusEffect) + equipment.extraStacks(statusEffect), targets, log);
+        battleService.applyStatusEffect(skill, synergies.extraStacks(statusEffect) + equipment.extraStacks(statusEffect)
+                + effects.extraStacks(statusEffect), targets, log);
         battleService.updateCoolTimes(slots, slot.getSlotId(), effects.getCooldownReduction());
         battleService.applyDotDamage(session.getMonsters(), log);
         healOnKill(gameState, character, equipment, aliveAfterHit - aliveCount(session), log);
@@ -468,7 +474,7 @@ public class GameEngineServiceImpl implements GameEngineService {
             battleService.tickCooldowns(gameState.getGameSkillSlot(), equipment.guardCooldownTicks());
             log.add("%s: 모든 스킬 쿨타임이 %d턴 더 줄었다".formatted(EquipmentTrait.FOCUS.getTitle(), equipment.guardCooldownTicks()));
         }
-        healByRatio(gameState, character, equipment.guardHealRatio(), EquipmentTrait.VEIL, log);
+        healByRatio(gameState, character, equipment.guardHealRatio(), EquipmentTrait.VEIL.getTitle(), log);
         battleService.applyDotDamage(session.getMonsters(), log);
 
         if (battleService.isAllMonsterDead(session.getMonsters())) {
@@ -477,14 +483,16 @@ public class GameEngineServiceImpl implements GameEngineService {
 
         // 천상화: 공격해 오는 적에게 막아 낸 공격을 되돌린다
         if (gameState.alignment().form() == FactionForm.SERAPH) {
-            int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus();
+            int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus()
+                    + equipment.defenseBonus();
             battleService.reflectGuardedAttacks(session.getMonsters(), defense, effects.getFlatDamageReduction(),
                     FactionForm.SERAPH_REFLECT_RATIO, log);
             if (battleService.isAllMonsterDead(session.getMonsters())) {
                 return processVictory(gameState, session, character, effects, log);
             }
         }
-        return processMonsterCounterattack(gameState, session, character, effects, PLAYER_GUARD_MULTIPLIER, log);
+        return processMonsterCounterattack(gameState, session, character, effects,
+                PLAYER_GUARD_MULTIPLIER * equipment.guardDamageMultiplier(), log);
     }
 
     /**
@@ -577,6 +585,26 @@ public class GameEngineServiceImpl implements GameEngineService {
         }
         skillSlotService.discard(gameState, request.slotId());
         return statusAssembler.toStatusDTO(gameState);
+    }
+
+    /**
+     * 슬롯마다 이 스킬과 바꾸면 꺼지는 조합을 셈한다. 상태는 바꾸지 않는다.
+     *
+     * @param member  로그인 회원
+     * @param skillId 새로 배울 스킬
+     * @return 슬롯 ID -> 꺼지는 조합 ("이름 — 설명")
+     * @throws BusinessException 없는 스킬이면
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, List<String>> skillSwapLosses(MemberEntity member, Long skillId) {
+        GameStateEntity gameState = activeGame(member);
+        SkillEntity learned = skillRepository.findById(skillId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ITEM_NOT_FOUND, "스킬을 찾을 수 없습니다."));
+        List<SkillEntity> owned = ownedSkills(gameState);
+        return gameState.getGameSkillSlot().stream().filter(slot -> slot.getSkill() != null)
+                .collect(Collectors.toMap(GameSkillSlotEntity::getSlotId,
+                        slot -> SkillSynergies.lostBySwap(owned, slot.getSkill(), learned)));
     }
 
     /**
@@ -1076,11 +1104,7 @@ public class GameEngineServiceImpl implements GameEngineService {
      * @return 유물 효과
      */
     private RelicEffects relicEffects(GameStateEntity gameState) {
-        List<String> names = gameState.getGameRelicInventory() == null ? List.of()
-                : gameState.getGameRelicInventory().stream()
-                    .map(inventory -> inventory.getRelic().getName())
-                    .toList();
-        return RelicEffects.of(names);
+        return RelicEffects.of(ownedRelicNames(gameState));
     }
 
     /**
@@ -1090,11 +1114,19 @@ public class GameEngineServiceImpl implements GameEngineService {
      * @return 스킬 시너지
      */
     private SkillSynergies skillSynergies(GameStateEntity gameState) {
-        if (gameState.getGameSkillSlot() == null) return SkillSynergies.NONE;
-        return SkillSynergies.of(gameState.getGameSkillSlot().stream()
-                .map(GameSkillSlotEntity::getSkill)
-                .filter(Objects::nonNull)
-                .toList());
+        return SkillSynergies.of(ownedSkills(gameState));
+    }
+
+    /** 보유 유물 이름 */
+    private List<String> ownedRelicNames(GameStateEntity gameState) {
+        return gameState.getGameRelicInventory() == null ? List.of()
+                : gameState.getGameRelicInventory().stream().map(inventory -> inventory.getRelic().getName()).toList();
+    }
+
+    /** 보유 스킬 (유령 슬롯은 뺀다) */
+    private List<SkillEntity> ownedSkills(GameStateEntity gameState) {
+        return gameState.getGameSkillSlot() == null ? List.of()
+                : gameState.getGameSkillSlot().stream().map(GameSkillSlotEntity::getSkill).filter(Objects::nonNull).toList();
     }
 
     /**
@@ -1153,24 +1185,24 @@ public class GameEngineServiceImpl implements GameEngineService {
     /** 정화의 대검: 쓰러뜨린 적의 수만큼 회복한다 */
     private void healOnKill(GameStateEntity gameState, GameCharacterEntity character, EquipmentEffects equipment,
                             long kills, List<String> log) {
-        if (kills > 0) healByRatio(gameState, character, equipment.killHealRatio() * kills, EquipmentTrait.PURGE, log);
+        if (kills > 0) healByRatio(gameState, character, equipment.killHealRatio() * kills, EquipmentTrait.PURGE.getTitle(), log);
     }
 
     /**
-     * 장비 특색으로 최대 HP의 일부를 회복한다. 비율이 0이거나 HP가 가득 찼으면 아무 일도 없다.
+     * 장비 특색이나 세트로 최대 HP의 일부를 회복한다. 비율이 0이거나 HP가 가득 찼으면 아무 일도 없다.
      *
      * @param gameState 게임
      * @param character 캐릭터
      * @param ratio     최대 HP 비율
-     * @param trait     회복시키는 특색 (기록용)
+     * @param source    회복시키는 특색의 이름 (기록용)
      * @param log       전투 기록
      */
     private void healByRatio(GameStateEntity gameState, GameCharacterEntity character, double ratio,
-                             EquipmentTrait trait, List<String> log) {
+                             String source, List<String> log) {
         if (ratio <= 0 || character.getCurrentHp() >= character.getMaxHp()) return;
         int healed = healing(gameState, Math.max(1, (int) Math.round(character.getMaxHp() * ratio)));
         character.heal(healed);
-        log.add("%s: HP %d 회복".formatted(trait.getTitle(), healed));
+        log.add("%s: HP %d 회복".formatted(source, healed));
     }
 
     /** 회복량 계산. 서약 '옅은 피'는 모든 회복을 절반으로, 악마의 가면은 정해진 비율만큼 줄인다 */
@@ -1435,8 +1467,8 @@ public class GameEngineServiceImpl implements GameEngineService {
         // 이번 턴 플레이어의 공격으로 보스 HP가 절반 아래로 떨어졌다면 격노
         battleService.applyEnrage(session.getMonsters(), log);
 
-        int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus();
         EquipmentEffects equipment = EquipmentEffects.of(gameState.getGameEquipment());
+        int defense = character.getDefense() + session.getTempDefBonus() + effects.getDefenseBonus() + equipment.defenseBonus();
         double equipmentMultiplier = equipment.damageTakenMultiplier(aliveCount(session), session.getBattleTurns(),
                 character.getCurrentHp(), character.getMaxHp());
         int damage = battleService.monsterAttackDamage(session.getMonsters(), defense,
@@ -1516,7 +1548,7 @@ public class GameEngineServiceImpl implements GameEngineService {
                 * equipment.goldMultiplier());
         // 고른 길은 경험치에도 걸린다 (v0.9.0: 위험한 길의 보상이 골드·점수뿐이라 실제 전투력으로 이어지지 않았다)
         totalExp = (int) Math.round(totalExp * path.getRewardMultiplier());
-        totalExp = (int) Math.round(totalExp * effects.getExpMultiplier());
+        totalExp = (int) Math.round(totalExp * effects.getExpMultiplier() * equipment.expMultiplier());
         KingdomState kingdom = gameState.kingdomState();
         if (kingdom != null) {
             totalGold = (int) (totalGold * kingdom.getGoldMultiplier());
@@ -1534,7 +1566,8 @@ public class GameEngineServiceImpl implements GameEngineService {
             character.heal(healed);
             if (healed > 0) log.add("유물의 가호로 HP %d 회복".formatted(healed));
         }
-        healByRatio(gameState, character, equipment.victoryHealRatio(), EquipmentTrait.MEDITATION, log);
+        healByRatio(gameState, character, equipment.victoryHealRatio(), EquipmentTrait.MEDITATION.getTitle(), log);
+        healByRatio(gameState, character, equipment.setVictoryHealRatio(), "세트 효과", log);
         if (path.rewardNote() != null) {
             log.add(path.rewardNote()); // 고른 길이 보상에 반영됐음을 드러낸다
         }
@@ -1620,7 +1653,7 @@ public class GameEngineServiceImpl implements GameEngineService {
         gameSessionService.save(session);
 
         return wonResult(log, toBattleMonsterDTOs(session.getMonsters()),
-                statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward(), gameState.getMember()), session.getPhase());
+                statusAssembler.toStatusDTO(gameState), toRewardView(session.getReward(), gameState), session.getPhase());
     }
 
     /**
@@ -2406,18 +2439,34 @@ public class GameEngineServiceImpl implements GameEngineService {
     /**
      * 세션의 보상 후보 ID를 화면용 정보로 바꾼다.
      *
-     * @param options 보상 후보
-     * @param member  회원 (도감에 없는 후보 표시용)
+     * @param options   보상 후보
+     * @param gameState 게임 (미획득 표시와 새로 켜질 조합 계산용)
      * @return 화면용 보상, 없으면 null
      */
-    private RewardViewDTO toRewardView(RewardOptions options, MemberEntity member) {
+    private RewardViewDTO toRewardView(RewardOptions options, GameStateEntity gameState) {
         if (options == null) return null;
-        List<SkillInfoDTO> skills = catalogMapper.toSkillInfoDTOs(skillRepository.findAllById(options.getSkillIds()));
-        List<RelicDTO> relics = catalogMapper.toRelicDTOs(relicRepository.findAllById(options.getRelicIds()));
+        MemberEntity member = gameState.getMember();
+        List<SkillEntity> skillOptions = skillRepository.findAllById(options.getSkillIds());
+        List<RelicEntity> relicOptions = relicRepository.findAllById(options.getRelicIds());
+        List<SkillInfoDTO> skills = catalogMapper.toSkillInfoDTOs(skillOptions);
+        List<RelicDTO> relics = catalogMapper.toRelicDTOs(relicOptions);
         List<ConsumableDTO> consumables = catalogMapper.toConsumableDTOs(consumableRepository.findAllById(options.getConsumableIds()));
         return new RewardViewDTO(options.getExp(), options.getGold(), skills, relics, consumables,
                 uncollected(options.getSkillIds(), collectionService.collectedIds(member, "SKILL")),
-                uncollected(options.getRelicIds(), collectionService.collectedIds(member, "RELIC")));
+                uncollected(options.getRelicIds(), collectionService.collectedIds(member, "RELIC")),
+                skillGains(skillOptions, gameState), relicGains(relicOptions, gameState));
+    }
+
+    /** 스킬 ID마다 배우면 새로 켜지는 조합 */
+    private Map<Long, List<String>> skillGains(List<SkillEntity> candidates, GameStateEntity gameState) {
+        List<SkillEntity> owned = ownedSkills(gameState);
+        return candidates.stream().collect(Collectors.toMap(SkillEntity::getSkillId, s -> SkillSynergies.gainedBy(owned, s)));
+    }
+
+    /** 유물 ID마다 얻으면 새로 켜지는 조합 */
+    private Map<Long, List<String>> relicGains(List<RelicEntity> candidates, GameStateEntity gameState) {
+        List<String> owned = ownedRelicNames(gameState);
+        return candidates.stream().collect(Collectors.toMap(RelicEntity::getRelicId, r -> RelicEffects.gainedBy(owned, r.getName())));
     }
 
     /** 도감에 없는 ID만 남긴다 */
@@ -2437,11 +2486,39 @@ public class GameEngineServiceImpl implements GameEngineService {
         GameEquipmentEntity equipped = gameState.getGameEquipment();
         Map<String, Set<Long>> collected = stock.stream().map(ShopStockItem::getItemType).distinct()
                 .collect(Collectors.toMap(type -> type, type -> collectionService.collectedIds(gameState.getMember(), type)));
+        List<EquipmentSet> worn = EquipmentEffects.setsOf(equipped);
+        Map<Long, List<String>> skillGains = skillGains(skillRepository.findAllById(stockIds(stock, "SKILL")), gameState);
+        Map<Long, List<String>> relicGains = relicGains(relicRepository.findAllById(stockIds(stock, "RELIC")), gameState);
         return stock.stream()
                 .map(item -> gameMapper.toShopItemDTO(item, currentBonus(item.getItemType(), equipped),
                         currentTraits(item.getItemType(), equipped),
-                        !"CONSUMABLE".equals(item.getItemType()) && !collected.get(item.getItemType()).contains(item.getItemId())))
+                        !"CONSUMABLE".equals(item.getItemType()) && !collected.get(item.getItemType()).contains(item.getItemId()),
+                        switch (item.getItemType()) {
+                            case "SKILL" -> skillGains.getOrDefault(item.getItemId(), List.of());
+                            case "RELIC" -> relicGains.getOrDefault(item.getItemId(), List.of());
+                            default -> setChange(EquipmentSet.activeOf(worn), EquipmentSet.activeOf(wornWith(worn, item)));
+                        },
+                        setChange(EquipmentSet.activeOf(wornWith(worn, item)), EquipmentSet.activeOf(worn))))
                 .toList();
+    }
+
+    /** before에는 없고 after에만 있는 세트 효과 */
+    private List<String> setChange(List<String> before, List<String> after) {
+        return after.stream().filter(effect -> !before.contains(effect)).toList();
+    }
+
+    /** 진열품을 사서 갈아입은 뒤의 세트 구성. 장비가 아니면 그대로다 */
+    private List<EquipmentSet> wornWith(List<EquipmentSet> worn, ShopStockItem item) {
+        int part = List.of("WEAPON", "ARMOR", "HELMET").indexOf(item.getItemType());
+        if (part < 0) return worn;
+        List<EquipmentSet> next = new ArrayList<>(worn);
+        next.set(part, item.getEquipmentSet());
+        return next;
+    }
+
+    /** 진열품 중 한 종류의 ID */
+    private List<Long> stockIds(List<ShopStockItem> stock, String type) {
+        return stock.stream().filter(item -> type.equals(item.getItemType())).map(ShopStockItem::getItemId).toList();
     }
 
     /**

@@ -6,6 +6,7 @@ import com.renovandelve.game.engine.StatusEffect;
 import com.renovandelve.game.domain.GameSkillSlotEntity;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.skillentity.SkillEntity;
+import com.renovandelve.game.engine.RelicEffects;
 import com.renovandelve.game.engine.SessionMonster;
 import com.renovandelve.game.engine.EquipmentEffects;
 import com.renovandelve.game.engine.SkillSynergies;
@@ -59,9 +60,9 @@ public class BattleServiceImpl implements BattleService {
      */
     @Override
     public void applyPlayerAttack(SkillEntity skill, int attack, double critChance, double damageMultiplier,
-                                  double bleedMultiplier, int critBleedStacks,
+                                  double bleedMultiplier,
                                   List<SessionMonster> targets, List<String> log) {
-        applyPlayerAttack(skill, attack, critChance, damageMultiplier, bleedMultiplier, critBleedStacks,
+        applyPlayerAttack(skill, attack, critChance, damageMultiplier, bleedMultiplier, RelicEffects.NONE,
                 SkillSynergies.NONE, EquipmentEffects.NONE, targets, log);
     }
 
@@ -74,7 +75,7 @@ public class BattleServiceImpl implements BattleService {
      * @param critChance       치명타 확률
      * @param damageMultiplier 유물·가호 피해 배율
      * @param bleedMultiplier  출혈 피해 배율
-     * @param critBleedStacks  치명타 시 추가 출혈 스택 (피의 사냥 시너지)
+     * @param relics           유물 효과 중 대상과 치명타에 따라 달라지는 것
      * @param synergies        스킬 조합 시너지
      * @param equipment        장비 효과 (둔기의 방어 무시, 멸망의 지팡이)
      * @param targets          대상
@@ -82,7 +83,7 @@ public class BattleServiceImpl implements BattleService {
      */
     @Override
     public void applyPlayerAttack(SkillEntity skill, int attack, double critChance, double damageMultiplier,
-                                  double bleedMultiplier, int critBleedStacks, SkillSynergies synergies,
+                                  double bleedMultiplier, RelicEffects relics, SkillSynergies synergies,
                                   EquipmentEffects equipment, List<SessionMonster> targets, List<String> log) {
         SkillSynergies combo = synergies == null ? SkillSynergies.NONE : synergies;
         BigDecimal coefficient = skill.getCoefficient() == null ? BigDecimal.ONE : skill.getCoefficient();
@@ -98,11 +99,14 @@ public class BattleServiceImpl implements BattleService {
                 if (!target.isAlive()) continue;
 
                 boolean crit = random.nextDouble() < critChance;
-                int raw = crit ? (int) (baseDamage * CRIT_MULTIPLIER) : baseDamage;
+                int raw = crit
+                        ? (int) (baseDamage * (CRIT_MULTIPLIER + relics.getCritDamageBonus() + equipment.critDamageBonus()))
+                        : baseDamage;
                 // [스킬 조합] 강공을 준비 중이거나 상태이상이 걸린 적에게는 더 깊이 들어간다
                 double comboMultiplier = combo.targetDamageMultiplier(target);
                 if (comboMultiplier != 1.0) raw = (int) (raw * comboMultiplier);
-                raw = (int) (raw * equipment.afflictedMultiplier(target.getBuffs()));
+                raw = (int) (raw * equipment.afflictedMultiplier(target.getBuffs())
+                        * equipment.intentMultiplier(target.getIntent()) * relics.targetMultiplier(target));
                 int defense = (int) Math.round(target.getDef() * (1 - equipment.defenseIgnore()));
                 int damage = Math.max(1, raw - defense);
 
@@ -112,15 +116,16 @@ public class BattleServiceImpl implements BattleService {
                     damage = Math.max(1, (int) (damage * GUARD_DAMAGE_TAKEN));
                 }
 
+                String comboNames = combo.targetSynergyNames(target);
                 target.damage(damage);
                 log.add("%s에게 %d의 피해%s%s%s".formatted(target.getName(), damage,
                         crit ? " (치명타!)" : "", guarding ? " (방어 태세에 막힘)" : "",
-                        comboMultiplier != 1.0 ? " (스킬 조합 +%d%%)".formatted(Math.round((comboMultiplier - 1) * 100)) : ""));
+                        comboMultiplier != 1.0 ? " (%s +%d%%)".formatted(comboNames, Math.round((comboMultiplier - 1) * 100)) : ""));
 
                 // [유물 시너지] 피의 사냥: 치명타가 상처를 찢어 출혈을 남긴다
-                if (crit && critBleedStacks > 0 && target.isAlive()) {
-                    target.getBuffs().merge(BUFF_BLEED, critBleedStacks, Integer::sum);
-                    log.add("피의 사냥 발동! %s에게 출혈 %d스택".formatted(target.getName(), critBleedStacks));
+                if (crit && relics.getCritBleedStacks() > 0 && target.isAlive()) {
+                    target.getBuffs().merge(BUFF_BLEED, relics.getCritBleedStacks(), Integer::sum);
+                    log.add("피의 사냥 발동! %s에게 출혈 %d스택".formatted(target.getName(), relics.getCritBleedStacks()));
                 }
 
                 // 출혈 스택이 있으면 피격마다 추가 피해
@@ -128,7 +133,8 @@ public class BattleServiceImpl implements BattleService {
                 if (target.isAlive() && bleed != null && bleed > 0) {
                     int bleedDamage = Math.max(1, (int) (bleed * bleedMultiplier * perStack(target.getMaxHp(), BLEED_HP_RATIO)));
                     target.damage(bleedDamage);
-                    log.add("%s 출혈 피해 %d".formatted(target.getName(), bleedDamage));
+                    log.add("%s 출혈 피해 %d%s".formatted(target.getName(), bleedDamage,
+                            combo.getBleedMultiplierBonus() > 0 ? " (%s)".formatted(SkillSynergies.BLEED_CHAIN) : ""));
                 }
 
                 if (!target.isAlive()) {

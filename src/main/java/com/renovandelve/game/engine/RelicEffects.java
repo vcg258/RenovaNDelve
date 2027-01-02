@@ -1,5 +1,7 @@
 package com.renovandelve.game.engine;
 
+import com.renovandelve.catalog.domain.skillentity.SkillEntity;
+import com.renovandelve.catalog.domain.skillentity.Target;
 import lombok.Getter;
 
 import java.util.ArrayList;
@@ -29,10 +31,41 @@ public class RelicEffects {
     private int victoryHeal = 0;                // 순례자의 묵주, 천사의 부적: 전투에서 이길 때 회복하는 HP
     private double expMultiplier = 1.0;         // 견습 학자의 수정, 왕관의 파편
     private double shopDiscount = 0.0;          // 상인의 반지: 상점 가격 할인율 (최대 50%)
+    private double critDamageBonus = 0.0;       // 심판의 깃털: 치명타 피해에 더해지는 배율
+    private double openingBonus = 0.0;          // 출정의 뿔피리: 전투 첫 턴 피해
+    private double basicBonus = 0.0;            // 닳은 칼자루: 기본 공격 피해
+    private double areaBonus = 0.0;             // 성가대의 종: 전체 공격 피해
+    private double finisherBonus = 0.0;         // 망나니의 동전: HP가 적은 적에게 주는 피해
+    private double strongEnemyBonus = 0.0;      // 용살자의 증표: 엘리트와 보스에게 주는 피해
+    private double woundedAttackBonus = 0.0;    // 부러진 맹세: HP가 절반 이하일 때 공격력
+    private int extraBurnStacks = 0;            // 꺼지지 않는 불씨
+    private int extraPoisonStacks = 0;          // 독사의 이빨
     private final List<String> activeSynergies = new ArrayList<>();
 
     /** 상점 할인 상한 */
     public static final double MAX_SHOP_DISCOUNT = 0.5;
+    /** 망나니의 동전이 켜지는 적의 HP 비율 */
+    private static final double FINISHER_HP_RATIO = 0.30;
+    /** 부러진 맹세가 켜지는 내 HP 비율 */
+    private static final double WOUNDED_HP_RATIO = 0.50;
+
+    /** 유물이 없는 상태 */
+    public static final RelicEffects NONE = new RelicEffects();
+
+    /**
+     * 이 유물을 새로 얻으면 켜지는 조합. 상점과 전리품이 고르기 전에 보여 준다.
+     *
+     * @param owned     보유 유물 이름
+     * @param candidate 얻으려는 유물 이름
+     * @return 새로 켜지는 조합 설명
+     */
+    public static List<String> gainedBy(List<String> owned, String candidate) {
+        List<String> taken = new ArrayList<>(owned);
+        taken.add(candidate);
+        List<String> gained = new ArrayList<>(of(taken).activeSynergies);
+        gained.removeAll(of(owned).activeSynergies);
+        return gained;
+    }
 
     /**
      * 보유 유물 이름으로 효과와 조합 시너지를 계산한다.
@@ -79,6 +112,18 @@ public class RelicEffects {
                     effects.goldMultiplier += 0.25;
                     effects.expMultiplier += 0.25;
                 }
+                case "출정의 뿔피리" -> effects.openingBonus += 0.20;
+                case "닳은 칼자루" -> effects.basicBonus += 0.30;
+                case "독사의 이빨" -> effects.extraPoisonStacks += 1;
+                case "망나니의 동전" -> effects.finisherBonus += 0.15;
+                case "용살자의 증표" -> effects.strongEnemyBonus += 0.08;
+                case "꺼지지 않는 불씨" -> effects.extraBurnStacks += 1;
+                case "성가대의 종" -> effects.areaBonus += 0.10;
+                case "부러진 맹세" -> {
+                    effects.woundedAttackBonus += 0.15;
+                    effects.flatDamageReduction += 1;
+                }
+                case "심판의 깃털" -> effects.critDamageBonus += 0.25;
                 default -> { /* 효과 미구현 유물은 점수용 소장품 */ }
             }
         }
@@ -139,6 +184,26 @@ public class RelicEffects {
             effects.bleedMultiplier += 0.25;
             effects.activeSynergies.add("피의 군주 — 출혈 피해 추가 +25% (마왕의 눈 + 핏빛 반지)");
         }
+        // 맹독의 불씨: 독이 불에 타며 짙어진다
+        if (owned.contains("독사의 이빨") && owned.contains("꺼지지 않는 불씨")) {
+            effects.extraPoisonStacks += 1;
+            effects.activeSynergies.add("맹독의 불씨 — 독을 걸 때 1스택 더 추가 (독사의 이빨 + 꺼지지 않는 불씨)");
+        }
+        // 사형 집행: 큰 짐승일수록 마지막 한 칼이 무겁다
+        if (owned.contains("망나니의 동전") && owned.contains("용살자의 증표")) {
+            effects.finisherBonus += 0.10;
+            effects.activeSynergies.add("사형 집행 — HP 30% 이하인 적에게 주는 피해 추가 +10% (망나니의 동전 + 용살자의 증표)");
+        }
+        // 선봉의 검: 뿔피리가 울리면 칼자루를 쥔 손이 먼저 나간다
+        if (owned.contains("출정의 뿔피리") && owned.contains("닳은 칼자루")) {
+            effects.openingBonus += 0.10;
+            effects.activeSynergies.add("선봉의 검 — 전투 첫 턴 피해 추가 +10% (출정의 뿔피리 + 닳은 칼자루)");
+        }
+        // 심판의 눈: 깃털이 가리키는 곳을 사냥꾼의 눈이 읽는다
+        if (owned.contains("심판의 깃털") && owned.contains("사냥꾼의 눈")) {
+            effects.critBonus += 0.05;
+            effects.activeSynergies.add("심판의 눈 — 치명타 확률 추가 +5% (심판의 깃털 + 사냥꾼의 눈)");
+        }
         // 사신의 공명: 4종 이상의 유물이 공명하면 모든 능력이 미약하게 상승
         if (owned.size() >= 4) {
             effects.attackMultiplier += 0.05;
@@ -148,5 +213,50 @@ public class RelicEffects {
 
         effects.shopDiscount = Math.min(MAX_SHOP_DISCOUNT, effects.shopDiscount);
         return effects;
+    }
+
+    /**
+     * 쓰는 스킬과 턴에 따라 정해지는 피해 배율 (출정의 뿔피리, 닳은 칼자루, 성가대의 종).
+     *
+     * @param skill     쓰는 스킬
+     * @param firstTurn 전투 첫 턴이면 true
+     * @return 피해 배율
+     */
+    public double skillMultiplier(SkillEntity skill, boolean firstTurn) {
+        return 1.0 + (firstTurn ? openingBonus : 0.0) + (skill.isBasic() ? basicBonus : 0.0)
+                + (skill.getTarget() == Target.EnemyAll ? areaBonus : 0.0);
+    }
+
+    /**
+     * 대상에 따라 정해지는 피해 배율 (망나니의 동전, 용살자의 증표).
+     *
+     * @param target 대상
+     * @return 피해 배율
+     */
+    public double targetMultiplier(SessionMonster target) {
+        return 1.0 + (target.getCurrentHp() <= target.getMaxHp() * FINISHER_HP_RATIO ? finisherBonus : 0.0)
+                + (target.getMonsterType() > 0 ? strongEnemyBonus : 0.0);
+    }
+
+    /**
+     * 부러진 맹세: HP가 절반 이하일 때의 공격력 배율.
+     *
+     * @param currentHp 현재 HP
+     * @param maxHp     최대 HP
+     * @return 공격력 배율
+     */
+    public double woundedAttackMultiplier(int currentHp, int maxHp) {
+        return currentHp <= maxHp * WOUNDED_HP_RATIO ? 1.0 + woundedAttackBonus : 1.0;
+    }
+
+    /**
+     * 상태이상을 걸 때 얹는 스택 (꺼지지 않는 불씨, 독사의 이빨).
+     *
+     * @param effect 상태이상 (null이면 상태이상 없는 스킬)
+     * @return 추가 스택
+     */
+    public int extraStacks(StatusEffect effect) {
+        if (effect == StatusEffect.BURN) return extraBurnStacks;
+        return effect == StatusEffect.POISON ? extraPoisonStacks : 0;
     }
 }

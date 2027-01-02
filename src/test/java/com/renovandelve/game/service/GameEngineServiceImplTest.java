@@ -12,6 +12,7 @@ import com.renovandelve.catalog.service.MonsterService;
 import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import com.renovandelve.game.dto.request.SkillDiscardRequest;
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
@@ -79,6 +80,7 @@ import org.springframework.ai.chat.messages.Message;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
@@ -661,6 +663,33 @@ class GameEngineServiceImplTest {
         verify(skillSlotService).discard(gameState, 2L);
     }
 
+    @Test
+    @DisplayName("스킬 교체: 슬롯마다 이 스킬과 바꾸면 꺼지는 조합을 알려 준다")
+    void swapLossesPerSlot() {
+        GameStateEntity gameState = activeGame(1, 3);
+        SkillEntity cut = SkillEntity.builder().skillId(41L).name("출혈 베기").target(Target.EnemySingle).statusEffect((short) 1).build();
+        SkillEntity flurry = SkillEntity.builder().skillId(42L).name("연속 베기").target(Target.EnemySingle).statusEffect((short) 1).build();
+        SkillEntity stun = SkillEntity.builder().skillId(43L).name("기절 타격").target(Target.EnemySingle).statusEffect((short) 4).build();
+        ReflectionTestUtils.setField(gameState, "gameSkillSlot", new ArrayList<>(List.of(
+                GameSkillSlotEntity.builder().slotId(1L).skill(cut).build(), GameSkillSlotEntity.builder().slotId(2L).skill(flurry).build())));
+        when(skillRepository.findById(43L)).thenReturn(Optional.of(stun));
+
+        Map<Long, List<String>> losses = engine.skillSwapLosses(member, 43L);
+
+        assertThat(losses.get(1L)).singleElement().asString().startsWith("피의 연계");
+        assertThat(losses.get(2L)).hasSize(1);
+        verify(gameSessionService, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("스킬 교체: 없는 스킬이면 거절한다")
+    void swapLossesRejectsUnknownSkill() {
+        activeGame(1, 3);
+        when(skillRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> engine.skillSwapLosses(member, 99L)).isInstanceOf(BusinessException.class);
+    }
+
     // 전생의 망령
 
     @Test
@@ -1075,7 +1104,7 @@ class GameEngineServiceImplTest {
         session.setMonsters(new ArrayList<>(List.of(foe)));
         // 공격 대신 피해 100을 그대로 준다
         Mockito.doAnswer(inv -> { foe.damage(100); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), any(), any(), any(), any(), any());
 
         TurnResultDTO result = engine.useSkill(member, new SkillUseRequest(1L, List.of()));
 
@@ -1128,7 +1157,7 @@ class GameEngineServiceImplTest {
         assertThat(result.result()).isEqualTo("CONTINUE");
         assertThat(gameState.getGameCharacter().get(0).getCurrentHp()).isEqualTo(47); // 50 - 3
         assertThat(result.log()).anyMatch(line -> line.contains("피의 대가"));
-        verify(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+        verify(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -1576,6 +1605,54 @@ class GameEngineServiceImplTest {
     }
 
     @Test
+    @DisplayName("상점과 전리품: 고르면 새로 켜지는 스킬 조합과 유물 조합을 미리 알려 준다")
+    void offersTellWhichSynergyTurnsOn() {
+        GameStateEntity gameState = activeGame(1, 3);
+        SkillEntity owned = SkillEntity.builder().skillId(41L).name("출혈 베기").target(Target.EnemySingle).statusEffect((short) 1).build();
+        SkillEntity offered = SkillEntity.builder().skillId(42L).name("연속 베기").target(Target.EnemySingle).statusEffect((short) 1).build();
+        gameState.learnSkill(owned);
+        gameState.addRelic(relic(7L, "핏빛 반지"));
+        when(skillRepository.findAllById(List.of(42L))).thenReturn(List.of(offered));
+        when(relicRepository.findAllById(List.of(8L))).thenReturn(List.of(relic(8L, "사냥꾼의 눈")));
+        session.setPhase(GameSession.PHASE_SHOP);
+        session.setShop(new ArrayList<>(List.of(stock("SKILL", 42L), stock("RELIC", 8L), stock("CONSUMABLE", 3L))));
+
+        List<ShopItemDTO> shop = engine.getView(member).shop();
+
+        assertThat(shop.get(0).synergyGains()).singleElement().asString().startsWith("피의 연계");
+        assertThat(shop.get(1).synergyGains()).singleElement().asString().startsWith("피의 사냥");
+        assertThat(shop.get(2).synergyGains()).isEmpty();
+
+        session.setPhase(GameSession.PHASE_REWARD);
+        RewardOptions options = new RewardOptions();
+        options.setSkillIds(new ArrayList<>(List.of(42L)));
+        options.setRelicIds(new ArrayList<>(List.of(8L)));
+        session.setReward(options);
+        RewardViewDTO reward = engine.getView(member).reward();
+        assertThat(reward.skillSynergyGains().get(42L)).hasSize(1);
+        assertThat(reward.relicSynergyGains().get(8L)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("상점: 갈아입으면 켜지는 세트 효과와 꺼지는 세트 효과를 함께 알려 준다")
+    void shopTellsSetChange() {
+        GameStateEntity gameState = gearBattle(WeaponEntity.builder().weaponId(1L).equipmentSet(EquipmentSet.PILGRIM).build(),
+                ArmorEntity.builder().armorId(1L).equipmentSet(EquipmentSet.PILGRIM).build(),
+                HelmetEntity.builder().helmetId(1L).equipmentSet(EquipmentSet.ABYSSAL).build());
+        ShopStockItem sword = stock("WEAPON", 2L);
+        sword.setEquipmentSet(EquipmentSet.ABYSSAL);
+        session.setPhase(GameSession.PHASE_SHOP);
+        session.setShop(new ArrayList<>(List.of(sword)));
+
+        ShopItemDTO item = engine.getView(member).shop().getFirst();
+
+        assertThat(item.setNote()).startsWith("마계 군주 세트");
+        assertThat(item.synergyGains()).containsExactly("마계 군주 2세트 — 공격력 +8%");
+        assertThat(item.synergyLosses()).singleElement().asString().startsWith("순례자 2세트");
+        assertThat(gameState.getGameEquipment().getWeapon().getWeaponId()).isEqualTo(1L);
+    }
+
+    @Test
     @DisplayName("상점: 도감에 없는 장비만 미획득이고, 소모품은 표시하지 않는다")
     void shopMarksUncollected() {
         activeGame(1, 3);
@@ -1804,7 +1881,7 @@ class GameEngineServiceImplTest {
         session.getMonsters().add(second);
         SessionMonster first = session.getMonsters().get(0);
         Mockito.doAnswer(inv -> { first.setCurrentHp(0); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), any(), any(), any(), any(), any());
         return first;
     }
 
@@ -1831,6 +1908,6 @@ class GameEngineServiceImplTest {
     private void hitFirst(int damage) {
         SessionMonster first = session.getMonsters().get(0);
         Mockito.doAnswer(inv -> { first.damage(damage); return null; })
-                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), anyInt(), any(), any(), any(), any());
+                .when(battleService).applyPlayerAttack(any(), anyInt(), anyDouble(), anyDouble(), anyDouble(), any(), any(), any(), any(), any());
     }
 }

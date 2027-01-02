@@ -1,5 +1,6 @@
 package com.renovandelve.game.engine;
 
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.Rarity;
 
@@ -28,4 +29,7 @@ public class ShopStockItem {
 
     /** 장비의 특색. 장비가 아니면 null */
     private List<EquipmentTrait> traits;
+
+    /** 장비의 세트. 장비가 아니거나 세트가 없으면 null */
+    private EquipmentSet equipmentSet;
 }

@@ -1,6 +1,8 @@
 package com.renovandelve.game.engine;
 
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
+import com.renovandelve.catalog.domain.skillentity.SkillEntity;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
 import com.renovandelve.catalog.domain.helmetentity.HelmetEntity;
 import com.renovandelve.catalog.domain.weaponentity.Type;
@@ -8,6 +10,9 @@ import com.renovandelve.catalog.domain.weaponentity.WeaponEntity;
 import com.renovandelve.game.domain.GameEquipmentEntity;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -69,7 +74,7 @@ class EquipmentEffectsTest {
         EquipmentEffects none = EquipmentEffects.of(null);
 
         assertThat(none.critBonus()).isZero();
-        assertThat(none.attackMultiplier(1, 100)).isEqualTo(1.0);
+        assertThat(none.attackMultiplier(1, 100, 0)).isEqualTo(1.0);
         assertThat(none.damageTakenMultiplier(3, 0, 1, 100)).isEqualTo(1.0);
         assertThat(none.healingMultiplier()).isEqualTo(1.0);
         assertThat(wear(null, null, null).goldMultiplier()).isEqualTo(1.0);
@@ -125,8 +130,8 @@ class EquipmentEffectsTest {
         EquipmentEffects mask = helmet(com.renovandelve.catalog.domain.helmetentity.Type.MASK, 0);
 
         int threshold = (int) Math.round(100 * EquipmentTrait.FRENZY_HP_RATIO);
-        assertThat(mask.attackMultiplier(threshold + 1, 100)).isEqualTo(1.0);
-        assertThat(mask.attackMultiplier(threshold, 100)).isEqualTo(1 + EquipmentTrait.FRENZY.getValue(), within(EPS));
+        assertThat(mask.attackMultiplier(threshold + 1, 100, 0)).isEqualTo(1.0);
+        assertThat(mask.attackMultiplier(threshold, 100, 0)).isEqualTo(1 + EquipmentTrait.FRENZY.getValue(), within(EPS));
     }
 
     @Test
@@ -134,7 +139,7 @@ class EquipmentEffectsTest {
     void demonMaskCurse() {
         EquipmentEffects cursed = helmet(com.renovandelve.catalog.domain.helmetentity.Type.MASK, EquipmentTrait.CURSE.getCode());
 
-        assertThat(cursed.attackMultiplier(100, 100)).isGreaterThan(1.0);
+        assertThat(cursed.attackMultiplier(100, 100, 0)).isGreaterThan(1.0);
         assertThat(cursed.healingMultiplier()).isLessThan(1.0);
     }
 
@@ -147,7 +152,80 @@ class EquipmentEffectsTest {
         assertThat(oath.damageTakenMultiplier(1, 5, 50, 100)).isEqualTo(1 - EquipmentTrait.OATH.getValue(), within(EPS));
     }
 
+    @Test
+    @DisplayName("새 영웅 장비: 성좌, 그림자 걸음, 용비늘, 예지, 황금 손, 월식이 정해진 조건에서만 켜진다")
+    void newUniqueEffects() {
+        EquipmentEffects robe = armor(com.renovandelve.catalog.domain.armorentity.Type.CLOTH, EquipmentTrait.CONSTELLATION.getCode());
+        assertThat(robe.skillMultiplier(SkillEntity.builder().cooldown((short) 3).build())).isEqualTo(1.2, within(EPS));
+        assertThat(robe.skillMultiplier(SkillEntity.builder().cooldown((short) 2).build())).isEqualTo(1.0);
+
+        EquipmentEffects leather = armor(com.renovandelve.catalog.domain.armorentity.Type.LEATHER, EquipmentTrait.SHADOW_STEP.getCode());
+        assertThat(leather.evadeChance()).isEqualTo(0.25, within(EPS));
+
+        EquipmentEffects chain = armor(com.renovandelve.catalog.domain.armorentity.Type.CHAIN, EquipmentTrait.DRAGON_SCALE.getCode());
+        assertThat(chain.damageTakenMultiplier(1, 5, 100, 100)).isEqualTo(1 - EquipmentTrait.SPREAD.getValue(), within(EPS));
+
+        EquipmentEffects hood = helmet(com.renovandelve.catalog.domain.helmetentity.Type.CLOTH, EquipmentTrait.FORESIGHT.getCode());
+        assertThat(hood.intentMultiplier(MonsterIntent.HEAVY)).isEqualTo(1.2, within(EPS));
+        assertThat(hood.intentMultiplier(MonsterIntent.ATTACK)).isEqualTo(1.0);
+
+        EquipmentEffects hat = helmet(com.renovandelve.catalog.domain.helmetentity.Type.LEATHER, EquipmentTrait.GOLDEN_HAND.getCode());
+        assertThat(hat.attackMultiplier(100, 100, 599)).isEqualTo(1.05, within(EPS));
+        assertThat(hat.attackMultiplier(100, 100, 9000)).isEqualTo(1.15, within(EPS));
+
+        assertThat(weapon(Type.DAGGER, EquipmentTrait.ECLIPSE.getCode()).critDamageBonus()).isEqualTo(0.4, within(EPS));
+    }
+
+    @Test
+    @DisplayName("세트: 2개면 첫 효과, 3개면 둘째 효과까지 켜지고 1개로는 켜지지 않는다")
+    void setBonuses() {
+        EquipmentEffects one = set(EquipmentSet.RAMPART, null, null);
+        EquipmentEffects two = set(EquipmentSet.RAMPART, EquipmentSet.RAMPART, EquipmentSet.PILGRIM);
+        EquipmentEffects three = set(EquipmentSet.RAMPART, EquipmentSet.RAMPART, EquipmentSet.RAMPART);
+
+        assertThat(one.defenseBonus()).isZero();
+        assertThat(two.defenseBonus()).isEqualTo(3);
+        assertThat(two.guardDamageMultiplier()).isEqualTo(1.0);
+        assertThat(three.guardDamageMultiplier()).isEqualTo(0.75, within(EPS));
+    }
+
+    @Test
+    @DisplayName("세트마다 효과가 실제 수치에 들어간다")
+    void everySetWorks() {
+        SkillEntity skill = SkillEntity.builder().cooldown((short) 1).build();
+        assertThat(full(EquipmentSet.HEAVENLY).damageTakenMultiplier(1, 5, 100, 100)).isEqualTo(0.92, within(EPS));
+        assertThat(full(EquipmentSet.HEAVENLY).setVictoryHealRatio()).isEqualTo(0.06, within(EPS));
+        assertThat(full(EquipmentSet.ABYSSAL).attackMultiplier(100, 100, 0)).isEqualTo(1.08, within(EPS));
+        assertThat(full(EquipmentSet.ABYSSAL).critBonus()).isEqualTo(0.10, within(EPS));
+        assertThat(full(EquipmentSet.PILGRIM).setVictoryHealRatio()).isEqualTo(0.05, within(EPS));
+        assertThat(full(EquipmentSet.PILGRIM).goldMultiplier()).isEqualTo(1.2, within(EPS));
+        assertThat(full(EquipmentSet.PILGRIM).expMultiplier()).isEqualTo(1.2, within(EPS));
+        assertThat(full(EquipmentSet.ARCANE).skillMultiplier(skill)).isEqualTo(1.08, within(EPS));
+        assertThat(full(EquipmentSet.ARCANE).extraStacks(StatusEffect.POISON)).isEqualTo(1);
+        assertThat(full(EquipmentSet.ARCANE).extraStacks(StatusEffect.STUN)).isZero();
+        assertThat(full(EquipmentSet.SHADOW).critBonus()).isEqualTo(0.08, within(EPS));
+        assertThat(full(EquipmentSet.SHADOW).evadeChance()).isEqualTo(0.10, within(EPS));
+    }
+
+    @Test
+    @DisplayName("켜진 세트 효과를 효과마다 한 줄로 알린다")
+    void activeSetLines() {
+        assertThat(EquipmentSet.activeOf(Arrays.asList(EquipmentSet.ABYSSAL, null, EquipmentSet.ABYSSAL)))
+                .containsExactly("마계 군주 2세트 — 공격력 +8%");
+        assertThat(EquipmentSet.activeOf(List.of(EquipmentSet.ABYSSAL, EquipmentSet.ABYSSAL, EquipmentSet.ABYSSAL))).hasSize(2);
+        assertThat(EquipmentSet.ABYSSAL.note()).isEqualTo("마계 군주 세트 — 2개 공격력 +8%, 3개 치명타 확률 +10%");
+    }
+
     // 헬퍼 메서드
+
+    private static EquipmentEffects set(EquipmentSet weapon, EquipmentSet armor, EquipmentSet helmet) {
+        return wear(WeaponEntity.builder().equipmentSet(weapon).build(), ArmorEntity.builder().equipmentSet(armor).build(),
+                HelmetEntity.builder().equipmentSet(helmet).build());
+    }
+
+    private static EquipmentEffects full(EquipmentSet set) {
+        return set(set, set, set);
+    }
 
     private static EquipmentEffects wear(WeaponEntity weapon, ArmorEntity armor, HelmetEntity helmet) {
         return EquipmentEffects.of(GameEquipmentEntity.builder().weapon(weapon).armor(armor).helmet(helmet).build());

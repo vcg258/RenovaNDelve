@@ -1,5 +1,6 @@
 package com.renovandelve.catalog.mapper;
 
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.MonsterEntity;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
@@ -48,10 +49,20 @@ public interface CatalogMapper {
     List<EquipmentTraitDTO> toTraitDTOs(List<EquipmentTrait> traits);
 
     /**
+     * @param set 장비 세트
+     * @return 카드에 적는 세트 설명 (세트가 없으면 null)
+     */
+    @Named("setNote")
+    default String toSetNote(EquipmentSet set) {
+        return set == null ? null : set.note();
+    }
+
+    /**
      * @param weapon 무기
      * @return DTO (무기가 null이면 null)
      */
     @Mapping(target = "traits", expression = "java(toTraitDTOs(weapon.traits()))")
+    @Mapping(target = "setNote", source = "equipmentSet", qualifiedByName = "setNote")
     WeaponDTO toWeaponDTO(WeaponEntity weapon);
 
     /**
@@ -70,6 +81,7 @@ public interface CatalogMapper {
     @Mapping(target = "name", constant = LOCKED_NAME)
     @Mapping(target = "atkBonus", ignore = true)
     @Mapping(target = "traits", ignore = true)
+    @Mapping(target = "setNote", ignore = true)
     @Mapping(target = "scoreCost", ignore = true)
     @Mapping(target = "description", ignore = true)
     WeaponDTO toLockedWeaponDTO(WeaponEntity weapon);
@@ -79,6 +91,7 @@ public interface CatalogMapper {
      * @return DTO (갑옷이 null이면 null)
      */
     @Mapping(target = "traits", expression = "java(toTraitDTOs(armor.traits()))")
+    @Mapping(target = "setNote", source = "equipmentSet", qualifiedByName = "setNote")
     ArmorDTO toArmorDTO(ArmorEntity armor);
 
     /**
@@ -97,6 +110,7 @@ public interface CatalogMapper {
     @Mapping(target = "name", constant = LOCKED_NAME)
     @Mapping(target = "defBonus", ignore = true)
     @Mapping(target = "traits", ignore = true)
+    @Mapping(target = "setNote", ignore = true)
     @Mapping(target = "scoreCost", ignore = true)
     @Mapping(target = "description", ignore = true)
     ArmorDTO toLockedArmorDTO(ArmorEntity armor);
@@ -106,6 +120,7 @@ public interface CatalogMapper {
      * @return DTO (투구가 null이면 null)
      */
     @Mapping(target = "traits", expression = "java(toTraitDTOs(helmet.traits()))")
+    @Mapping(target = "setNote", source = "equipmentSet", qualifiedByName = "setNote")
     HelmetDTO toHelmetDTO(HelmetEntity helmet);
 
     /**
@@ -124,6 +139,7 @@ public interface CatalogMapper {
     @Mapping(target = "name", constant = LOCKED_NAME)
     @Mapping(target = "hpBonus", ignore = true)
     @Mapping(target = "traits", ignore = true)
+    @Mapping(target = "setNote", ignore = true)
     @Mapping(target = "scoreCost", ignore = true)
     @Mapping(target = "description", ignore = true)
     HelmetDTO toLockedHelmetDTO(HelmetEntity helmet);

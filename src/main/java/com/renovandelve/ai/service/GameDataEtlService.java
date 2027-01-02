@@ -1,5 +1,6 @@
 package com.renovandelve.ai.service;
 
+import com.renovandelve.catalog.domain.EquipmentSet;
 import com.renovandelve.catalog.domain.EquipmentTrait;
 import com.renovandelve.catalog.domain.MonsterEntity;
 import com.renovandelve.catalog.domain.armorentity.ArmorEntity;
@@ -245,9 +246,10 @@ public class GameDataEtlService {
                 [무기] %s
                 종류: %s / 추가 공격력: %d / 스타팅 포인트 비용: %d
                 특성: %s
+                세트: %s
                 설명: %s
                 """.formatted(w.getName(), w.getType(), w.getAtkBonus(), w.getScoreCost(),
-                        EquipmentTrait.describe(w.traits()), nullSafe(w.getDescription()));
+                        EquipmentTrait.describe(w.traits()), setText(w.getEquipmentSet()), nullSafe(w.getDescription()));
     }
 
     /**
@@ -261,9 +263,10 @@ public class GameDataEtlService {
                 [갑옷] %s
                 종류: %s / 추가 방어력: %d / 스타팅 포인트 비용: %d
                 특성: %s
+                세트: %s
                 설명: %s
                 """.formatted(a.getName(), a.getType(), a.getDefBonus(), a.getScoreCost(),
-                        EquipmentTrait.describe(a.traits()), nullSafe(a.getDescription()));
+                        EquipmentTrait.describe(a.traits()), setText(a.getEquipmentSet()), nullSafe(a.getDescription()));
     }
 
     /**
@@ -277,9 +280,10 @@ public class GameDataEtlService {
                 [투구] %s
                 종류: %s / 추가 체력: %d / 스타팅 포인트 비용: %d
                 특성: %s
+                세트: %s
                 설명: %s
                 """.formatted(h.getName(), h.getType(), h.getHpBonus(), h.getScoreCost(),
-                        EquipmentTrait.describe(h.traits()), nullSafe(h.getDescription()));
+                        EquipmentTrait.describe(h.traits()), setText(h.getEquipmentSet()), nullSafe(h.getDescription()));
     }
 
     /**
@@ -383,5 +387,10 @@ public class GameDataEtlService {
      */
     private String nullSafe(String text) {
         return text == null || text.isBlank() ? "정보 없음" : text;
+    }
+
+    /** 장비의 세트 설명. 세트가 없으면 "없음" */
+    private static String setText(EquipmentSet set) {
+        return set == null ? "없음" : set.note();
     }
 }
